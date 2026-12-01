@@ -27,7 +27,7 @@ const SILENCE_FILE: &str = "notify-silence.txt";
 /// Longest "silence" the admin can ask for (a forgotten one must not hide alerts for days).
 pub const MAX_SILENCE_MIN: u64 = 240;
 /// Every kind a producer raises: (kind, label, what it does). Settings lists exactly these.
-pub const KINDS: [(&str, &str, &str); 23] = [
+pub const KINDS: [(&str, &str, &str); 24] = [
     (
         "terminal.opened",
         "Web terminal opened",
@@ -77,6 +77,11 @@ pub const KINDS: [(&str, &str, &str); 23] = [
         "host.os_update_run",
         "OS update started from the panel",
         "Someone started an OS package update from Settings (only when installing OS updates from the panel is turned on).",
+    ),
+    (
+        "host.os_update_done",
+        "OS update finished",
+        "An OS package update started from Settings ended without errors: how many packages were upgraded and whether a reboot is now needed. Only for updates started from the panel; updates run in a terminal just close the \"updates available\" notice.",
     ),
     (
         "backup.failed",

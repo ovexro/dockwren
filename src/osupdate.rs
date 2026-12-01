@@ -120,6 +120,28 @@ fn run_id(run: Run, log: &str) -> Option<String> {
     }
 }
 
+/// What a successful run did, from apt's "N upgraded, M newly installed, ..." line, plus whether
+/// the host now asks for a restart.
+fn done_text(log: &str, reboot: bool) -> String {
+    let did = log
+        .lines()
+        .rev()
+        .find(|l| l.contains(" upgraded, ") && l.contains(" newly installed"))
+        .and_then(|l| l.split(" upgraded, ").next())
+        .and_then(|n| n.trim().parse::<u32>().ok());
+    let mut t = match did {
+        Some(0) => "Nothing needed upgrading.".to_string(),
+        Some(1) => "1 package upgraded.".to_string(),
+        Some(n) => format!("{n} packages upgraded."),
+        None => "The update finished without errors.".to_string(),
+    };
+    if reboot {
+        t.push(' ');
+        t.push_str(&hostupdates::reboot_reason());
+    }
+    t
+}
+
 /// First `E:` line apt printed, else a generic hint.
 fn summary(log: &str) -> String {
     if log.contains("Unable to acquire the dpkg") || log.contains("Waiting for cache lock") {
@@ -552,6 +574,27 @@ pub fn spawn_watcher(ctl: Arc<Control>, shared: notify::Shared) {
             match run {
                 Run::Finished(0) => {
                     notify::resolve(&shared, key);
+                    let reboot = hostupdates::reboot_required();
+                    notify::raise(
+                        &shared,
+                        NewEvent::new(
+                            "host",
+                            "host.os_update_done",
+                            if reboot {
+                                Severity::Warning
+                            } else {
+                                Severity::Info
+                            },
+                            if reboot {
+                                "OS update finished, reboot needed"
+                            } else {
+                                "OS update finished"
+                            },
+                        )
+                        .body(done_text(&text, reboot))
+                        .link("/settings")
+                        .key(format!("host.os_update_done:{}", tag())),
+                    );
                 }
                 _ => {
                     let title = match run {
@@ -629,6 +672,19 @@ mod tests {
             "(Reading database …)"
         );
         assert_eq!(tidy("Setting up curl"), "Setting up curl");
+    }
+
+    #[test]
+    fn done_text_counts_what_apt_upgraded() {
+        let l = |n: &str| {
+            format!(
+                "x\n{n} upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n== exit 0\n"
+            )
+        };
+        assert_eq!(done_text(&l("12"), false), "12 packages upgraded.");
+        assert_eq!(done_text(&l("1"), false), "1 package upgraded.");
+        assert_eq!(done_text(&l("0"), false), "Nothing needed upgrading.");
+        assert!(done_text("junk\n", false).contains("without errors"));
     }
 
     #[test]

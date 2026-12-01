@@ -285,11 +285,12 @@ mod tests {
     #[test]
     fn every_kind_that_can_clear_has_its_own_words() {
         // Kinds that only announce something that happened: nothing ever clears them.
-        const ONE_SHOT: [&str; 4] = [
+        const ONE_SHOT: [&str; 5] = [
             "terminal.opened",
             "app.auto_updated",
             "login.new_source",
             "host.os_update_run",
+            "host.os_update_done",
         ];
         for (kind, _, _) in crate::notify::KINDS {
             if ONE_SHOT.contains(&kind) {

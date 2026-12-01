@@ -94,7 +94,7 @@ goes within a few seconds on a working channel sends nothing.
 `host.os_updates` with the package count, how many are security updates, and whether
 `/var/run/reboot-required` exists. Installing is a separate opt-in (`src/osupdate.rs`, see
 SECURITY.md): a start raises `host.os_update_run` (audit), a failure or an interrupted run raises
-`job.failed` with the first `E:` line apt printed, and when a run ends the pending check runs again
+`job.failed` with the first `E:` line apt printed, a clean finish raises `host.os_update_done` (how many packages were upgraded, and whether a reboot is now needed), and when a run ends the pending check runs again
 so `host.os_updates` closes itself. The watcher handles each finished run once, identified by the
 timestamp on the log's `== exit` line, so a run too short to be seen while active is still reported.
 
