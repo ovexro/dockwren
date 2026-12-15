@@ -517,7 +517,7 @@ dependencies = [
 
 [[package]]
 name = "dockwren"
-version = "0.1.135"
+version = "0.1.136"
 dependencies = [
  "argon2",
  "askama",

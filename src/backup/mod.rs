@@ -111,10 +111,17 @@ pub fn list(backups_root: &Path, instance: &str) -> Vec<PathBuf> {
 pub fn prune(backups_root: &Path, instance: &str, keep: usize) -> Result<usize, String> {
     let all = list(backups_root, instance);
     let old = all.len().saturating_sub(keep);
+    // Keep going after a failure: one undeletable snapshot must not stop the newer old ones from going.
+    let mut first_err = None;
     for p in &all[..old] {
-        std::fs::remove_dir_all(p).map_err(|e| format!("prune {}: {e}", p.display()))?;
+        if let Err(e) = std::fs::remove_dir_all(p) {
+            first_err.get_or_insert(format!("prune {}: {e}", p.display()));
+        }
     }
-    Ok(old)
+    match first_err {
+        Some(e) => Err(e),
+        None => Ok(old),
+    }
 }
 
 fn docker_cmd(inst: &Instance) -> Command {
@@ -179,6 +186,32 @@ mod tests {
         assert!(is_snapshot_name("1731500000"));
         for bad in ["", "17.partial", "../1", "a1", "1234567890123"] {
             assert!(!is_snapshot_name(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn prune_goes_on_after_a_snapshot_it_cannot_delete() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tmp();
+        let inst = root.join("app");
+        for n in ["100", "200", "300", "400"] {
+            std::fs::create_dir_all(inst.join(n)).unwrap();
+        }
+        // "100" holds a locked directory (what a root-owned snapshot looks like to the panel user).
+        let locked = inst.join("100").join("locked");
+        std::fs::create_dir_all(&locked).unwrap();
+        std::fs::write(locked.join("f"), "x").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let r = prune(&root, "app", 1);
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let left: Vec<String> = list(&root, "app")
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        std::fs::remove_dir_all(&root).unwrap();
+        // Skip the check where permissions do not bind (running as root).
+        if r.is_err() {
+            assert_eq!(left, ["100", "400"], "the others are still pruned");
         }
     }
 

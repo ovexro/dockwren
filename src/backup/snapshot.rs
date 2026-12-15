@@ -165,11 +165,65 @@ pub async fn snapshot_keep(
         snapshot_volumes_into(inst, &tmp, log).await?;
     }
     std::fs::rename(&tmp, &fin).map_err(|e| format!("finalise snapshot: {e}"))?;
-    let pruned = prune(backups_root, &inst.name, keep)?;
+    // The new snapshot is complete and in place: failing to delete OLD ones must not make the run fail
+    // (an update would be refused with "snapshot failed" although the snapshot exists).
+    let before = list(backups_root, &inst.name).len();
+    if let Err(first) = prune(backups_root, &inst.name, keep) {
+        log(&format!(
+            "warning: {first}; retrying as root in a container"
+        ));
+        if let Err(e) = prune_as_root(backups_root, inst, keep).await {
+            log(&format!("warning: old snapshots were not pruned: {e}"));
+        }
+    }
+    let pruned = before.saturating_sub(list(backups_root, &inst.name).len());
     if pruned > 0 {
         log(&format!("pruned {pruned} old snapshot(s), keeping {keep}"));
     }
     Ok(fin)
+}
+
+/// Snapshots written as root (an old run, or `sudo dockwren backup`) cannot be deleted by the panel's
+/// user; a throwaway root container can. Same selection as `prune`: only digits-only snapshot dirs.
+async fn prune_as_root(backups_root: &Path, inst: &Instance, keep: usize) -> Result<(), String> {
+    let all = list(backups_root, &inst.name);
+    let old = all.len().saturating_sub(keep);
+    if old == 0 {
+        return Ok(());
+    }
+    let dir = std::fs::canonicalize(backups_root.join(&inst.name))
+        .map_err(|e| format!("{}: {e}", backups_root.join(&inst.name).display()))?;
+    let image = helper_image(inst).await?;
+    for p in &all[..old] {
+        let Some(n) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let out = docker_cmd(inst)
+            .args([
+                "run",
+                "--rm",
+                "--network",
+                "none",
+                "--user",
+                "0",
+                "--entrypoint",
+                "rm",
+            ])
+            .arg("-v")
+            .arg(format!("{}:/w", dir.display()))
+            .args([image.as_str(), "-rf", "--"])
+            .arg(format!("/w/{n}"))
+            .output()
+            .await
+            .map_err(|e| format!("cannot run docker: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "removing snapshot {n}: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// CLI entry: look the instance up, find its template and snapshot it.
