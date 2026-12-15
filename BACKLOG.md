@@ -7,7 +7,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - CSP: web terminal page alone keeps `style-src 'unsafe-inline'` (xterm.js injects <style> at runtime); revisit if xterm gets a nonce/CSSOM-only mode. (2026-11-21)
 - Hardening left: external independent review; Docker socket proxy (later); optional re-gate of stored third-party templates at load (model_gate async, load_all sync). Roadmap: memory hardening-roadmap. (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files if wanted: `install.rs`, `template.rs`. (2026-11-21)
-- More catalog templates: 43 in `apps/`; none queued, pick a popular app. Per-app VPS test notes live in memory `pitfalls-vps-templates`. (2026-12-15)
+- More catalog templates: 44 in `apps/` (Docmost unreleased); pick a popular app. Per-app VPS test notes live in memory `pitfalls-vps-templates`. (2026-12-15)
 - Security recheck at each release: run `scripts/image-updates.py -v` (pins vs newest tags, flags release notes that mention security). Not covered by it: mariadb 11.8.10 `gosu` is still Go 1.24.6 (fix 1.24.13), nextcloud PHP. Procedure per bump: edit the pin, bump the template `version`, test on a throwaway volume (data kept), release. (2026-12-15)
 - Template pins behind upstream (2026-12-15, `scripts/image-updates.py -v`): all app pins current as of v0.1.132 (majors done: adguard-home 1, wallos 6, seafile 14). Left: database majors (postgres 19, redis 8, mariadb 13, mysql 26: need dump/restore or in-place upgrade reading) and wordpress cli 3.0; re-run `scripts/image-updates.py --majors` at each release. Per bump: edit pins + template `version`, `cargo build`, `scripts/bump-test.sh <app> [KEY=VALUE]` each (required fields without default and LAN_OK=on for apps with lan_ports must be passed), remove pulled images by name.
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25% (needs upsd admin user), optional panel button, `dockwren setup-ups` untested on fresh/Ubuntu/older NUT; check nut unit names in journalctl. (2026-11-20)
@@ -18,7 +18,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Decisions (do not re-propose)
 - Freeze prevention DONE (v0.1.113 fix, v0.1.115 watchdog, `scripts/smoke.sh` after every deploy). Clippy `significant_drop_*` lints DROPPED (21 style hits, they miss the original double-lock bug). Existing installs get the watchdog drop-in only via `sudo dockwren self-update` or re-running install.sh.
 - File Browser template DROPPED (2026-11-21, upstream archived, no security fixes). Dozzle DROPPED (needs docker.sock). Excalidraw skipped (no version tags; revisit). Forgejo reserves the name admin (default user forgejo-admin).
-- Vikunja template: DROPPED (2026-11-20): its image has no `tar`/shell, so Dockwren cannot back it up (checked on a real VPS). Homebox replaced it.
+- Vikunja template: DROPPED (2026-11-20): its image has no `tar`/shell, so Dockwren cannot back it up (checked on a real VPS). Homebox replaced it. Backup now has a tar-capable helper: revisit with postgres.
 - Multi-server over SSH: DROPPED by the user (2026-11-15).
 - Name stays "Dockwren" (user, 2026-11-13), despite the pending USPTO "DOCKWARE" filing.
 - Repo is public (user approved 2026-11-13); ask before any visibility change.

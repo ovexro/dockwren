@@ -220,15 +220,7 @@ pub async fn run(
     log(&format!(
         "restoring snapshot {snap_name} into a throwaway copy ({tname})"
     ));
-    let image = runner::compose(&inst, &["config", "--images"])
-        .await
-        .ok()
-        .and_then(|o| {
-            o.lines()
-                .map(str::trim)
-                .find(|l| !l.is_empty())
-                .map(String::from)
-        });
+    let image = crate::backup::helper_image(&inst).await.ok();
     let result = crate::backup::restore(
         &root.join("backups"),
         &inst,

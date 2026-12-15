@@ -102,7 +102,7 @@ pub async fn snapshot_keep(
     }
     if !paths.is_empty() {
         log("archiving files");
-        let image = first_image(inst).await?;
+        let image = helper_image(inst).await?;
         let dir =
             std::fs::canonicalize(&inst.dir).map_err(|e| format!("{}: {e}", inst.dir.display()))?;
         let archive = std::fs::OpenOptions::new()

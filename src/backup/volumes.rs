@@ -3,14 +3,44 @@
 
 use super::*;
 
-/// An image of the instance that is already pulled; it only supplies `tar`.
-pub(super) async fn first_image(inst: &Instance) -> Result<String, String> {
+/// An image of the instance that is already pulled and can act as the throwaway root helper:
+/// it needs a shell with `tar`, `rm` and `mv` (backup, restore, cleanup). Some app images are
+/// distroless (Docmost 0.98+) and have none of them, so each image is probed in compose order
+/// and the first one that works is used (a database image such as postgres usually does).
+pub(crate) async fn helper_image(inst: &Instance) -> Result<String, String> {
     let out = runner::compose(inst, &["config", "--images"]).await?;
-    out.lines()
-        .map(str::trim)
-        .find(|l| !l.is_empty())
-        .map(String::from)
-        .ok_or_else(|| "instance has no images".into())
+    let mut seen = Vec::new();
+    for img in out.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if seen.contains(&img) {
+            continue;
+        }
+        seen.push(img);
+        let ok = docker_cmd(inst)
+            .args([
+                "run",
+                "--rm",
+                "--network",
+                "none",
+                "--user",
+                "0",
+                "--entrypoint",
+                "sh",
+                img,
+                "-c",
+                "tar --version >/dev/null 2>&1 && command -v rm mv mkdir >/dev/null",
+            ])
+            .output()
+            .await
+            .is_ok_and(|o| o.status.success());
+        if ok {
+            return Ok(img.to_string());
+        }
+    }
+    if seen.is_empty() {
+        Err("instance has no images".into())
+    } else {
+        Err("none of this instance's images has a shell with tar, rm and mv, so its files cannot be archived".into())
+    }
 }
 
 /// Snapshot file holding one named volume of an adopted stack: `vol-<compose key>.tar.gz`.
@@ -280,7 +310,7 @@ pub(super) async fn snapshot_volumes_into(
     if vols.is_empty() && binds.is_empty() {
         return Ok(());
     }
-    let image = first_image(inst).await?;
+    let image = helper_image(inst).await?;
     log("stopping the stack for a consistent copy of its data");
     runner::compose(inst, &["stop"]).await?;
     let mut result = Ok(());

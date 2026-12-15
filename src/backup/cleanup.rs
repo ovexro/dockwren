@@ -36,7 +36,7 @@ pub async fn cleanup_restore_leftovers(
     if names.is_empty() {
         return Ok(names);
     }
-    let image = first_image(inst).await?;
+    let image = helper_image(inst).await?;
     for n in &names {
         log(&format!("removing {n}"));
         let out = docker_cmd(inst)

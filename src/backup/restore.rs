@@ -99,7 +99,7 @@ pub async fn restore(
         let _ = std::fs::write(s.join(SAFETY_MARK), b"");
         log(&format!("safety snapshot in {}", s.display()));
     }
-    let image = first_image(inst).await?;
+    let image = helper_image(inst).await?;
     let dir =
         std::fs::canonicalize(&inst.dir).map_err(|e| format!("{}: {e}", inst.dir.display()))?;
     log("stopping the instance");

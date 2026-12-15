@@ -58,7 +58,7 @@ pub async fn verify(
         let tar = snap.join("files.tar.gz");
         let archive = std::fs::File::open(&tar).map_err(|_| "snapshot is missing files.tar.gz")?;
         log("reading files.tar.gz end to end");
-        let image = first_image(inst).await?;
+        let image = helper_image(inst).await?;
         let mut child = docker_cmd(inst)
             .args([
                 "run",
@@ -114,7 +114,7 @@ pub async fn verify(
     for file in archives {
         log(&format!("reading {file} end to end"));
         let archive = std::fs::File::open(snap.join(&file)).map_err(|e| format!("{file}: {e}"))?;
-        let image = first_image(inst).await?;
+        let image = helper_image(inst).await?;
         let out = docker_cmd(inst)
             .args([
                 "run",

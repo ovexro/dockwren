@@ -118,15 +118,7 @@ pub async fn run(
         "copying snapshot {snap_name} of {} into {new_name}",
         live.name
     ));
-    let image = runner::compose(&inst, &["config", "--images"])
-        .await
-        .ok()
-        .and_then(|o| {
-            o.lines()
-                .map(str::trim)
-                .find(|l| !l.is_empty())
-                .map(String::from)
-        });
+    let image = crate::backup::helper_image(&inst).await.ok();
     let result = crate::backup::restore(
         &tmp_root.join("backups"),
         &inst,
