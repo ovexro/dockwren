@@ -25,7 +25,7 @@ services:
     environment:
       REDIS_HOST_PASSWORD: ${REDIS_PASSWORD}
   nextcloud:
-    image: nextcloud:35.0.3-apache
+    image: nextcloud:35.0.4-apache
     restart: unless-stopped
     depends_on:
       db:
