@@ -397,9 +397,23 @@ pub async fn run_migrations(
         ));
         exec_hook(inst, &g.service, g.user.as_deref(), &g.run, env)
             .await
-            .map_err(|e| format!("migration {}: {e}", g.name))?;
+            .map_err(|e| format!("migration {}: {}", g.name, redact(&e, t, env)))?;
     }
     Ok(())
+}
+
+/// Hide the template's generated secrets in an error message: a failing `compose exec` reports its
+/// whole command line, and the hook arguments carry the substituted values (e.g. a new admin password).
+fn redact(msg: &str, t: &Template, env: &BTreeMap<String, String>) -> String {
+    let mut out = msg.to_string();
+    for sec in &t.manifest.secrets {
+        if let Some(v) = env.get(&sec.key)
+            && !v.is_empty()
+        {
+            out = out.replace(v.as_str(), "***");
+        }
+    }
+    out
 }
 
 /// Parse an instance `.env` (`KEY=value` or `KEY='value'` lines).
@@ -430,7 +444,7 @@ pub async fn run_post_start(
         log(&format!("running {}", h.name));
         let out = exec_hook(inst, &h.service, h.user.as_deref(), &h.run, env)
             .await
-            .map_err(|e| format!("post_start {}: {e}", h.name))?;
+            .map_err(|e| format!("post_start {}: {}", h.name, redact(&e, t, env)))?;
         if let Some(c) = &h.capture {
             let v = extract(&c.regex, &out).ok_or_else(|| {
                 format!(
@@ -477,6 +491,22 @@ mod tests {
 
     fn tmp() -> PathBuf {
         std::env::temp_dir().join(format!("dockwren-run-{}", crate::auth::generate_password()))
+    }
+
+    #[test]
+    fn hook_errors_do_not_show_generated_secrets() {
+        let t = tmpl("joplin");
+        let mut env = BTreeMap::new();
+        env.insert("ADMIN_PASSWORD".to_string(), "Sup3rSecretValue".to_string());
+        env.insert("ADMIN_EMAIL".to_string(), "me@example.com".to_string());
+        let msg =
+            "docker compose exec -T joplin node -e code me@example.com Sup3rSecretValue: boom";
+        let out = redact(msg, &t, &env);
+        assert!(!out.contains("Sup3rSecretValue"), "{out}");
+        assert!(
+            out.contains("me@example.com") && out.contains("boom"),
+            "{out}"
+        );
     }
 
     #[test]
