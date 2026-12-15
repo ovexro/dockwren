@@ -1,6 +1,6 @@
 services:
   paperless-ai:
-    image: clusterzx/paperless-ai:4.4.0
+    image: clusterzx/paperless-ai:4.10.0
     restart: unless-stopped
     cap_drop:
       - ALL

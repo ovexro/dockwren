@@ -24,7 +24,7 @@ services:
       timeout: 5s
       retries: 5
   paperless:
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.4.2
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.1
     restart: unless-stopped
     depends_on:
       db:

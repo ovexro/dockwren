@@ -4,8 +4,8 @@ name = "Paperless-AI"
 description = "AI tagging and titles for your Paperless-ngx documents"
 homepage = "https://github.com/clusterzx/paperless-ai"
 changelog = "https://github.com/clusterzx/paperless-ai/releases"
-version = 1
-note = "Works next to a Paperless-ngx you already run (it can be another Dockwren app). On first visit the setup wizard asks for the Paperless-ngx address and API token and for an AI provider: an OpenAI-compatible key, or Ollama running on a machine you control. Documents are sent to that provider for analysis."
+version = 2
+note = "Works next to a Paperless-ngx you already run (it can be another Dockwren app). On first visit a setup wizard has you create an account, then choose Paperless-ngx (its address and API token) or the built-in archive, and an AI provider: an OpenAI-compatible key, or Ollama running on a machine you control. Documents are sent to that provider for analysis."
 accepts_public_host = true
 needs_public_https = false
 

@@ -16,7 +16,7 @@ services:
       retries: 10
       start_period: 30s
   ghost:
-    image: ghost:6.77.0-alpine
+    image: ghost:6.84.0-alpine
     restart: unless-stopped
     depends_on:
       db:

@@ -20,7 +20,7 @@ log() { printf '[%s] %s\n' "$app" "$*"; }
 fail() { printf 'RESULT %s: FAIL %s\n' "$app" "$*"; exit 1; }
 
 images() { docker ps --filter "name=dockwren-$inst-" --format '{{.Image}}' | sort | tr '\n' ' '; }
-port() { docker ps --filter "name=dockwren-$inst-" --format '{{.Ports}}' | grep -oE '127\.0\.0\.1:[0-9]+->' | head -1 | tr -dc '0-9:' | cut -d: -f2; }
+port() { sed -nE "s/^WEB_PORT='?([0-9]+)'?$/\1/p" "$DOCKWREN_DATA/instances/$inst/.env" | head -1; }  # the app's own WEB_PORT (docker ps lists e.g. gitea's SSH port first)
 http() { curl -s -o /dev/null -m 20 -w '%{http_code}' "http://127.0.0.1:$(port)/" || true; }
 
 log "install with $("$old" --version)"
@@ -28,6 +28,7 @@ timeout 900 "$old" install "$app" "INSTANCE_NAME=$inst" "$@" 2>&1 | sed -E 's/(P
 img_before=$(images)
 [ -n "$img_before" ] || fail "no container after the old install"
 code_before=$(http)
+[ "$code_before" != 000 ] || fail "web port $(port) does not answer HTTP before the update"
 log "old images: $img_before | http $code_before"
 
 log "update with $("$new" --version)"
@@ -39,6 +40,7 @@ log "new images: $img_after | http $code_after"
 unhealthy=$(docker ps --filter "name=dockwren-$inst-" --filter health=unhealthy --format '{{.Names}}')
 [ -z "$unhealthy" ] || fail "unhealthy after update: $unhealthy"
 [ "$img_before" != "$img_after" ] || fail "image set did not change"
+[ "$code_after" != 000 ] || fail "web port does not answer HTTP after the update"
 [ "$code_after" = "$code_before" ] || fail "http answer changed: $code_before -> $code_after"
 
 if [ "${KEEP:-0}" != 1 ]; then "$new" remove "$inst" | tail -1; fi
