@@ -1,6 +1,6 @@
 services:
   syncthing:
-    image: syncthing/syncthing:2.1
+    image: syncthing/syncthing:2.2
     restart: unless-stopped
     hostname: ${INSTANCE_NAME}
     environment:

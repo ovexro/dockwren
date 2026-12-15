@@ -15,7 +15,7 @@ services:
       timeout: 5s
       retries: 10
   bookstack:
-    image: lscr.io/linuxserver/bookstack:26.09.3
+    image: lscr.io/linuxserver/bookstack:26.12.20261208
     restart: unless-stopped
     depends_on:
       db:
