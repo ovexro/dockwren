@@ -1,0 +1,74 @@
+[app]
+id = "healthchecks"
+name = "Healthchecks"
+description = "Cron job and backup monitoring: get an alert when a job stops pinging"
+changelog = "https://github.com/healthchecks/healthchecks/releases"
+version = 1
+note = "Each job calls a ping URL when it runs; if a ping is missing you are alerted (ntfy, Telegram, webhook and many more). Sign-up is closed: only the admin account exists. E-mail alerts need an SMTP server, which this template does not set up; use another alert channel."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "healthchecks"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}"
+help = "The address people and your jobs use to reach this app; the ping URLs are built from it. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "SITE_NAME"
+label = "Site name"
+type = "string"
+default = "Healthchecks"
+pattern = "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,40}$"
+editable = true
+help = "The name shown in the page header and in alerts. You can change it later in the app's settings."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "You sign in with this address (Healthchecks has no separate username). Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[secrets]]
+key = "SECRET_KEY"
+kind = "hex"
+length = 48
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "healthchecks"
+main = true
+health = { source = "image" }
+
+[[post_start]]
+name = "create-admin"
+service = "healthchecks"
+run = ["./manage.py", "createsuperuser", "--email", "${ADMIN_EMAIL}", "--password", "${ADMIN_PASSWORD}"]
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["healthchecks/healthchecks"]
+pre_update = ["backup"]
