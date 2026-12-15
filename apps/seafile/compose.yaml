@@ -26,7 +26,7 @@ services:
       timeout: 5s
       retries: 5
   seafile:
-    image: seafileltd/seafile-mc:13.0.32
+    image: seafileltd/seafile-mc:14.0.12
     restart: unless-stopped
     depends_on:
       db:
