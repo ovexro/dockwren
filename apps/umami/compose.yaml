@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
   umami:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.5.1
     restart: unless-stopped
     depends_on:
       db:

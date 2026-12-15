@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Template bump test: install a catalog app with the OLD binary (the installed one), then `dockwren update` it with the
+# NEW binary (target/debug/dockwren, which embeds the edited templates) and check it comes back healthy on the new image.
+#   scripts/bump-test.sh <app> [KEY=VALUE...]      e.g. scripts/bump-test.sh navidrome MUSIC_PATH=/tmp/x
+# Env: OLD_BIN (default /usr/local/bin/dockwren), NEW_BIN (default target/debug/dockwren, build it first),
+#      KEEP=1 leaves the test instance running (remove it later with `dockwren remove dockwren-test-<app>`).
+# Everything lives in its own DOCKWREN_DATA (a new mktemp dir, left behind: it is only the small instance folder) and
+# the instance is named dockwren-test-<app>, so it never touches the real panel. Pulls the real images (needs network).
+# Prints one RESULT line; exit 1 if the instance is not healthy before or after the update or the image did not change.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app=${1:?usage: bump-test.sh <app> [KEY=VALUE...]}
+shift
+old=${OLD_BIN:-/usr/local/bin/dockwren}
+new=${NEW_BIN:-target/debug/dockwren}
+inst="dockwren-test-$app"
+export DOCKWREN_DATA
+DOCKWREN_DATA=$(mktemp -d -t dockwren-test-bump-XXXXXX)  # honours TMPDIR (session scratchpad)
+log() { printf '[%s] %s\n' "$app" "$*"; }
+fail() { printf 'RESULT %s: FAIL %s\n' "$app" "$*"; exit 1; }
+
+images() { docker ps --filter "name=dockwren-$inst-" --format '{{.Image}}' | sort | tr '\n' ' '; }
+port() { docker ps --filter "name=dockwren-$inst-" --format '{{.Ports}}' | grep -oE '127\.0\.0\.1:[0-9]+->' | head -1 | tr -dc '0-9:' | cut -d: -f2; }
+http() { curl -s -o /dev/null -m 20 -w '%{http_code}' "http://127.0.0.1:$(port)/" || true; }
+
+log "install with $("$old" --version)"
+timeout 900 "$old" install "$app" "INSTANCE_NAME=$inst" "$@" 2>&1 | sed -E 's/(PASSWORD[^:]*:).*/\1 (hidden)/' | tail -12
+img_before=$(images)
+[ -n "$img_before" ] || fail "no container after the old install"
+code_before=$(http)
+log "old images: $img_before | http $code_before"
+
+log "update with $("$new" --version)"
+timeout 900 "$new" update "$inst" 2>&1 | tail -12
+img_after=$(images)
+code_after=$(http)
+log "new images: $img_after | http $code_after"
+
+unhealthy=$(docker ps --filter "name=dockwren-$inst-" --filter health=unhealthy --format '{{.Names}}')
+[ -z "$unhealthy" ] || fail "unhealthy after update: $unhealthy"
+[ "$img_before" != "$img_after" ] || fail "image set did not change"
+[ "$code_after" = "$code_before" ] || fail "http answer changed: $code_before -> $code_after"
+
+if [ "${KEEP:-0}" != 1 ]; then "$new" remove "$inst" | tail -1; fi
+printf 'RESULT %s: OK (http %s -> %s)\n' "$app" "$code_before" "$code_after"
