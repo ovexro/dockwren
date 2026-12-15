@@ -487,6 +487,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/gotify/icon.svg"),
     ),
     (
+        include_str!("../apps/joplin/manifest.toml"),
+        include_str!("../apps/joplin/compose.yaml"),
+        include_str!("../apps/joplin/icon.svg"),
+    ),
+    (
         include_str!("../apps/healthchecks/manifest.toml"),
         include_str!("../apps/healthchecks/compose.yaml"),
         include_str!("../apps/healthchecks/icon.svg"),
@@ -913,6 +918,7 @@ mod tests {
                 "homepage",
                 "immich",
                 "jellyfin",
+                "joplin",
                 "kavita",
                 "linkding",
                 "linkwarden",
@@ -946,7 +952,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 47);
+        assert_eq!(c.len(), 48);
     }
 
     #[test]
@@ -1005,6 +1011,7 @@ mod tests {
                 "homepage",
                 "immich",
                 "jellyfin",
+                "joplin",
                 "kavita",
                 "linkding",
                 "linkwarden",

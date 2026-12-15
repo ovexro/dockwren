@@ -1,0 +1,96 @@
+[app]
+id = "joplin"
+name = "Joplin Server"
+description = "Sync server for the Joplin note apps (notes, notebooks, attachments)"
+changelog = "https://github.com/laurent22/joplin/releases"
+version = 1
+note = "Sync target for the Joplin desktop and mobile apps: in the app choose Joplin Server as the sync target and enter this server's address with the admin e-mail and password. Only the admin exists; Joplin Server has no public sign-up, more users are added by the admin. The admin password is generated and shown once. Notes live in the database, so a backup is a database dump."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "joplin"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}"
+help = "The address the Joplin apps use to reach this server. It must match what you type in the apps, without a trailing slash. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "The e-mail address you sign in with. Dockwren replaces Joplin's built-in default admin login (admin@localhost with the password admin) with this address and a generated password right after the install."
+
+[[secrets]]
+key = "POSTGRES_PASSWORD"
+kind = "password"
+length = 32
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "db"
+health = { source = "image" }
+
+[[services]]
+name = "joplin"
+main = true
+health = { source = "panel", test = ["CMD", "node", "-e", 'require("http").get("http://127.0.0.1:22300/api/ping", { headers: { Host: new URL(process.env.APP_BASE_URL).host } }, r => process.exit(r.statusCode === 200 ? 0 : 1)).on("error", () => process.exit(1))'], interval = "15s", start_period = "30s" }
+
+# Joplin Server answers 404 "Invalid origin" unless the Host header matches APP_BASE_URL, so both calls
+# below send that Host (node's fetch ignores a custom Host, hence the http module).
+[[post_start]]
+name = "set-admin"
+service = "joplin"
+run = ["node", "-e", '''
+const http = require("http");
+const host = new URL(process.env.APP_BASE_URL).host;
+const call = (method, path, body, sid) => new Promise((resolve, reject) => {
+  const data = JSON.stringify(body);
+  const headers = { Host: host, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) };
+  if (sid) headers["X-API-AUTH"] = sid;
+  const req = http.request({ host: "127.0.0.1", port: 22300, method, path: "/api" + path, headers }, res => {
+    let out = "";
+    res.on("data", c => out += c);
+    res.on("end", () => res.statusCode < 300 ? resolve(out ? JSON.parse(out) : null) : reject(new Error(path + " -> " + res.statusCode)));
+  });
+  req.on("error", reject);
+  req.end(data);
+});
+(async () => {
+  const s = await call("POST", "/sessions", { email: "admin@localhost", password: "admin" });
+  await call("PATCH", "/users/" + s.user_id, { email: process.argv[1], password: process.argv[2] }, s.id);
+})().catch(e => { console.error(String(e)); process.exit(1); });
+''', "${ADMIN_EMAIL}", "${ADMIN_PASSWORD}"]
+
+[backup]
+paths = []
+[[backup.dumps]]
+service = "db"
+run = ["pg_dump", "--clean", "--if-exists", "-U", "joplin", "joplin"]
+restore = ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "joplin", "joplin"]
+output = "db.sql"
+
+[update]
+image_pins = ["joplin/server", "postgres"]
+pre_update = ["backup"]
+pinned_major = ["postgres"]
