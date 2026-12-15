@@ -4,7 +4,7 @@
 #   scripts/bump-test.sh <app> [KEY=VALUE...]      e.g. scripts/bump-test.sh navidrome MUSIC_PATH=/tmp/x
 # Env: OLD_BIN (default /usr/local/bin/dockwren), NEW_BIN (default target/debug/dockwren, build it first),
 #      KEEP=1 leaves the test instance running (remove it later with `dockwren remove dockwren-test-<app>`).
-# Everything lives in its own DOCKWREN_DATA (a new mktemp dir, left behind: it is only the small instance folder) and
+# Everything lives in its own DOCKWREN_DATA (a new dir under target/, left behind: it is only the small instance folder + backup snapshot) and
 # the instance is named dockwren-test-<app>, so it never touches the real panel. Pulls the real images (needs network).
 # Prints one RESULT line; exit 1 if the instance is not healthy before or after the update or the image did not change.
 set -euo pipefail
@@ -15,7 +15,7 @@ old=${OLD_BIN:-/usr/local/bin/dockwren}
 new=${NEW_BIN:-target/debug/dockwren}
 inst="dockwren-test-$app"
 export DOCKWREN_DATA
-DOCKWREN_DATA=$(mktemp -d -t dockwren-test-bump-XXXXXX)  # honours TMPDIR (session scratchpad)
+DOCKWREN_DATA=$(mktemp -d -p "$PWD/target" dockwren-test-bump-XXXXXX)  # under target/ (git-ignored, inside the work safe zone)
 log() { printf '[%s] %s\n' "$app" "$*"; }
 fail() { printf 'RESULT %s: FAIL %s\n' "$app" "$*"; exit 1; }
 
