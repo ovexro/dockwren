@@ -477,6 +477,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/docmost/icon.svg"),
     ),
     (
+        include_str!("../apps/vikunja/manifest.toml"),
+        include_str!("../apps/vikunja/compose.yaml"),
+        include_str!("../apps/vikunja/icon.svg"),
+    ),
+    (
         include_str!("../apps/healthchecks/manifest.toml"),
         include_str!("../apps/healthchecks/compose.yaml"),
         include_str!("../apps/healthchecks/icon.svg"),
@@ -927,6 +932,7 @@ mod tests {
                 "umami",
                 "uptime-kuma",
                 "vaultwarden",
+                "vikunja",
                 "wallos",
                 "wikijs",
                 "wordpress"
@@ -934,7 +940,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 45);
+        assert_eq!(c.len(), 46);
     }
 
     #[test]
@@ -1017,6 +1023,7 @@ mod tests {
                 "umami",
                 "uptime-kuma",
                 "vaultwarden",
+                "vikunja",
                 "wallos",
                 "wikijs",
                 "wordpress"

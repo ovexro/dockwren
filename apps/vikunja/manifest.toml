@@ -1,0 +1,88 @@
+[app]
+id = "vikunja"
+name = "Vikunja"
+description = "Self-hosted to-do and project manager: lists, kanban, gantt, reminders"
+changelog = "https://github.com/go-vikunja/vikunja/releases"
+version = 1
+note = "Tasks, projects, kanban boards and reminders with its own database. Sign-up is closed: only the admin account exists. The admin password is generated and shown once. E-mail reminders need an SMTP server, which this template does not set up."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "vikunja"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}/"
+help = "The address people use to reach this app. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "ADMIN_USER"
+label = "Admin user"
+type = "string"
+default = "admin"
+pattern = "^[a-z][a-z0-9_-]{2,30}$"
+help = "The username you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "The e-mail address of the admin account (used for password resets once e-mail is set up)."
+
+[[secrets]]
+key = "POSTGRES_PASSWORD"
+kind = "password"
+length = 32
+
+[[secrets]]
+key = "JWT_SECRET"
+kind = "hex"
+length = 48
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "db"
+health = { source = "image" }
+
+[[services]]
+name = "vikunja"
+main = true
+health = { source = "panel", test = ["CMD", "/app/vikunja/vikunja", "healthcheck"], interval = "15s", start_period = "30s" }
+
+[[post_start]]
+name = "create-admin"
+service = "vikunja"
+run = ["/app/vikunja/vikunja", "user", "create", "--username", "${ADMIN_USER}", "--email", "${ADMIN_EMAIL}", "--password", "${ADMIN_PASSWORD}"]
+
+[backup]
+paths = ["files"]
+[[backup.dumps]]
+service = "db"
+run = ["pg_dump", "--clean", "--if-exists", "-U", "vikunja", "vikunja"]
+restore = ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "vikunja", "vikunja"]
+output = "db.sql"
+
+[update]
+image_pins = ["vikunja/vikunja", "postgres"]
+pre_update = ["backup"]
+pinned_major = ["postgres"]
