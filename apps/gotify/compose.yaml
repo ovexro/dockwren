@@ -1,0 +1,14 @@
+services:
+  gotify:
+    image: gotify/server:3.2.0
+    restart: unless-stopped
+    environment:
+      GOTIFY_DEFAULTUSER_NAME: ${ADMIN_USER}
+      GOTIFY_DEFAULTUSER_PASS: ${ADMIN_PASSWORD}
+      GOTIFY_REGISTRATION: "false"
+      GOTIFY_DATABASE_DIALECT: sqlite3
+      GOTIFY_DATABASE_CONNECTION: data/gotify.db
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:${WEB_PORT}:80"
