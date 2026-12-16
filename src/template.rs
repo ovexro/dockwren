@@ -492,6 +492,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/joplin/icon.svg"),
     ),
     (
+        include_str!("../apps/radicale/manifest.toml"),
+        include_str!("../apps/radicale/compose.yaml"),
+        include_str!("../apps/radicale/icon.svg"),
+    ),
+    (
         include_str!("../apps/healthchecks/manifest.toml"),
         include_str!("../apps/healthchecks/compose.yaml"),
         include_str!("../apps/healthchecks/icon.svg"),
@@ -935,6 +940,7 @@ mod tests {
                 "paperless-ngx",
                 "pi-hole",
                 "planka",
+                "radicale",
                 "roundcube",
                 "seafile",
                 "snappymail",
@@ -952,7 +958,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 48);
+        assert_eq!(c.len(), 49);
     }
 
     #[test]
@@ -1028,6 +1034,7 @@ mod tests {
                 "paperless-ngx",
                 "pi-hole",
                 "planka",
+                "radicale",
                 "roundcube",
                 "seafile",
                 "snappymail",

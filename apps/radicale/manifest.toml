@@ -1,0 +1,50 @@
+[app]
+id = "radicale"
+name = "Radicale"
+description = "Small calendar and contacts server (CalDAV and CardDAV) for your phone and computer"
+changelog = "https://github.com/Kozea/Radicale/releases"
+version = 1
+note = "Sync calendars, contacts and task lists with your phone and computer. Sign in with the admin user and the generated password (shown once after the install). Create a calendar or address book in the web page, then add the account in your phone or mail program with the public address. To add more users: in the app's folder run docker compose exec radicale htpasswd -B /var/lib/radicale/users NAME. Each user sees only their own data."
+accepts_public_host = true
+needs_public_https = true
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "radicale"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "ADMIN_USER"
+label = "Admin user"
+type = "string"
+default = "admin"
+pattern = "^[a-z][a-z0-9_-]{2,30}$"
+help = "The username you will sign in with, in the web page and in your phone. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "radicale"
+main = true
+health = { source = "panel", test = ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:5232/.web/"], interval = "15s", start_period = "10s" }
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["ghcr.io/kozea/radicale"]
+pre_update = ["backup"]

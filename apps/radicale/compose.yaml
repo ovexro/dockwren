@@ -1,0 +1,14 @@
+services:
+  radicale:
+    image: ghcr.io/kozea/radicale:3.9.3
+    restart: unless-stopped
+    user: "0:0"
+    environment:
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    # The users file is created on the first start only, so users added later are kept.
+    entrypoint: ["/bin/sh", "-c", "set -e; f=/var/lib/radicale/users; [ -s $$f ] || { printf '%s\\n' \"$$ADMIN_PASSWORD\" | htpasswd -i -B -c $$f.new \"$$ADMIN_USER\" && mv $$f.new $$f; }; exec /app/bin/python /app/bin/radicale --hosts 0.0.0.0:5232 --auth-type=htpasswd --auth-htpasswd-filename=$$f --auth-htpasswd-encryption=bcrypt --storage-filesystem-folder=/var/lib/radicale/collections"]
+    volumes:
+      - ./data:/var/lib/radicale
+    ports:
+      - "127.0.0.1:${WEB_PORT}:5232"
