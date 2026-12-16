@@ -159,6 +159,7 @@ pub(super) fn app(
             "/instances/{name}/restore",
             get(apps::restore_form).post(apps::restore_submit),
         )
+        .route("/instances/{name}/mail-test", post(apps::mail_test_submit))
         .route(
             "/instances/{name}/settings",
             get(apps::settings_form).post(apps::settings_submit),

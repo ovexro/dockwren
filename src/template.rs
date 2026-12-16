@@ -3,7 +3,7 @@
 
 #![allow(dead_code)] // manifest fields are consumed by upcoming UI, post-start and update code
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use serde::Deserialize;
@@ -18,6 +18,12 @@ pub struct Manifest {
     pub fields: Vec<Field>,
     #[serde(default)]
     pub secrets: Vec<Secret>,
+    /// Variables computed from a `select` field (one choice, several app settings).
+    #[serde(default)]
+    pub derived: Vec<Derived>,
+    /// How to make the running app send a test e-mail with its saved settings.
+    #[serde(default)]
+    pub mail_test: Option<MailTest>,
     #[serde(default)]
     pub services: Vec<Service>,
     #[serde(default)]
@@ -111,6 +117,32 @@ pub struct Field {
     /// running app reads from its environment on every start (not first-run bootstrap values).
     #[serde(default)]
     pub editable: bool,
+    /// Heading of a collapsed section of the form; fields without one are always visible.
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MailTest {
+    pub service: String,
+    /// Command in that service; `${TEST_EMAIL}` is the address typed by the user.
+    pub run: Vec<String>,
+    /// Field that must have a value before a test makes sense (the SMTP server).
+    pub requires: String,
+    /// Text the output must contain, for commands that exit 0 even when sending failed.
+    #[serde(default)]
+    pub success: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Derived {
+    pub key: String,
+    /// Key of the `select` field the value comes from.
+    pub from: String,
+    /// Value of the variable for each option of that field.
+    pub values: BTreeMap<String, String>,
 }
 
 fn yes() -> bool {
@@ -617,12 +649,12 @@ pub fn validate(m: &Manifest, compose: &str) -> Result<(), String> {
             }
         }
         if f.editable
-            && (matches!(f.kind, FieldType::Port | FieldType::Password)
+            && (f.kind == FieldType::Port
                 || f.key == "INSTANCE_NAME"
                 || m.app.public_url_field.as_deref() == Some(f.key.as_str()))
         {
             return Err(format!(
-                "field {}: port, password, instance name and public URL fields cannot be editable",
+                "field {}: port, instance name and public URL fields cannot be editable",
                 f.key
             ));
         }
@@ -638,6 +670,35 @@ pub fn validate(m: &Manifest, compose: &str) -> Result<(), String> {
         // A field may define a reserved variable (the form input for it).
         if !known.insert(&f.key) && !RESERVED_VARS.contains(&f.key.as_str()) {
             return Err(format!("duplicate variable {}", f.key));
+        }
+    }
+    for d in &m.derived {
+        let at = |msg: &str| format!("derived {}: {msg}", d.key);
+        if !valid_key(&d.key) {
+            return Err(at("key must be UPPER_SNAKE_CASE"));
+        }
+        let Some(from) = m
+            .fields
+            .iter()
+            .find(|f| f.key == d.from && f.kind == FieldType::Select)
+        else {
+            return Err(at("from must name a select field"));
+        };
+        if d.values.len() != from.options.len()
+            || !from.options.iter().all(|o| d.values.contains_key(o))
+        {
+            return Err(at("values need exactly one entry per option"));
+        }
+        if d.values
+            .values()
+            .any(|v| v.contains(['\n', '\r', '\'', '\\']))
+        {
+            return Err(at(
+                "values must not contain quotes, backslashes or line breaks",
+            ));
+        }
+        if !known.insert(&d.key) {
+            return Err(format!("duplicate variable {}", d.key));
         }
     }
     for s in &m.secrets {
@@ -749,6 +810,23 @@ pub fn validate(m: &Manifest, compose: &str) -> Result<(), String> {
     for t in texts {
         for r in var_refs(t) {
             if !known.contains(r) {
+                return Err(format!("unknown variable ${{{r}}} in manifest command"));
+            }
+        }
+    }
+
+    if let Some(t) = &m.mail_test {
+        if !m.services.iter().any(|s| s.name == t.service) {
+            return Err(format!("mail_test: unknown service {:?}", t.service));
+        }
+        if !m.fields.iter().any(|f| f.key == t.requires) {
+            return Err(format!("mail_test: unknown field {:?}", t.requires));
+        }
+        if !t.run.iter().any(|a| a.contains("${TEST_EMAIL}")) {
+            return Err("mail_test: run must use ${TEST_EMAIL}".into());
+        }
+        for r in t.run.iter().flat_map(|a| var_refs(a)) {
+            if r != "TEST_EMAIL" && !known.contains(r) {
                 return Err(format!("unknown variable ${{{r}}} in manifest command"));
             }
         }
@@ -1075,12 +1153,8 @@ mod tests {
     }
 
     #[test]
-    fn editable_rejects_ports_passwords_name_and_public_url() {
-        for (key, kind) in [
-            ("P", "port"),
-            ("W", "password"),
-            ("INSTANCE_NAME", "string"),
-        ] {
+    fn editable_rejects_ports_name_and_public_url() {
+        for (key, kind) in [("P", "port"), ("INSTANCE_NAME", "string")] {
             let m = manifest(&format!(
                 "[[fields]]\nkey=\"{key}\"\nlabel=\"x\"\ntype=\"{kind}\"\ndefault=\"abcdefgh\"\neditable=true\n"
             ));
@@ -1091,6 +1165,28 @@ mod tests {
         );
         m.app.public_url_field = Some("U".into());
         assert!(validate(&m, OK).unwrap_err().contains("editable"));
+    }
+
+    #[test]
+    fn a_password_setting_can_be_edited() {
+        let m = manifest(
+            "[[fields]]\nkey=\"W\"\nlabel=\"x\"\ntype=\"password\"\nrequired=false\neditable=true\n",
+        );
+        validate(&m, OK).unwrap();
+    }
+
+    #[test]
+    fn a_derived_variable_needs_a_select_and_a_value_per_option() {
+        let select = "[[fields]]\nkey=\"S\"\nlabel=\"x\"\ntype=\"select\"\noptions=[\"a\",\"b\"]\n";
+        let derived = |from: &str, values: &str| {
+            manifest(&format!(
+                "{select}[[derived]]\nkey=\"D\"\nfrom=\"{from}\"\nvalues={{ {values} }}\n"
+            ))
+        };
+        validate(&derived("S", "a=\"1\", b=\"2\""), OK).unwrap();
+        for bad in [derived("S", "a=\"1\""), derived("Z", "a=\"1\", b=\"2\"")] {
+            assert!(validate(&bad, OK).unwrap_err().contains("derived"));
+        }
     }
 
     #[test]

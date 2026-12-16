@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use tokio::process::Command;
 
-use crate::template::{Health, Template};
+use crate::template::{FieldType, Health, Template};
 
 #[derive(Debug, Clone)]
 pub struct Instance {
@@ -181,7 +181,47 @@ pub fn state_text(t: &Template, version: u32) -> String {
     s
 }
 
-/// Ports already claimed by installed instances (`*_PORT='n'` lines in their `.env`).
+/// The text of an instance's compose file(s).
+pub fn compose_text(dir: &Path) -> String {
+    [
+        "compose.yaml",
+        "compose.yml",
+        "docker-compose.yaml",
+        "docker-compose.yml",
+        "compose.override.yaml",
+    ]
+    .iter()
+    .filter_map(|f| std::fs::read_to_string(dir.join(f)).ok())
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
+/// Is this variable a port on this server? A `*_PORT` that the compose file publishes
+/// (`"127.0.0.1:${X_PORT}:80"`), or `WEB_PORT`, which the panel itself uses. Others, such as
+/// `SMTP_PORT` or `IMAP_PORT`, point at another server and must never be listed or renumbered.
+pub fn is_host_port(compose: &str, key: &str) -> bool {
+    if key == "WEB_PORT" {
+        return true;
+    }
+    if !key.ends_with("_PORT") {
+        return false;
+    }
+    let braced = format!("${{{key}");
+    compose.lines().map(str::trim).any(|line| {
+        line.match_indices(&braced).any(|(at, _)| {
+            let rest = &line[at + braced.len()..];
+            // `${K}:80` or `${K:-8000}:80`; long syntax has `published: ${K}`.
+            match rest.split_once('}') {
+                Some((inner, after)) if inner.is_empty() || inner.starts_with([':', '-', '?']) => {
+                    after.starts_with(':') || line.starts_with("published:")
+                }
+                _ => false,
+            }
+        })
+    })
+}
+
+/// Ports already claimed by installed instances (their published `*_PORT` values).
 pub fn claimed_ports(root: &Path) -> std::collections::HashSet<u16> {
     let mut out = std::collections::HashSet::new();
     let Ok(entries) = std::fs::read_dir(root) else {
@@ -191,9 +231,10 @@ pub fn claimed_ports(root: &Path) -> std::collections::HashSet<u16> {
         let Ok(env) = std::fs::read_to_string(e.path().join(".env")) else {
             continue;
         };
+        let compose = compose_text(&e.path());
         for line in env.lines() {
             if let Some((k, v)) = line.split_once('=')
-                && k.ends_with("_PORT")
+                && is_host_port(&compose, k)
                 && let Ok(p) = v.trim_matches('\'').parse::<u16>()
             {
                 out.insert(p);
@@ -374,6 +415,52 @@ async fn exec_hook(
     compose(inst, &args).await
 }
 
+/// How long a test e-mail may take before the panel gives up on it.
+const MAIL_TEST_LIMIT: Duration = Duration::from_secs(90);
+
+/// Run the template's `mail_test` command in the running app. Passwords never appear in the
+/// error text.
+pub async fn send_test_mail(
+    inst: &Instance,
+    t: &Template,
+    env: &BTreeMap<String, String>,
+    to: &str,
+) -> Result<(), String> {
+    let test = t
+        .manifest
+        .mail_test
+        .as_ref()
+        .ok_or("this app has no e-mail test")?;
+    let mut vars = env.clone();
+    vars.insert("TEST_EMAIL".into(), to.to_string());
+    let run = exec_hook(inst, &test.service, None, &test.run, &vars);
+    let out = tokio::time::timeout(MAIL_TEST_LIMIT, run)
+        .await
+        .map_err(|_| {
+            "no answer from the mail server: check the server, port and encryption".to_string()
+        })?
+        .map_err(|e| redact(&reason(&e), t, env))?;
+    match &test.success {
+        Some(s) if !out.contains(s.as_str()) => Err(redact(&reason(&out), t, env)),
+        _ => Ok(()),
+    }
+}
+
+/// The line that says why sending failed: the last one (a Python traceback ends with the
+/// exception), without the time and level around a structured log message.
+fn reason(output: &str) -> String {
+    let line = output
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("the app gave no reason");
+    match line.split_once("msg=\"") {
+        Some((_, msg)) => msg.strip_suffix('"').unwrap_or(msg).replace("\\\"", "\""),
+        None => line.to_string(),
+    }
+}
+
 /// Run the migrations a version jump `from` -> `to` crosses, oldest first.
 pub async fn run_migrations(
     inst: &Instance,
@@ -406,8 +493,14 @@ pub async fn run_migrations(
 /// whole command line, and the hook arguments carry the substituted values (e.g. a new admin password).
 fn redact(msg: &str, t: &Template, env: &BTreeMap<String, String>) -> String {
     let mut out = msg.to_string();
-    for sec in &t.manifest.secrets {
-        if let Some(v) = env.get(&sec.key)
+    let typed = t
+        .manifest
+        .fields
+        .iter()
+        .filter(|f| f.kind == FieldType::Password)
+        .map(|f| &f.key);
+    for key in t.manifest.secrets.iter().map(|s| &s.key).chain(typed) {
+        if let Some(v) = env.get(key)
             && !v.is_empty()
         {
             out = out.replace(v.as_str(), "***");
@@ -491,6 +584,44 @@ mod tests {
 
     fn tmp() -> PathBuf {
         std::env::temp_dir().join(format!("dockwren-run-{}", crate::auth::generate_password()))
+    }
+
+    #[test]
+    fn only_published_variables_are_ports_of_this_server() {
+        let compose = "environment:\n  IMAP_PORT: ${IMAP_PORT}\n  SMTP_PORT: ${SMTP_PORT:-587}\n  URL: http://x:${SMTP_PORT}/\nports:\n  - \"127.0.0.1:${SSH_PORT}:22\"\n  - 127.0.0.1:${DB_PORT:-5432}:5432\n";
+        for key in ["WEB_PORT", "SSH_PORT", "DB_PORT"] {
+            assert!(is_host_port(compose, key), "{key}");
+        }
+        for key in ["IMAP_PORT", "SMTP_PORT", "SSH", "OTHER_PORT"] {
+            assert!(!is_host_port(compose, key), "{key}");
+        }
+    }
+
+    /// Every port field of a bundled template is recognised, and nothing else.
+    #[test]
+    fn port_fields_of_bundled_templates_are_the_published_ones() {
+        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        for t in crate::template::load_all(&apps).unwrap() {
+            for f in &t.manifest.fields {
+                let is_port = f.kind == crate::template::FieldType::Port;
+                let app = &t.manifest.app.id;
+                assert_eq!(
+                    is_host_port(&t.compose, &f.key),
+                    is_port,
+                    "{app}: {}",
+                    f.key
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_mail_test_is_explained_in_one_line() {
+        let python =
+            "Traceback (most recent call last):\n  File x\n    ^^^^\nsmtplib.SMTPException: no\n";
+        assert_eq!(reason(python), "smtplib.SMTPException: no");
+        let log = "a\ntime=1 level=ERROR msg=\"Error sending: \\\"535\\\"\"\n";
+        assert_eq!(reason(log), "Error sending: \"535\"");
     }
 
     #[test]

@@ -41,11 +41,45 @@ pub(super) struct FieldView {
     pub(super) help: String,
     pub(super) options: Vec<String>,
     pub(super) required: bool,
+    /// Password setting only: a value is already stored (it is never put in the page).
+    pub(super) saved: bool,
+}
+
+/// Fields under one collapsed heading.
+pub(super) struct FieldGroup {
+    pub(super) title: String,
+    pub(super) open: bool,
+    pub(super) fields: Vec<FieldView>,
+}
+
+/// Split `(group, field)` pairs into the always visible fields and the collapsed sections,
+/// keeping the manifest order. A section starts open when `open` says so.
+pub(super) fn grouped(
+    all: Vec<(Option<String>, FieldView)>,
+    open: bool,
+) -> (Vec<FieldView>, Vec<FieldGroup>) {
+    let mut plain = Vec::new();
+    let mut groups: Vec<FieldGroup> = Vec::new();
+    for (group, field) in all {
+        match group {
+            None => plain.push(field),
+            Some(title) => match groups.iter_mut().find(|g| g.title == title) {
+                Some(g) => g.fields.push(field),
+                None => groups.push(FieldGroup {
+                    title,
+                    open,
+                    fields: vec![field],
+                }),
+            },
+        }
+    }
+    (plain, groups)
 }
 
 #[derive(Template)]
 #[template(path = "app_form.html")]
 pub(super) struct FormPage {
+    pub(super) groups: Vec<FieldGroup>,
     pub(super) id: String,
     pub(super) name: String,
     pub(super) note: String,
@@ -137,7 +171,7 @@ pub(super) fn form_view(
     error: Option<String>,
 ) -> FormPage {
     let url_field = t.manifest.app.public_url_field.as_deref();
-    let mut fields: Vec<FieldView> = t
+    let all: Vec<(Option<String>, FieldView)> = t
         .manifest
         .fields
         .iter()
@@ -151,7 +185,7 @@ pub(super) fn form_view(
             };
             let default = f.default.clone().unwrap_or_default();
             let entered = values.get(&f.key).cloned().unwrap_or_default();
-            FieldView {
+            let view = FieldView {
                 key: f.key.clone(),
                 label: f.label.clone(),
                 input: if bool_or_select {
@@ -171,9 +205,13 @@ pub(super) fn form_view(
                 help: f.help.clone().unwrap_or_default(),
                 options,
                 required: f.required && f.default.is_none(),
-            }
+                saved: false,
+            };
+            (f.group.clone(), view)
         })
         .collect();
+    // After a rejected submit the sections open, so nothing the user typed is out of sight.
+    let (mut fields, groups) = grouped(all, error.is_some());
     if url_field.is_some() || t.manifest.app.accepts_public_host {
         let base = "The web address people type in their browser to open this app, for example blog.example.com (the domain must already be in your Cloudflare account). Leave it empty to use the app only on this server.";
         let help = if crate::public::Settings::from_env().is_some() {
@@ -195,6 +233,7 @@ pub(super) fn form_view(
                 help,
                 options: Vec::new(),
                 required: false,
+                saved: false,
             },
         );
     }
@@ -210,6 +249,7 @@ pub(super) fn form_view(
             .map(|l| format!("{}/{} ({})", l.port, l.protocol, l.label))
             .collect(),
         fields,
+        groups,
         error,
     }
 }

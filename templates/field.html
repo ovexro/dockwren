@@ -1,0 +1,9 @@
+  <p><label>{{ f.label }}
+  {% if f.input == "select" %}
+    <select name="{{ f.key }}">{% for o in f.options %}<option value="{{ o }}"{% if o == &f.value %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+  {% else if f.input == "password" %}
+    <input type="password" name="{{ f.key }}" value="{{ f.value }}" autocomplete="new-password" placeholder="{% if f.saved %}saved: leave empty to keep it{% else %}{{ f.placeholder }}{% endif %}"{% if f.required %} required{% endif %}>
+  {% else %}
+    <input type="{{ f.input }}" name="{{ f.key }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" autocomplete="off"{% if f.required %} required{% endif %}{% if f.key == "PUBLIC_HOST" %} hx-get="/apps/check-host" hx-trigger="change, keyup changed delay:700ms" hx-target="next .hostcheck" hx-swap="innerHTML"{% endif %}>
+  {% endif %}
+  </label>{% if f.saved %}<br><label><input type="checkbox" name="{{ f.key }}__clear" value="on"> Remove the saved value</label>{% endif %}{% if !f.help.is_empty() %}<br><small>{{ f.help }}</small>{% endif %}{% if f.key == "PUBLIC_HOST" %}<br><span class="hostcheck"></span>{% endif %}</p>

@@ -19,10 +19,11 @@ pub(super) fn skipped_version(dir: &std::path::Path) -> Option<u32> {
 
 pub(super) fn instance_ports(dir: &std::path::Path) -> String {
     let env = std::fs::read_to_string(dir.join(".env")).unwrap_or_default();
+    let compose = runner::compose_text(dir);
     let mut ports = BTreeMap::new();
     for line in env.lines() {
         if let Some((k, v)) = line.split_once('=')
-            && k.ends_with("_PORT")
+            && runner::is_host_port(&compose, k)
         {
             ports.insert(k.to_string(), v.trim_matches('\'').to_string());
         }

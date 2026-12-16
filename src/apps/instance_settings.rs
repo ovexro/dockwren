@@ -13,7 +13,32 @@ pub(super) struct SnapshotView {
 pub(super) struct SettingsPage {
     pub(super) instance: String,
     pub(super) fields: Vec<FieldView>,
+    pub(super) groups: Vec<FieldGroup>,
+    /// Some settings of the template are not used by this instance yet.
+    pub(super) needs_update: bool,
+    pub(super) mail_test: Option<MailTestView>,
     pub(super) error: Option<String>,
+}
+
+pub(super) struct MailTestView {
+    /// A server is saved, so a test can be sent.
+    pub(super) ready: bool,
+    pub(super) to: String,
+}
+
+/// Does the instance's own `compose.yaml` read this setting (directly or through a derived
+/// variable)? An instance that was not updated yet keeps the older file, where a new setting
+/// would be saved and have no effect.
+fn used_by(t: &crate::template::Template, compose: &str, key: &str) -> bool {
+    compose.contains("env_file")
+        || crate::template::var_refs(compose).iter().any(|r| {
+            let name = r.split([':', '-', '?', '+']).next().unwrap_or(r);
+            name == key
+                || t.manifest
+                    .derived
+                    .iter()
+                    .any(|d| d.from == key && d.key == name)
+        })
 }
 
 /// The editable fields of an instance with their current values (from `.env`).
@@ -32,11 +57,12 @@ pub(super) fn settings_view(
         .template(&state.template)
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     let env = runner::read_env(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let fields: Vec<FieldView> = t
-        .manifest
-        .fields
-        .iter()
-        .filter(|f| f.editable)
+    let compose = std::fs::read_to_string(dir.join("compose.yaml"))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let editable = t.manifest.fields.iter().filter(|f| f.editable);
+    let needs_update = editable.clone().any(|f| !used_by(t, &compose, &f.key));
+    let all: Vec<(Option<String>, FieldView)> = editable
+        .filter(|f| used_by(t, &compose, &f.key))
         .map(|f| {
             let select = matches!(f.kind, FieldType::Bool | FieldType::Select);
             let options = match f.kind {
@@ -44,29 +70,53 @@ pub(super) fn settings_view(
                 FieldType::Select => f.options.clone(),
                 _ => Vec::new(),
             };
+            let password = f.kind == FieldType::Password;
             let value = entered
                 .and_then(|e| e.get(&f.key))
-                .or_else(|| env.get(&f.key))
+                // A stored password stays on the server.
+                .or_else(|| env.get(&f.key).filter(|_| !password))
                 .cloned()
+                .or_else(|| f.default.clone().filter(|_| select))
                 .unwrap_or_default();
-            FieldView {
+            let view = FieldView {
                 key: f.key.clone(),
                 label: f.label.clone(),
-                input: if select { "select" } else { "text" },
+                input: if select {
+                    "select"
+                } else if password {
+                    "password"
+                } else {
+                    "text"
+                },
                 value,
                 placeholder: f.default.clone().unwrap_or_default(),
                 help: f.help.clone().unwrap_or_default(),
                 options,
-                required: f.required && f.default.is_none(),
-            }
+                required: f.required && f.default.is_none() && !password,
+                saved: password && env.get(&f.key).is_some_and(|v| !v.is_empty()),
+            };
+            (f.group.clone(), view)
         })
         .collect();
-    if fields.is_empty() {
+    let (fields, groups) = grouped(all, error.is_some());
+    if fields.is_empty() && groups.is_empty() && !needs_update {
         return Err(StatusCode::NOT_FOUND);
     }
+    let mail_test = t
+        .manifest
+        .mail_test
+        .as_ref()
+        .filter(|m| used_by(t, &compose, &m.requires))
+        .map(|m| MailTestView {
+            ready: env.get(&m.requires).is_some_and(|v| !v.is_empty()),
+            to: env.get("ADMIN_EMAIL").cloned().unwrap_or_default(),
+        });
     Ok(SettingsPage {
         instance: name.to_string(),
         fields,
+        groups,
+        needs_update,
+        mail_test,
         error,
     })
 }
@@ -165,6 +215,77 @@ pub async fn settings_submit(
         apps2.with_job(&id, |j| match result {
             Ok(()) => {
                 j.log.push("settings applied".into());
+                j.state = JobState::Done;
+            }
+            Err(e) => j.state = JobState::Failed(e),
+        });
+    });
+    job_fragment(&apps, &job_id).ok_or(StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+#[derive(Deserialize)]
+pub struct MailTestForm {
+    to: String,
+}
+
+/// `POST /instances/{name}/mail-test`: have the running app send a message with its saved
+/// SMTP settings, and show what the mail server answered.
+pub async fn mail_test_submit(
+    State(apps): State<Apps>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    Form(form): Form<MailTestForm>,
+) -> Result<Html<String>, StatusCode> {
+    if !crate::same_origin(&headers) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    known_instance(&apps, &name)?;
+    let dir = apps.root.join(&name);
+    let state: InstanceState = std::fs::read_to_string(dir.join("state.toml"))
+        .ok()
+        .and_then(|s| toml::from_str(&s).ok())
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let t = apps
+        .template(&state.template)
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let env = runner::read_env(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let ready = t
+        .manifest
+        .mail_test
+        .as_ref()
+        .is_some_and(|m| env.get(&m.requires).is_some_and(|v| !v.is_empty()));
+    if !ready {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let to = form.to.trim().to_string();
+    if !crate::install::valid_email(&to) {
+        return Ok(render(settings_view(
+            &apps,
+            &name,
+            None,
+            Some("Test e-mail: not an e-mail address.".into()),
+        )?));
+    }
+    let job_id = new_job(&apps, &name, "Sending a test e-mail from")?;
+    crate::audit::record("app.mail_test", &name);
+    let apps2 = apps.clone();
+    let id = job_id.clone();
+    tokio::spawn(async move {
+        let inst = runner::Instance {
+            name: name.clone(),
+            dir,
+        };
+        apps2.with_job(&id, |j| j.log.push(format!("sending to {to}")));
+        let result = match apps2.template(&state.template) {
+            Some(t) => runner::send_test_mail(&inst, t, &env, &to).await,
+            None => Err("template is not available".into()),
+        };
+        apps2.with_job(&id, |j| match result {
+            Ok(()) => {
+                j.log.push(
+                    "the mail server accepted the message; check the inbox and the spam folder"
+                        .into(),
+                );
                 j.state = JobState::Done;
             }
             Err(e) => j.state = JobState::Failed(e),
@@ -540,4 +661,32 @@ pub async fn logcap_submit(
         });
     });
     job_fragment(&apps, &job_id).ok_or(StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::used_by;
+
+    /// A setting nobody reads would be saved and change nothing.
+    #[test]
+    fn every_editable_setting_of_a_bundled_template_is_read_by_its_compose_file() {
+        let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        for t in crate::template::load_all(&apps).unwrap() {
+            for f in t.manifest.fields.iter().filter(|f| f.editable) {
+                let app = &t.manifest.app.id;
+                assert!(used_by(&t, &t.compose, &f.key), "{app}: {}", f.key);
+            }
+        }
+    }
+
+    #[test]
+    fn an_older_compose_file_hides_settings_it_does_not_read() {
+        let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let t = crate::template::load(&apps.join("healthchecks")).unwrap();
+        let old = "environment:\n  SITE_NAME: ${SITE_NAME}\n";
+        assert!(used_by(&t, old, "SITE_NAME"));
+        assert!(!used_by(&t, old, "SMTP_HOST"));
+        assert!(!used_by(&t, old, "SMTP_SECURITY"));
+        assert!(used_by(&t, "x: ${SMTP_SSL:-False}", "SMTP_SECURITY"));
+    }
 }

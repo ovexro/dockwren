@@ -79,11 +79,22 @@ services:
 - Optional: `default`, `pattern` (string/password only), `required` (default true), `help`,
   `options` (required for `select`), `min`, `max`, `editable` (default false: the field also shows on
   the app's Settings page; only for values the app reads from its environment on every start, never
-  first-run bootstrap values such as an admin name; not allowed on port/password fields,
-  `INSTANCE_NAME` or the `public_url_field`).
+  first-run bootstrap values such as an admin name; not allowed on port fields, `INSTANCE_NAME` or
+  the `public_url_field`). An editable `password` is write-only on the Settings page: the stored
+  value is never sent to the browser.
+- `group` (optional): fields with the same text sit together in a collapsed section under that
+  heading. Give such fields `required = false` or a `default`.
+- A `*_PORT` variable counts as a port on this server only when the compose file publishes it
+  (`"127.0.0.1:${X_PORT}:80"`), so `SMTP_PORT` or `IMAP_PORT` of another server are left alone.
+- A value may not contain `'` or line breaks, or end with a backslash.
 - `INSTANCE_NAME` is reserved and always present; define the field to give it a label and default.
 - A `default` may reference earlier fields as `${KEY}`. `port` accepts `auto`.
 - Everything is validated again on the server.
+
+**`[[derived]]`** turn one `select` choice into another variable, for apps that spell a setting
+differently: `key`, `from` (the select field) and `values` (one entry per option), for example
+`values = { starttls = "True", ssl = "False" }`. Written to `.env` at install and on every settings
+save; give it a default in `compose.yaml` (`${KEY:-True}`) for instances that do not have it yet.
 
 **`[[secrets]]`** are generated at install and never shown in the form.
 - `kind`: `password`, `hex`, or `argon2` (stores a hash in `.env`).
@@ -100,6 +111,11 @@ services:
 **`[[post_start]]`** run once after the first install, in order, via `docker compose exec`:
 `name`, `service`, `run` (argv list), optional `user`, optional
 `capture = { label, regex }` (one capture group over stdout; the value is shown once, not stored).
+
+**`[mail_test]`** adds a "Send test e-mail" button to the app's Settings page: `service`, `run`
+(argv; `${TEST_EMAIL}` is the address the user types), `requires` (the field that must be filled,
+for example `SMTP_HOST`) and, for commands that exit 0 even on failure, `success` (text the output
+must contain).
 
 **`[[migrations]]`** run after an update that crosses `to_version`
 (instance version < `to_version` <= template version), oldest first. Same fields as `post_start`

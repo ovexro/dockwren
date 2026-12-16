@@ -3,8 +3,8 @@ id = "healthchecks"
 name = "Healthchecks"
 description = "Cron job and backup monitoring: get an alert when a job stops pinging"
 changelog = "https://github.com/healthchecks/healthchecks/releases"
-version = 1
-note = "Each job calls a ping URL when it runs; if a ping is missing you are alerted (ntfy, Telegram, webhook and many more). Sign-up is closed: only the admin account exists. E-mail alerts need an SMTP server, which this template does not set up; use another alert channel."
+version = 2
+note = "Each job calls a ping URL when it runs; if a ping is missing you are alerted (ntfy, Telegram, webhook and many more). Sign-up is closed: only the admin account exists. E-mail alerts and reports need an SMTP server: fill in the E-mail section, now or later in Settings."
 public_url_field = "PUBLIC_URL"
 needs_public_https = false
 
@@ -45,6 +45,73 @@ label = "Admin e-mail"
 type = "email"
 help = "You sign in with this address (Healthchecks has no separate username). Dockwren creates a strong password for you and shows it once after the install, so copy it then."
 
+[[fields]]
+key = "SMTP_HOST"
+label = "SMTP server"
+type = "string"
+required = false
+pattern = "^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$"
+editable = true
+group = "E-mail (optional)"
+help = "The mail server that sends the messages, for example smtp.example.com. Your e-mail provider gives you this and the values below. Leave it empty to run without e-mail."
+
+[[fields]]
+key = "SMTP_SECURITY"
+label = "Encryption"
+type = "select"
+options = ["starttls", "ssl"]
+default = "starttls"
+editable = true
+group = "E-mail (optional)"
+help = "starttls is the usual choice with port 587; ssl is for port 465."
+
+[[fields]]
+key = "SMTP_PORT"
+label = "SMTP port"
+type = "int"
+default = "587"
+min = 1
+max = 65535
+editable = true
+group = "E-mail (optional)"
+
+[[fields]]
+key = "SMTP_USER"
+label = "SMTP user name"
+type = "string"
+required = false
+editable = true
+group = "E-mail (optional)"
+help = "Often the full e-mail address."
+
+[[fields]]
+key = "SMTP_PASSWORD"
+label = "SMTP password"
+type = "password"
+required = false
+editable = true
+group = "E-mail (optional)"
+help = "An app password, if your provider offers one. It is stored on this server and never shown again. It cannot contain the ' character."
+
+[[fields]]
+key = "SMTP_FROM"
+label = "Sender address"
+type = "email"
+required = false
+editable = true
+group = "E-mail (optional)"
+help = "Leave it empty to send from the admin e-mail. Many providers accept only addresses of your own account."
+
+[[derived]]
+key = "SMTP_STARTTLS"
+from = "SMTP_SECURITY"
+values = { starttls = "True", ssl = "False" }
+
+[[derived]]
+key = "SMTP_SSL"
+from = "SMTP_SECURITY"
+values = { starttls = "False", ssl = "True" }
+
 [[secrets]]
 key = "SECRET_KEY"
 kind = "hex"
@@ -65,6 +132,11 @@ health = { source = "image" }
 name = "create-admin"
 service = "healthchecks"
 run = ["./manage.py", "createsuperuser", "--email", "${ADMIN_EMAIL}", "--password", "${ADMIN_PASSWORD}"]
+
+[mail_test]
+service = "healthchecks"
+run = ["./manage.py", "sendtestemail", "${TEST_EMAIL}"]
+requires = "SMTP_HOST"
 
 [backup]
 paths = ["data"]

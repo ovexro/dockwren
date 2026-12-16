@@ -4,10 +4,11 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
+- CLI vs panel: nothing coordinates a `dockwren remove` (or other CLI command) with a panel job on the same app. Observed 2026-12-16: `remove` while the panel was applying settings reported success and the job's `up -d` recreated the container. Idea: a per-instance lock file taken by both. (2026-12-16)
 - CSP: web terminal page alone keeps `style-src 'unsafe-inline'` (xterm.js injects <style> at runtime); revisit if xterm gets a nonce/CSSOM-only mode. (2026-11-21)
 - Hardening left: external independent review; Docker socket proxy (later); optional re-gate of stored third-party templates at load (model_gate async, load_all sync). Roadmap: memory hardening-roadmap. (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files if wanted: `install.rs`, `template.rs`. (2026-11-21)
-- More catalog templates: 49 in `apps/`; pick a popular app; SMTP not set up in Healthchecks/Vikunja. VPS test notes: memory `pitfalls-vps-templates`. (2026-12-16)
+- More catalog templates: 49 in `apps/`; pick a popular app. VPS test notes: memory `pitfalls-vps-templates`. (2026-12-16)
 - Security recheck at each release: run `scripts/image-updates.py -v` (pins vs newest tags, flags release notes that mention security). Not covered by it: mariadb 11.8.10 `gosu` is still Go 1.24.6 (fix 1.24.13), nextcloud PHP. Per bump: edit pin + template `version`, `cargo build`, `scripts/bump-test.sh <app> [KEY=VALUE]`, remove pulled images by name. Also `--majors` (DB majors: see Decisions). (2026-12-15)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25% (needs upsd admin user), optional panel button, `dockwren setup-ups` untested on fresh/Ubuntu/older NUT; check nut unit names in journalctl. (2026-11-20)
 - Adopt containers/Compose (phases 1+2 built, v0.1.80): open: ports claimed in .env, ProtectHome files, restore test/clone for host folders. (2026-11-18)
@@ -15,6 +16,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on. (2026-11-17)
 
 ## Decisions (do not re-propose)
+- App e-mail: SMTP is set per app (template fields, collapsed section), no panel-wide SMTP; the password is write-only and stays in the instance `.env`; test = the app's own command (`[mail_test]`), not a connection check from the panel. Live test: `~/work/tools/test_mail_ui.py`. (2026-12-16)
 - Freeze prevention DONE (v0.1.113 fix, v0.1.115 watchdog, `scripts/smoke.sh` after every deploy). Clippy `significant_drop_*` lints DROPPED (21 style hits, they miss the original double-lock bug). Existing installs get the watchdog drop-in only via `sudo dockwren self-update` or re-running install.sh.
 - File Browser template DROPPED (2026-11-21, upstream archived, no security fixes). Dozzle DROPPED (needs docker.sock). Excalidraw skipped (no version tags; revisit). Forgejo reserves the name admin (default user forgejo-admin).
 - Vikunja template: in since v0.1.137 (dropped 2026-11-20 only for the tar-less image; the probed backup helper fixed that).

@@ -96,8 +96,9 @@ pub async fn run(
         }
         let mut env = runner::read_env(&live.dir)?;
         let mut taken = runner::claimed_ports(&instances);
+        let compose = runner::compose_text(&live.dir);
         for (k, v) in env.iter_mut() {
-            if k.ends_with("_PORT") && v.parse::<u16>().is_ok() {
+            if runner::is_host_port(&compose, k) && v.parse::<u16>().is_ok() {
                 let p = crate::install::allocate(&taken, &crate::install::port_is_free)?;
                 taken.insert(p);
                 *v = p.to_string();

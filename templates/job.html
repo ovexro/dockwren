@@ -5,7 +5,7 @@
   {% if running %}
   <p>Working…</p>
   {% else if let Some(e) = error %}
-  <p role="alert">{{ verb }} failed: {{ e }}</p>
+  <p role="alert">{{ verb }} {{ instance }} failed: {{ e }}</p>
   {% else %}
   <p>{% if verb == "Installing" %}Up and healthy.{% else %}Done.{% endif %}</p>
   <ul>{% for p in ports %}<li>{{ p.0 }}: {{ p.1 }}</li>{% endfor %}</ul>

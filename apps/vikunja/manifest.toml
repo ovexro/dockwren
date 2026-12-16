@@ -3,8 +3,8 @@ id = "vikunja"
 name = "Vikunja"
 description = "Self-hosted to-do and project manager: lists, kanban, gantt, reminders"
 changelog = "https://github.com/go-vikunja/vikunja/releases"
-version = 1
-note = "Tasks, projects, kanban boards and reminders with its own database. Sign-up is closed: only the admin account exists. The admin password is generated and shown once. E-mail reminders need an SMTP server, which this template does not set up."
+version = 2
+note = "Tasks, projects, kanban boards and reminders with its own database. Sign-up is closed: only the admin account exists. The admin password is generated and shown once. E-mail reminders and password resets need an SMTP server: fill in the E-mail section, now or later in Settings."
 public_url_field = "PUBLIC_URL"
 needs_public_https = false
 
@@ -44,6 +44,68 @@ label = "Admin e-mail"
 type = "email"
 help = "The e-mail address of the admin account (used for password resets once e-mail is set up)."
 
+[[fields]]
+key = "SMTP_HOST"
+label = "SMTP server"
+type = "string"
+required = false
+pattern = "^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$"
+editable = true
+group = "E-mail (optional)"
+help = "The mail server that sends the messages, for example smtp.example.com. Your e-mail provider gives you this and the values below. Leave it empty to run without e-mail."
+
+[[fields]]
+key = "SMTP_SECURITY"
+label = "Encryption"
+type = "select"
+options = ["starttls", "ssl"]
+default = "starttls"
+editable = true
+group = "E-mail (optional)"
+help = "starttls is the usual choice with port 587; ssl is for port 465. Without a user name, Vikunja sends unencrypted if the server does not offer starttls."
+
+[[fields]]
+key = "SMTP_PORT"
+label = "SMTP port"
+type = "int"
+default = "587"
+min = 1
+max = 65535
+editable = true
+group = "E-mail (optional)"
+
+[[fields]]
+key = "SMTP_USER"
+label = "SMTP user name"
+type = "string"
+required = false
+editable = true
+group = "E-mail (optional)"
+help = "Often the full e-mail address."
+
+[[fields]]
+key = "SMTP_PASSWORD"
+label = "SMTP password"
+type = "password"
+required = false
+editable = true
+group = "E-mail (optional)"
+help = "An app password, if your provider offers one. It is stored on this server and never shown again. It cannot contain the ' character."
+
+[[fields]]
+key = "SMTP_FROM"
+label = "Sender address"
+type = "email"
+required = false
+editable = true
+group = "E-mail (optional)"
+help = "Leave it empty to send from the admin e-mail. Many providers accept only addresses of your own account."
+
+[[derived]]
+key = "SMTP_SSL"
+from = "SMTP_SECURITY"
+values = { starttls = "false", ssl = "true" }
+
 [[secrets]]
 key = "POSTGRES_PASSWORD"
 kind = "password"
@@ -73,6 +135,12 @@ health = { source = "panel", test = ["CMD", "/app/vikunja/vikunja", "healthcheck
 name = "create-admin"
 service = "vikunja"
 run = ["/app/vikunja/vikunja", "user", "create", "--username", "${ADMIN_USER}", "--email", "${ADMIN_EMAIL}", "--password", "${ADMIN_PASSWORD}"]
+
+[mail_test]
+service = "vikunja"
+run = ["/app/vikunja/vikunja", "testmail", "${TEST_EMAIL}"]
+requires = "SMTP_HOST"
+success = "Testmail successfully sent"
 
 [backup]
 paths = ["files"]

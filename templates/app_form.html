@@ -7,13 +7,14 @@
 {% if let Some(msg) = error %}<p role="alert">{{ msg }}</p>{% endif %}
 <form hx-post="/apps/{{ id }}/install" hx-target="#install" hx-swap="innerHTML show:#install:top">
 {% for f in fields %}
-  <p><label>{{ f.label }}
-  {% if f.input == "select" %}
-    <select name="{{ f.key }}">{% for o in f.options %}<option value="{{ o }}"{% if o == &f.value %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>
-  {% else %}
-    <input type="{{ f.input }}" name="{{ f.key }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}"{% if f.required %} required{% endif %}{% if f.key == "PUBLIC_HOST" %} hx-get="/apps/check-host" hx-trigger="change, keyup changed delay:700ms" hx-target="next .hostcheck" hx-swap="innerHTML"{% endif %}>
-  {% endif %}
-  </label>{% if !f.help.is_empty() %}<br><small>{{ f.help }}</small>{% endif %}{% if f.key == "PUBLIC_HOST" %}<br><span class="hostcheck"></span>{% endif %}</p>
+  {% include "field.html" %}
+{% endfor %}
+{% for g in groups %}
+  <details class="field-group"{% if g.open %} open{% endif %}><summary>{{ g.title }}</summary>
+  {% for f in g.fields %}
+  {% include "field.html" %}
+  {% endfor %}
+  </details>
 {% endfor %}
 {% if !lan_ports.is_empty() %}  <p class="confirm"><label><input type="checkbox" name="LAN_OK" value="on" required> I understand and want these ports open to my network</label></p>
 {% endif %}

@@ -1,19 +1,35 @@
 <div id="settings">
   <h3>Settings of {{ instance }}</h3>
-  <p><small>Saving restarts the app with the new values. If it does not come back healthy, the old values are put back. Passwords, ports and the public address are not changed here.</small></p>
+  <p><small>Saving restarts the app with the new values. If it does not come back healthy, the old values are put back. Generated passwords, the app's own ports and the public address are not changed here.</small></p>
+  {% if needs_update %}<p><small>This app has more settings after you update it.</small></p>{% endif %}
   {% if let Some(msg) = error %}<p role="alert">{{ msg }}</p>{% endif %}
+  {% if !fields.is_empty() || !groups.is_empty() %}
   <form hx-post="/instances/{{ instance }}/settings" hx-target="#install" hx-swap="innerHTML show:#install:top"
         hx-confirm="Save and restart {{ instance }} with these settings?">
   {% for f in fields %}
-    <p><label>{{ f.label }}
-    {% if f.input == "select" %}
-      <select name="{{ f.key }}">{% for o in f.options %}<option value="{{ o }}"{% if o == &f.value %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>
-    {% else %}
-      <input type="text" name="{{ f.key }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}"{% if f.required %} required{% endif %}>
-    {% endif %}
-    </label>{% if !f.help.is_empty() %}<br><small>{{ f.help }}</small>{% endif %}</p>
+  {% include "field.html" %}
+{% endfor %}
+{% for g in groups %}
+  <details class="field-group"{% if g.open %} open{% endif %}><summary>{{ g.title }}</summary>
+  {% for f in g.fields %}
+  {% include "field.html" %}
   {% endfor %}
+  </details>
+{% endfor %}
     <button class="primary" type="submit">Save and restart</button>
     <button type="button" data-clear="install">Close</button>
   </form>
+  {% else %}
+  <p><button type="button" data-clear="install">Close</button></p>
+  {% endif %}
+  {% if let Some(m) = mail_test %}
+  {% if m.ready %}
+  <form hx-post="/instances/{{ instance }}/mail-test" hx-target="#install" hx-swap="innerHTML show:#install:top">
+    <p><label>Send a test e-mail to <input type="email" name="to" value="{{ m.to }}" required></label>
+    <button type="submit">Send test e-mail</button><br><small>Uses the saved settings, not unsaved changes above.</small></p>
+  </form>
+  {% else %}
+  <p><small>Save an SMTP server to be able to send a test e-mail.</small></p>
+  {% endif %}
+  {% endif %}
 </div>

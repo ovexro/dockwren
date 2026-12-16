@@ -54,6 +54,11 @@ fn validate_field(f: &Field, value: &str) -> Result<String, String> {
     if value.contains(['\n', '\r', '\'']) {
         return Err(bad("must not contain quotes or line breaks"));
     }
+    // In `KEY='value'` an odd run of trailing backslashes escapes the closing quote, and
+    // Compose then refuses the whole .env file.
+    if (value.len() - value.trim_end_matches('\\').len()) % 2 == 1 {
+        return Err(bad("must not end with a backslash"));
+    }
     match f.kind {
         FieldType::String | FieldType::Password => {
             if let Some(p) = &f.pattern {
@@ -98,10 +103,7 @@ fn validate_field(f: &Field, value: &str) -> Result<String, String> {
             })
         }
         FieldType::Email => {
-            let ok = value.split_once('@').is_some_and(|(u, d)| {
-                !u.is_empty() && d.contains('.') && !d.starts_with('.') && !d.ends_with('.')
-            }) && !value.contains(char::is_whitespace);
-            if !ok {
+            if !valid_email(value) {
                 return Err(bad("must be an e-mail address"));
             }
             Ok(value.into())
@@ -113,6 +115,15 @@ fn validate_field(f: &Field, value: &str) -> Result<String, String> {
             Ok(value.into())
         }
     }
+}
+
+/// An address typed into the "send test e-mail" box. It becomes a command argument, so a
+/// leading `-` (read as an option) is refused too.
+pub fn valid_email(value: &str) -> bool {
+    value.split_once('@').is_some_and(|(u, d)| {
+        !u.is_empty() && d.contains('.') && !d.starts_with('.') && !d.ends_with('.')
+    }) && !value.starts_with('-')
+        && !value.contains(char::is_whitespace)
 }
 
 /// Resolve the form `input` against the template: apply defaults, allocate
@@ -188,6 +199,7 @@ pub fn resolve(
         };
         env.insert(f.key.clone(), value);
     }
+    derive(t, &mut env);
 
     let mut revealed = Vec::new();
     for s in &t.manifest.secrets {
@@ -237,6 +249,16 @@ pub fn apply_edits(
 ) -> Result<BTreeMap<String, String>, String> {
     let mut env = current.clone();
     for f in t.manifest.fields.iter().filter(|f| f.editable) {
+        // A stored password is never sent to the browser: an empty box keeps it, and only
+        // the "remove" box next to it clears it.
+        if f.kind == FieldType::Password {
+            if input.contains_key(&clear_key(&f.key)) {
+                env.insert(f.key.clone(), String::new());
+            } else if let Some(v) = input.get(&f.key).filter(|v| !v.is_empty()) {
+                env.insert(f.key.clone(), validate_field(f, v)?);
+            }
+            continue;
+        }
         let Some(given) = input.get(&f.key).map(|v| v.trim()) else {
             continue;
         };
@@ -251,9 +273,30 @@ pub fn apply_edits(
         } else {
             validate_field(f, &raw)?
         };
+        // A setting the instance never had (added by a newer template) left at its default is
+        // not a change: Compose applies the same default.
+        if !current.contains_key(&f.key) && (value.is_empty() || f.default.as_ref() == Some(&value))
+        {
+            continue;
+        }
         env.insert(f.key.clone(), value);
     }
+    derive(t, &mut env);
     Ok(env)
+}
+
+/// Form key of the "remove the saved password" box of a password setting.
+pub fn clear_key(key: &str) -> String {
+    format!("{key}__clear")
+}
+
+/// Fill the `[[derived]]` variables from the fields they come from.
+fn derive(t: &Template, env: &mut BTreeMap<String, String>) {
+    for d in &t.manifest.derived {
+        if let Some(v) = env.get(&d.from).and_then(|k| d.values.get(k)) {
+            env.insert(d.key.clone(), v.clone());
+        }
+    }
 }
 
 /// Atomically replace `<dir>/.env` (temp file + rename, mode 0600).
@@ -686,5 +729,76 @@ mod tests {
         assert!(!lan_port_free(tp, "tcp"));
         // No "free again after drop" check on purpose: any other process may take that ephemeral
         // port in between. `proc_net_tables_are_parsed` covers the free case on fixed input.
+    }
+
+    #[test]
+    fn a_saved_password_is_kept_unless_replaced_or_removed() {
+        let t = tmpl("vikunja");
+        let mut env = BTreeMap::new();
+        env.insert("SMTP_PASSWORD".to_string(), "old".to_string());
+        let pw =
+            |i: &[(&str, &str)]| apply_edits(&t, &env, &input(i)).unwrap()["SMTP_PASSWORD"].clone();
+        assert_eq!(pw(&[("SMTP_PASSWORD", "")]), "old");
+        assert_eq!(pw(&[]), "old");
+        assert_eq!(pw(&[("SMTP_PASSWORD", "new pass$")]), "new pass$");
+        assert_eq!(
+            pw(&[("SMTP_PASSWORD", ""), ("SMTP_PASSWORD__clear", "on")]),
+            ""
+        );
+    }
+
+    #[test]
+    fn untouched_new_settings_are_not_a_change() {
+        let t = tmpl("healthchecks");
+        let mut env = BTreeMap::new();
+        env.insert("SITE_NAME".to_string(), "x".to_string());
+        let form = input(&[
+            ("SITE_NAME", "x"),
+            ("SMTP_HOST", ""),
+            ("SMTP_PORT", ""),
+            ("SMTP_SECURITY", "starttls"),
+            ("SMTP_USER", ""),
+            ("SMTP_PASSWORD", ""),
+            ("SMTP_FROM", ""),
+        ]);
+        assert_eq!(apply_edits(&t, &env, &form).unwrap(), env);
+    }
+
+    #[test]
+    fn the_encryption_choice_fills_the_apps_switches() {
+        let t = tmpl("healthchecks");
+        let r = resolve(
+            &t,
+            &input(&[("ADMIN_EMAIL", "a@b.cz")]),
+            &HashSet::new(),
+            &all_free,
+        )
+        .unwrap();
+        assert_eq!(r.env["SMTP_STARTTLS"], "True");
+        assert_eq!(r.env["SMTP_SSL"], "False");
+        let new = apply_edits(&t, &r.env, &input(&[("SMTP_SECURITY", "ssl")])).unwrap();
+        assert_eq!(new["SMTP_STARTTLS"], "False");
+        assert_eq!(new["SMTP_SSL"], "True");
+    }
+
+    #[test]
+    fn values_that_would_break_the_env_file_are_refused() {
+        let t = tmpl("healthchecks");
+        for bad in ["a'b", "ab\\", "ab\\\\\\", "a\nb"] {
+            let got = apply_edits(&t, &BTreeMap::new(), &input(&[("SMTP_PASSWORD", bad)]));
+            assert!(got.is_err(), "{bad:?}");
+        }
+        for good in ["a\\b", "ab\\\\", "$HOME \"x\" #"] {
+            let got = apply_edits(&t, &BTreeMap::new(), &input(&[("SMTP_PASSWORD", good)]));
+            assert_eq!(got.unwrap()["SMTP_PASSWORD"], good);
+        }
+    }
+
+    #[test]
+    fn a_test_address_cannot_pass_as_an_option() {
+        assert!(valid_email("me@example.org"));
+        assert!(!valid_email("-x@example.org"));
+        assert!(!valid_email("a b@example.org"));
+        assert!(!valid_email("nobody"));
     }
 }
