@@ -4,7 +4,7 @@ name = "Radicale"
 description = "Small calendar and contacts server (CalDAV and CardDAV) for your phone and computer"
 changelog = "https://github.com/Kozea/Radicale/releases"
 version = 1
-note = "Sync calendars, contacts and task lists with your phone and computer. Sign in with the admin user and the generated password (shown once after the install). Create a calendar or address book in the web page, then add the account in your phone or mail program with the public address. To add more users: in the app's folder run docker compose exec radicale htpasswd -B /var/lib/radicale/users NAME. Each user sees only their own data."
+note = "Sync calendars, contacts and task lists with your phone and computer. Sign in with the admin user and the generated password (shown once after the install). Create a calendar or address book in the web page, then add the account in your phone or mail program with the public address. Each user sees only their own data. To add another user, open a terminal in the radicale container (turn on the web terminal in Settings, or use docker exec -it over SSH) and run: htpasswd -B /var/lib/radicale/users NAME"
 accepts_public_host = true
 needs_public_https = true
 
