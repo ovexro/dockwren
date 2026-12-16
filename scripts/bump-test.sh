@@ -27,7 +27,7 @@ log "install with $("$old" --version)"
 # A fixed high port: the test panel's "auto" only sees ports that listen right now, so it once took the port of a real app
 # that was mid-restart (2026-12-15, wordpress update failed "port is already allocated"). Pass WEB_PORT=... to override.
 case " $* " in *" WEB_PORT="*) ;; *) set -- "WEB_PORT=$((18000 + RANDOM % 2000))" "$@" ;; esac
-timeout 900 "$old" install "$app" "INSTANCE_NAME=$inst" "$@" 2>&1 | sed -E 's/(PASSWORD[^:]*:).*/\1 (hidden)/' | tail -12
+timeout 900 "$old" install "$app" "INSTANCE_NAME=$inst" "$@" 2>&1 | sed -E 's/(\(shown once\):).*/\1 (hidden)/' | tail -12
 img_before=$(images)
 [ -n "$img_before" ] || fail "no container after the old install"
 code_before=$(http)
