@@ -1,6 +1,6 @@
 services:
   changedetection:
-    image: ghcr.io/dgtlmoon/changedetection.io:0.71.3
+    image: ghcr.io/dgtlmoon/changedetection.io:0.71.4
     restart: unless-stopped
     environment:
       TZ: ${TIME_ZONE}
