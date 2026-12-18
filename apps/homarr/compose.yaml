@@ -1,0 +1,11 @@
+services:
+  homarr:
+    image: ghcr.io/homarr-labs/homarr:v2.16.0
+    restart: unless-stopped
+    environment:
+      TZ: ${TIME_ZONE}
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY}
+    volumes:
+      - ./appdata:/appdata
+    ports:
+      - "127.0.0.1:${WEB_PORT}:7575"

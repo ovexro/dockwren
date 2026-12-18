@@ -1,0 +1,50 @@
+[app]
+id = "homarr"
+name = "Homarr"
+description = "Dashboard for your server: app tiles, widgets and integrations on boards you arrange yourself"
+changelog = "https://github.com/homarr-labs/homarr/releases"
+version = 1
+note = "Your start page for the apps on this server. On first visit Homarr asks you to create the admin account; after that nobody else can register. Homarr sends anonymous usage statistics by default: switch it off under Management > Settings > Analytics."
+needs_public_https = false
+accepts_public_host = true
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "homarr"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "TIME_ZONE"
+editable = true
+label = "Time zone"
+type = "string"
+default = "UTC"
+pattern = "^[A-Za-z][A-Za-z0-9_/+-]{1,40}$"
+help = "Your region, so dates and times are right. For example Europe/Bucharest."
+
+[[secrets]]
+key = "SECRET_ENCRYPTION_KEY"
+kind = "hex"
+length = 64
+
+[[services]]
+name = "homarr"
+main = true
+health = { source = "image" }
+
+[backup]
+paths = ["appdata"]
+
+[update]
+image_pins = ["ghcr.io/homarr-labs/homarr"]
+pre_update = ["backup"]
