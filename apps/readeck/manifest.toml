@@ -1,0 +1,65 @@
+[app]
+id = "readeck"
+name = "Readeck"
+description = "Read-it-later: save web pages as clean, searchable articles with highlights"
+changelog = "https://codeberg.org/readeck/readeck/releases"
+version = 1
+note = "Your saved articles, highlights and collections. Sign in with the admin user and the generated password (shown once after the install). Add the browser extension or mobile app from the Readeck profile page to save pages with one tap."
+needs_public_https = false
+accepts_public_host = true
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "readeck"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "ADMIN_USER"
+label = "Admin user"
+type = "string"
+default = "admin"
+pattern = "^[a-z][a-z0-9_-]{2,30}$"
+help = "The username you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "Your e-mail address. Readeck stores it on the admin account; it is used for the profile and for password changes, not for sending anything on its own."
+
+[[fields]]
+key = "TIME_ZONE"
+editable = true
+label = "Time zone"
+type = "string"
+default = "UTC"
+pattern = "^[A-Za-z][A-Za-z0-9_/+-]{1,40}$"
+help = "Your region, so dates and times are right. For example Europe/Bucharest."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "readeck"
+main = true
+health = { source = "panel", test = ["CMD", "/bin/readeck", "healthcheck", "-config", "config.toml"], interval = "15s", start_period = "20s" }
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["codeberg.org/readeck/readeck"]
+pre_update = ["backup"]

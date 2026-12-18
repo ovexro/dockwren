@@ -549,6 +549,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/firefly-iii/icon.svg"),
     ),
     (
+        include_str!("../apps/readeck/manifest.toml"),
+        include_str!("../apps/readeck/compose.yaml"),
+        include_str!("../apps/readeck/icon.svg"),
+    ),
+    (
         include_str!("../apps/wallos/manifest.toml"),
         include_str!("../apps/wallos/compose.yaml"),
         include_str!("../apps/wallos/icon.svg"),
@@ -1025,6 +1030,7 @@ mod tests {
                 "pi-hole",
                 "planka",
                 "radicale",
+                "readeck",
                 "roundcube",
                 "seafile",
                 "snappymail",
@@ -1042,7 +1048,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 50);
+        assert_eq!(c.len(), 51);
     }
 
     #[test]
@@ -1120,6 +1126,7 @@ mod tests {
                 "pi-hole",
                 "planka",
                 "radicale",
+                "readeck",
                 "roundcube",
                 "seafile",
                 "snappymail",

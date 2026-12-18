@@ -1,0 +1,19 @@
+services:
+  readeck:
+    image: codeberg.org/readeck/readeck:0.23.6
+    restart: unless-stopped
+    environment:
+      TZ: ${TIME_ZONE}
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    # Readeck reads "are there any users?" once, at start-up, so the admin is created BEFORE the server starts
+    # (a user added later is invisible until a restart) and only once: the marker keeps a restart from resetting the password.
+    command:
+      - sh
+      - -c
+      - '[ -f data/.dockwren-admin ] || { /bin/readeck user -config config.toml -user "$$ADMIN_USER" -email "$$ADMIN_EMAIL" -p env:ADMIN_PASSWORD -group admin && touch data/.dockwren-admin; }; exec /bin/readeck serve -config config.toml'
+    volumes:
+      - ./data:/readeck
+    ports:
+      - "127.0.0.1:${WEB_PORT}:8000"
