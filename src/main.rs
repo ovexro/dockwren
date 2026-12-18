@@ -19,6 +19,7 @@ mod doctor;
 mod drift;
 mod hostupdates;
 mod install;
+mod instlock;
 mod limits;
 mod listeners;
 mod logcap;
@@ -308,6 +309,7 @@ async fn main() {
                 return;
             }
             let result = async {
+                let _lock = instlock::acquire(&cfg.data_dir, &name)?;
                 let templates = apps::catalog(&cfg)?;
                 let dir =
                     backup::snapshot_instance(&cfg, &templates, &name, &mut |s| println!("  {s}"))
@@ -339,6 +341,7 @@ async fn main() {
                 std::process::exit(2);
             }
             let result = async {
+                let _lock = instlock::acquire(&cfg.data_dir, &name)?;
                 let templates = apps::catalog(&cfg)?;
                 update::update_instance(
                     &cfg.instances_dir(),
@@ -412,6 +415,7 @@ async fn main() {
                 std::process::exit(2);
             }
             let result = async {
+                let _lock = instlock::acquire(&cfg.data_dir, name)?;
                 let templates = apps::catalog(&cfg)?;
                 backup::restore_instance(
                     &cfg,
@@ -499,6 +503,7 @@ async fn main() {
                 std::process::exit(2);
             }
             let result = async {
+                let _lock = instlock::acquire(&cfg.data_dir, &name)?;
                 let templates = apps::catalog(&cfg)?;
                 let dir = cfg.instances_dir().join(&name);
                 let state = std::fs::read_to_string(dir.join("state.toml"))
@@ -612,6 +617,10 @@ async fn main() {
                 );
                 std::process::exit(2);
             }
+            let _lock = instlock::acquire(&cfg.data_dir, &name).unwrap_or_else(|e| {
+                eprintln!("cleanup failed: {e}");
+                std::process::exit(1);
+            });
             match backup::cleanup_instance(&cfg, &name, &mut |s| println!("  {s}")).await {
                 Ok(n) if n.is_empty() => println!("nothing to clean up"),
                 Ok(n) => println!(
@@ -636,6 +645,10 @@ async fn main() {
                 dir: cfg.instances_dir().join(&name),
                 name,
             };
+            let _lock = instlock::acquire(&cfg.data_dir, &inst.name).unwrap_or_else(|e| {
+                eprintln!("remove failed: {e}");
+                std::process::exit(1);
+            });
             match runner::take_down(&inst).await {
                 Ok(()) => println!(
                     "{} stopped and containers removed (data kept in {})",
@@ -678,6 +691,7 @@ async fn main() {
     let notify = notify::shared(&cfg.data_dir);
     let apps = apps::Apps::new(templates, cfg.instances_dir())
         .with_notify(notify.clone())
+        .with_job_locks(cfg.data_dir.clone())
         .with_auth(auth.clone())
         .with_schedule(Arc::new(schedule::Schedule::open(&cfg.data_dir)))
         .with_offsite(Arc::new(offsite::Offsite::open(&cfg.data_dir)));

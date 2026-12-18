@@ -265,9 +265,26 @@ pub async fn instance_remove(
         return Err(StatusCode::NOT_FOUND);
     }
     let removed = name.clone();
+    // A job on the same app (or a command in a terminal) must finish first.
+    let Ok(job) = new_job(&apps, &name, "Removing") else {
+        return Ok(render(InstancesPage {
+            instances: instance_views(&apps).await,
+            picked: Vec::new(),
+            error: Some(format!(
+                "{removed} is busy: another operation is running on it. Wait for it to finish, then try again."
+            )),
+            note: None,
+        }));
+    };
     let error = runner::take_down(&runner::Instance { name, dir })
         .await
         .err();
+    apps.with_job(&job, |j| {
+        j.state = match &error {
+            None => JobState::Done,
+            Some(e) => JobState::Failed(e.clone()),
+        }
+    });
     if error.is_none() {
         crate::audit::record("app.remove", &removed);
         crate::power::forget_stopped(&apps.root.join(&removed));

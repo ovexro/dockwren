@@ -105,6 +105,11 @@ pub async fn install_submit(
                 secrets: Vec::new(),
                 ports,
                 note: t.manifest.app.note.clone().unwrap_or_default(),
+                lock: apps
+                    .lock_dir
+                    .as_ref()
+                    .and_then(|data| crate::instlock::acquire(data, &inst.name).ok())
+                    .map(Arc::new),
             },
         ));
     }

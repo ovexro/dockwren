@@ -51,6 +51,9 @@ pub struct Apps {
     jobs: Arc<Mutex<Vec<(String, Job)>>>,
     /// Serialises "pick ports + create instance dir" so parallel installs cannot clash.
     lock: Arc<tokio::sync::Mutex<()>>,
+    /// Data directory whose `locks/` keeps jobs and terminal commands apart (see `instlock`).
+    /// Unset in tests, which must not write next to the system temp dir.
+    lock_dir: Option<PathBuf>,
     notify: Option<crate::notify::Shared>,
     auth: Option<crate::auth::SharedAuth>,
     schedule: Arc<crate::schedule::Schedule>,
@@ -68,12 +71,20 @@ impl Apps {
             root,
             jobs: Arc::default(),
             lock: Arc::default(),
+            lock_dir: None,
             notify: None,
             auth: None,
             schedule: Arc::new(crate::schedule::Schedule::memory()),
             offsite: Arc::new(crate::offsite::Offsite::memory()),
             upstream: Arc::default(),
         }
+    }
+
+    /// Take a per-app lock under `data_dir` for every job, so a command in a terminal cannot
+    /// run on the same app at the same time.
+    pub fn with_job_locks(mut self, data_dir: PathBuf) -> Self {
+        self.lock_dir = Some(data_dir);
+        self
     }
 
     pub fn with_offsite(mut self, o: Arc<crate::offsite::Offsite>) -> Self {
@@ -145,9 +156,14 @@ impl Apps {
 
     fn with_job<R>(&self, id: &str, f: impl FnOnce(&mut Job) -> R) -> Option<R> {
         let mut jobs = self.jobs.lock().unwrap();
-        jobs.iter_mut()
-            .find(|(j, _)| j == id)
-            .map(|(_, job)| f(job))
+        jobs.iter_mut().find(|(j, _)| j == id).map(|(_, job)| {
+            let r = f(job);
+            // A finished job lets go of the app, so a command can use it again.
+            if job.state != JobState::Running {
+                job.lock = None;
+            }
+            r
+        })
     }
 }
 
@@ -169,6 +185,8 @@ struct Job {
     ports: Vec<(String, String)>,
     /// Template note, shown after a successful install.
     note: String,
+    /// Keeps `dockwren remove`/`update`/... in a terminal out while this job runs.
+    lock: Option<Arc<crate::instlock::InstanceLock>>,
 }
 
 /// Register a running job for `name`; CONFLICT if one is already running for it.
@@ -181,6 +199,19 @@ fn new_job(apps: &Apps, name: &str, verb: &'static str) -> Result<String, Status
     {
         return Err(StatusCode::CONFLICT);
     }
+    // Bulk jobs are named "selected apps": only a real app name has a lock.
+    let lock = match &apps.lock_dir {
+        Some(data) if runner::valid_name(name) => Some(Arc::new(
+            crate::instlock::acquire(data, name).map_err(|e| match e {
+                crate::instlock::Refused::Busy(_) => StatusCode::CONFLICT,
+                crate::instlock::Refused::Broken(m) => {
+                    eprintln!("job lock: {m}");
+                    StatusCode::INTERNAL_SERVER_ERROR
+                }
+            })?,
+        )),
+        _ => None,
+    };
     if jobs.len() >= KEEP_JOBS
         && let Some(i) = jobs.iter().position(|(_, j)| j.state != JobState::Running)
     {
@@ -196,6 +227,7 @@ fn new_job(apps: &Apps, name: &str, verb: &'static str) -> Result<String, Status
             secrets: Vec::new(),
             ports: Vec::new(),
             note: String::new(),
+            lock,
         },
     ));
     Ok(job_id)
@@ -450,6 +482,41 @@ mod tests {
         apps.sync_update_notifications();
         assert!(n.lock().unwrap().open_events().is_empty());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_job_holds_the_app_lock_until_it_finishes() {
+        let data =
+            std::env::temp_dir().join(format!("dockwren-test-joblock-{}", std::process::id()));
+        let root = data.join("instances");
+        std::fs::create_dir_all(&root).unwrap();
+        let apps =
+            Apps::new(crate::template::catalog(None).unwrap(), root).with_job_locks(data.clone());
+        let id = new_job(&apps, "web", "Updating").unwrap();
+        // A terminal command (another open file description) is refused while the job runs.
+        assert!(matches!(
+            crate::instlock::acquire(&data, "web"),
+            Err(crate::instlock::Refused::Busy(_))
+        ));
+        // Other apps are free, and a second job on the same app is a conflict.
+        assert!(crate::instlock::acquire(&data, "db").is_ok());
+        assert_eq!(
+            new_job(&apps, "web", "Backing up").unwrap_err(),
+            StatusCode::CONFLICT
+        );
+        apps.with_job(&id, |j| j.state = JobState::Done);
+        assert!(crate::instlock::acquire(&data, "web").is_ok());
+        // A command holding the app keeps a new job out, and says conflict, not an error.
+        let held = crate::instlock::acquire(&data, "web").unwrap();
+        assert_eq!(
+            new_job(&apps, "web", "Updating").unwrap_err(),
+            StatusCode::CONFLICT
+        );
+        drop(held);
+        assert!(new_job(&apps, "web", "Updating").is_ok());
+        // Bulk jobs are not named after an app and take no lock.
+        assert!(new_job(&apps, "selected apps", "Updating").is_ok());
+        std::fs::remove_dir_all(&data).unwrap();
     }
 
     #[test]
