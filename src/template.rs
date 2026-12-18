@@ -554,6 +554,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/readeck/icon.svg"),
     ),
     (
+        include_str!("../apps/karakeep/manifest.toml"),
+        include_str!("../apps/karakeep/compose.yaml"),
+        include_str!("../apps/karakeep/icon.svg"),
+    ),
+    (
         include_str!("../apps/homarr/manifest.toml"),
         include_str!("../apps/homarr/compose.yaml"),
         include_str!("../apps/homarr/icon.svg"),
@@ -1019,6 +1024,7 @@ mod tests {
                 "immich",
                 "jellyfin",
                 "joplin",
+                "karakeep",
                 "kavita",
                 "linkding",
                 "linkwarden",
@@ -1054,7 +1060,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 52);
+        assert_eq!(c.len(), 53);
     }
 
     #[test]
@@ -1116,6 +1122,7 @@ mod tests {
                 "immich",
                 "jellyfin",
                 "joplin",
+                "karakeep",
                 "kavita",
                 "linkding",
                 "linkwarden",
