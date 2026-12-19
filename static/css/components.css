@@ -17,7 +17,7 @@ table { width: 100%; border-collapse: collapse; overflow: hidden; font-size: var
 th, td { text-align: left; padding: .6rem .85rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
 th { font-weight: 600; color: var(--muted); font-size: var(--fs-sm); }
 tbody tr:last-child td { border-bottom: 0; }
-#instances td.r { white-space: normal; }
+#instances td.r { white-space: normal; min-width: 14rem; }  /* room for "Back up now" + "More" on one line; more buttons wrap */
 #instances table { overflow: visible; }
 #instances details.more[open] { z-index: 30; }
 /* Cells are left-aligned; .r right-aligns (action buttons, sizes) */
