@@ -60,7 +60,9 @@ pub struct Metrics {
     pub disks: Vec<DiskSeries>,
     pub containers: Vec<ContainerUsage>,
     /// Busy percent of each CPU thread over the last sample (for the Overview bars).
-    pub cores: Vec<f64>,
+    pub cores: Vec<(usize, f64)>,
+    /// Which thread belongs to which core (read once at start).
+    pub topology: crate::cpucores::Topology,
 }
 
 /// Fit window for the disk forecast, and the history it needs before it says anything.
@@ -144,15 +146,14 @@ pub fn parse_cpu(text: &str) -> Option<(u64, u64)> {
     jiffies(f)
 }
 
-/// Per-thread `cpuN` lines of /proc/stat: (busy, total) jiffies each, in order.
-pub fn parse_cpu_cores(text: &str) -> Vec<(u64, u64)> {
+/// Per-thread `cpuN` lines of /proc/stat: (thread, busy, total) jiffies each, in order.
+pub fn parse_cpu_cores(text: &str) -> Vec<(usize, u64, u64)> {
     text.lines()
         .filter_map(|l| {
             let mut f = l.split_whitespace();
-            let label = f.next()?.strip_prefix("cpu")?;
-            (!label.is_empty() && label.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| jiffies(f))
-                .flatten()
+            let index: usize = f.next()?.strip_prefix("cpu")?.parse().ok()?;
+            let (busy, total) = jiffies(f)?;
+            Some((index, busy, total))
         })
         .collect()
 }
@@ -459,6 +460,7 @@ pub fn spawn(
         m.long = loaded.long;
         m.disks = loaded.disks;
         m.per = loaded.per;
+        m.topology = crate::cpucores::Topology::load();
     }
     let usage = shared.clone();
     let usage_log = log.clone();
@@ -484,7 +486,7 @@ pub fn spawn(
     });
     tokio::spawn(async move {
         let mut prev: Option<Prev> = None;
-        let mut prev_cores: Vec<(u64, u64)> = Vec::new();
+        let mut prev_cores: Vec<(usize, u64, u64)> = Vec::new();
         let mut tick = 0u64;
         let mut interval = tokio::time::interval(Duration::from_secs(INTERVAL_SECS));
         loop {
@@ -543,21 +545,22 @@ pub fn spawn(
     });
 }
 
-/// Busy percent of each thread between two readings of `parse_cpu_cores`; empty when the thread
-/// count changed (hot-plug) or there is no earlier reading.
-pub fn core_percents(prev: &[(u64, u64)], now: &[(u64, u64)]) -> Vec<f64> {
-    if prev.len() != now.len() {
+/// Busy percent of each thread between two readings of `parse_cpu_cores`; empty when the set of
+/// threads changed (hot-plug) or there is no earlier reading.
+pub fn core_percents(prev: &[(usize, u64, u64)], now: &[(usize, u64, u64)]) -> Vec<(usize, f64)> {
+    if prev.len() != now.len() || prev.iter().zip(now).any(|(p, n)| p.0 != n.0) {
         return Vec::new();
     }
     prev.iter()
         .zip(now)
         .map(|(p, n)| {
-            let total = n.1.saturating_sub(p.1);
-            if total == 0 {
+            let total = n.2.saturating_sub(p.2);
+            let pct = if total == 0 {
                 0.0
             } else {
-                n.0.saturating_sub(p.0) as f64 / total as f64 * 100.0
-            }
+                n.1.saturating_sub(p.1) as f64 / total as f64 * 100.0
+            };
+            (n.0, pct)
         })
         .collect()
 }
@@ -989,8 +992,8 @@ pub struct OverviewTemplate {
     pub alerts: Vec<crate::notify::Alert>,
     /// Labelled facts about this server (host, OS, uptime, version, last backup).
     pub facts: Vec<Fact>,
-    /// One bar per CPU thread, like htop.
-    pub cores: Vec<CoreBar>,
+    /// One bar per CPU thread, grouped by core, like htop.
+    pub cpu: Option<crate::cpucores::CpuCard>,
     /// Running containers, busiest first (see `sort`), at most `PROC_ROWS`.
     pub procs: Vec<ProcRow>,
     /// Running containers that did not fit in `procs`.
@@ -1002,14 +1005,6 @@ pub struct OverviewTemplate {
 /// How many containers the Overview table lists.
 const PROC_ROWS: usize = 10;
 
-/// A meter: `width` is 0..=100, `level` colours it ("", "mid" from 60 %, "hot" from 85 %).
-pub struct CoreBar {
-    pub index: usize,
-    pub label: String,
-    pub width: f64,
-    pub level: &'static str,
-}
-
 pub struct ProcRow {
     pub name: String,
     pub cpu: String,
@@ -1020,7 +1015,8 @@ pub struct ProcRow {
     pub mem_level: &'static str,
 }
 
-fn level(pct: f64) -> &'static str {
+/// Meter colour class for a percentage: "", "mid" from 60 %, "hot" from 85 %.
+pub(crate) fn level(pct: f64) -> &'static str {
     if pct >= 85.0 {
         "hot"
     } else if pct >= 60.0 {
@@ -1041,19 +1037,6 @@ pub fn sort_key(q: Option<&str>) -> &'static str {
         .iter()
         .find(|s| Some(s.0) == q)
         .map_or(DEFAULT_SORT, |s| s.0)
-}
-
-fn core_bars(cores: &[f64]) -> Vec<CoreBar> {
-    cores
-        .iter()
-        .enumerate()
-        .map(|(i, p)| CoreBar {
-            index: i,
-            label: format!("{p:.0}%"),
-            width: p.clamp(0.0, 100.0),
-            level: level(*p),
-        })
-        .collect()
 }
 
 fn proc_rows(m: &Metrics, sort: &str) -> (Vec<ProcRow>, usize) {
@@ -1242,7 +1225,7 @@ pub fn overview(
         critical: Vec::new(),
         alerts: Vec::new(),
         facts: Vec::new(),
-        cores: core_bars(&m.cores),
+        cpu: crate::cpucores::card(&m.topology, &m.cores),
         procs,
         more,
         sort,
@@ -1423,11 +1406,14 @@ mod page_tests {
     fn per_thread_cpu_and_container_table() {
         let stat = "cpu  10 0 10 100 0 0 0 0 0 0\ncpu0 5 0 5 50 0 0 0 0 0 0\ncpu1 5 0 5 50 0 0 0 0 0 0\nintr 1\n";
         let a = parse_cpu_cores(stat);
-        assert_eq!(a, vec![(10, 60), (10, 60)]);
+        assert_eq!(a, vec![(0, 10, 60), (1, 10, 60)]);
         let b = parse_cpu_cores("cpu0 15 0 5 70 0 0 0 0\ncpu1 5 0 5 150 0 0 0 0\n");
         let p = core_percents(&a, &b);
         assert_eq!(p.len(), 2);
-        assert!((p[0] - 100.0 / 3.0).abs() < 1e-9 && p[1] == 0.0);
+        assert!((p[0].1 - 100.0 / 3.0).abs() < 1e-9 && p[1] == (1, 0.0));
+        // Another thread set (one went offline): no percentages rather than wrong ones.
+        let c = parse_cpu_cores("cpu0 15 0 5 70 0 0 0 0\ncpu2 5 0 5 150 0 0 0 0\n");
+        assert!(core_percents(&a, &c).is_empty());
         assert!(core_percents(&a, &b[..1]).is_empty());
         assert!(parse_cpu_cores("cpu 1 2 3 4 5 6 7 8\ncpuX 1 2 3 4 5 6 7 8\n").is_empty());
 
@@ -1473,7 +1459,7 @@ mod page_tests {
     fn overview_order_graphs_first_notifications_last() {
         let mut m = Metrics {
             mem_total: 1 << 30,
-            cores: vec![10.0, 20.0],
+            cores: vec![(0, 10.0), (1, 20.0)],
             ..Metrics::default()
         };
         m.samples.push_back(Sample {
@@ -1508,8 +1494,8 @@ mod page_tests {
         // A critical alert stays on top; graphs, threads, containers, facts; then the rest.
         assert!(at("CRIT-TITLE") < at("FACT-VALUE"));
         assert!(at("FACT-VALUE") < at("class=\"tiles\""));
-        assert!(at("class=\"tiles\"") < at("CPU threads"));
-        assert!(at("CPU threads") < at("Running containers"));
+        assert!(at("class=\"tiles\"") < at("average "));
+        assert!(at("average ") < at("Running containers"));
         assert!(at("Running containers") < at("Notifications"));
         assert!(at("Notifications") < at("WARN-TITLE"));
         // Only one "All notifications" link when both lists show.

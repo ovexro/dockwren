@@ -30,13 +30,20 @@
     {% for w in warnings %}<li>{{ w }}</li>{% endfor %}
   </ul>
   {% endif %}
-  {% if !cores.is_empty() %}
-  <h2 class="muted sect">CPU threads</h2>
-  <ul class="cores">
-    {% for c in cores %}
-    <li><span class="muted">{{ c.index }}</span><svg class="bar {{ c.level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ c.width }}" height="4"/></svg><span>{{ c.label }}</span></li>
-    {% endfor %}
-  </ul>
+  {% if let Some(c) = cpu %}
+  <section class="cpucard" aria-label="CPU cores">
+    <header><strong>CPU</strong> <span class="muted">{{ c.title }}</span><span class="muted cpusum">{{ c.summary }}</span></header>
+    <div class="cgrid">
+      {% for g in c.groups %}
+      <div class="core">
+        <div class="cname muted">{{ g.name }}</div>
+        {% for t in g.threads %}
+        <div class="tline"><span class="muted">thread {{ t.index }}</span><svg class="bar {{ t.level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ t.width }}" height="4"/></svg><span class="tpct">{{ t.label }}</span></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
   {% endif %}
   {% if docker_error.is_none() %}
   <h2 class="muted sect sect-row"><span>Running containers · {{ running }} of {{ total }}</span><span><a href="/containers">All containers</a> · <a href="/apps">{{ apps }} {% if apps == 1 %}app{% else %}apps{% endif %}</a></span></h2>

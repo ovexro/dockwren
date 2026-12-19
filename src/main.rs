@@ -11,6 +11,7 @@ mod clone;
 mod config;
 mod configbundle;
 mod containers;
+mod cpucores;
 mod deliver;
 mod direct;
 mod diskusage;
