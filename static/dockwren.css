@@ -180,7 +180,14 @@ form[action="/logout"] { margin-top: .75rem; }
 }
 
 .app-icon { vertical-align: middle; border-radius: var(--r-sm); }
-.app-desc { flex: 1 1 14rem; color: var(--muted); }
+/* Add an app: icon | name over description (notes below) | Install */
+.app-list > li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .15rem .85rem; padding: .8rem 1rem; }
+.app-text { display: flex; flex-direction: column; min-width: 0; }
+.app-desc { color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
+.app-note { margin-top: .2rem; }
+.app-list em { color: var(--muted); font-style: normal; font-size: var(--fs-xs); }
+.app-note em + em::before { content: " · "; }
+.app-list > li button { margin-left: 0; }
 label small, form p > small { font-size: var(--fs-sm); line-height: 1.3; }
 form p > br { display: none; }
 form p > small { display: block; margin-top: .3rem; max-width: 28rem; }
