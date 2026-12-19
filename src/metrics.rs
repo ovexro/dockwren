@@ -1495,12 +1495,19 @@ mod page_tests {
             link: None,
         };
         let mut o = overview(&m, Ok(&[]), "cpu");
+        o.facts = vec![Fact {
+            icon: ICON_CLOCK,
+            label: "Uptime",
+            value: "FACT-VALUE".into(),
+            link: None,
+        }];
         o.critical = vec![alert("critical", "CRIT-TITLE")];
         o.alerts = vec![alert("warning", "WARN-TITLE")];
         let html = o.render().unwrap();
         let at = |s: &str| html.find(s).unwrap_or_else(|| panic!("{s} missing"));
         // A critical alert stays on top; graphs, threads, containers, facts; then the rest.
-        assert!(at("CRIT-TITLE") < at("class=\"tiles\""));
+        assert!(at("CRIT-TITLE") < at("FACT-VALUE"));
+        assert!(at("FACT-VALUE") < at("class=\"tiles\""));
         assert!(at("class=\"tiles\"") < at("CPU threads"));
         assert!(at("CPU threads") < at("Running containers"));
         assert!(at("Running containers") < at("Notifications"));

@@ -119,10 +119,6 @@ form[action="/logout"] { margin-top: .75rem; }
 .chart polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .chart .axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .chart.warn { border-color: var(--bad); }
-.facts { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; list-style: none; margin: 1rem 0 .5rem; padding: 0; }
-@media (max-width: 40rem) { .facts { flex-direction: column; } }
-.facts li { display: inline-flex; align-items: center; gap: .35rem; }
-.facts svg { flex: none; color: var(--muted); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
 .tile { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: .75rem 1rem; color: var(--text); text-decoration: none;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
@@ -366,3 +362,12 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
   .procs .pcell { grid-template-columns: 1fr; }
   .procs .bar { display: none; }
 }
+/* Overview: server card and section heading with counts */
+.server { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem 1.25rem; margin: .75rem 0 1rem; padding: .75rem 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.server > div { min-width: 0; }
+.server dt { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.server dt svg { flex: none; }
+.server dd { margin: .1rem 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.sect-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+.sect-row a { text-transform: none; letter-spacing: 0; font-weight: 400; }
