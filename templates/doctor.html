@@ -1,12 +1,12 @@
 <div id="doctor">
   <p role="status">{{ summary }}</p>
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
     <tbody>
     {% for r in rows %}<tr><td>{{ r.0 }}</td><td><code>{{ r.1 }}</code></td><td>{{ r.2 }}</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p><small>Read-only: nothing is changed. The same checks run in a terminal with <code>dockwren doctor</code>.</small></p>
   <button hx-get="/settings/doctor" hx-target="#doctor" hx-swap="outerHTML">Check again</button>
 </div>

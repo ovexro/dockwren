@@ -3,7 +3,7 @@
 {% if instances.is_empty() %}
 <p>No apps installed yet.</p>
 {% else %}
-<table>
+<div class="table-wrap"><table>
   <thead><tr><th></th><th>Name</th><th>App</th><th>Ports</th><th>Status</th><th>Last backup</th><th></th></tr></thead>
   <tbody>
   {% for i in instances %}
@@ -13,7 +13,7 @@
           hx-confirm="{{ i.delete_confirm }}">Delete app</button>{% endif %}</div></details></td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 <div class="actions">
   <button hx-post="/instances-bulk/backup" hx-include=".bulk-pick" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Back up the ticked apps, one after the other?">Back up ticked</button>
   <button hx-post="/instances-bulk/update" hx-include=".bulk-pick" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Update the ticked apps that have an update, one after the other? Each update takes a snapshot first and rolls back on failure. Skipped versions and unhealthy apps are left alone.">Update ticked</button>

@@ -50,7 +50,7 @@
   {% if procs.is_empty() %}
   <p class="muted">No container is running.</p>
   {% else %}
-  <table class="procs">
+  <div class="table-wrap"><table class="procs">
     <thead><tr>
       {% for s in sorts %}<th>{% if s.0 == sort %}{{ s.1 }}{% if s.0 == "name" %} ↑{% else %} ↓{% endif %}{% else %}<a href="#" hx-get="/overview?sort={{ s.0 }}" hx-target="#overview" hx-swap="outerHTML">{{ s.1 }}</a>{% endif %}</th>{% endfor %}
     </tr></thead>
@@ -63,7 +63,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% if more > 0 %}<p class="muted"><small><a href="/containers">{{ more }} more running</a></small></p>{% endif %}
   {% endif %}
   {% endif %}
