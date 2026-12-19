@@ -7,7 +7,7 @@
   {% endif %}
   {% if !details.is_empty() %}
   <p><small>"Fixed in" means a newer package version exists. For the app to get it, its image has to be rebuilt by the app's maker: Dockwren delivers image updates with its releases, and Apps shows the update when there is one. Findings without a fix cannot be acted on yet.</small></p>
-  <table class="report">
+  <table>
     <thead><tr><th>Severity</th><th>CVE</th><th>Package</th><th>Installed</th><th>Fixed in</th><th>What it is</th></tr></thead>
     <tbody>
     {% for d in details %}
