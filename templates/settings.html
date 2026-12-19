@@ -26,7 +26,7 @@
   {% if m.ready %}
   <form hx-post="/instances/{{ instance }}/mail-test" hx-target="#install" hx-swap="innerHTML show:#install:top">
     <p><label>Send a test e-mail to <input type="email" name="to" value="{{ m.to }}" required></label>
-    <button type="submit">Send test e-mail</button><br><small>Uses the saved settings, not unsaved changes above.</small></p>
+    <button type="submit">Send test e-mail</button><small>Uses the saved settings, not unsaved changes above.</small></p>
   </form>
   {% else %}
   <p><small>Save an SMTP server to be able to send a test e-mail.</small></p>
