@@ -1,0 +1,37 @@
+[app]
+id = "dashy"
+name = "Dashy"
+description = "A start page for your services: sections, links, icons and status checks, all from one YAML file"
+homepage = "https://dashy.to/"
+changelog = "https://github.com/Lissy93/dashy/releases"
+version = 1
+note = "Your own start page. Edit the file user-data/conf.yml in the app folder to add sections and links, then reload the page. There is no login, so publish it only behind Cloudflare Access or keep it private. Saving from the web page is switched off (preventWriteToDisk: true in conf.yml) so nobody who reaches the page can rewrite it: remove that line if you want the built-in editor."
+accepts_public_host = true
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "dashy"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers. It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[services]]
+name = "dashy"
+main = true
+health = { source = "panel", test = ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"], interval = "15s", start_period = "30s" }
+
+[backup]
+paths = ["user-data"]
+
+[update]
+image_pins = ["lissy93/dashy"]
+pre_update = ["backup"]

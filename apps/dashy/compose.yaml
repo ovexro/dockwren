@@ -1,0 +1,26 @@
+services:
+  dashy:
+    image: lissy93/dashy:4.10.4
+    restart: unless-stopped
+    # Starts as root only to create the first config file (the folder is root-owned) and hand it to user 1000;
+    # the server itself then runs as 1000. The file is written once, so later edits are never overwritten.
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        f=/app/user-data/conf.yml
+        if [ ! -s $$f ]; then
+          printf '%s\n' 'pageInfo:' '  title: Dashy' '  description: Your dashboard' \
+            'appConfig:' '  theme: colorful' '  preventWriteToDisk: true' \
+            'sections:' '  - name: Getting started' '    icon: fas fa-rocket' '    items:' \
+            '      - title: Dashy documentation' '        description: How to add sections, items and widgets' \
+            '        url: https://dashy.to/docs' '        icon: far fa-book' > $$f
+        fi
+        chown 1000:1000 /app/user-data $$f
+        exec /sbin/tini -- node -e 'process.setgid(1000); process.setuid(1000); require("./server.js")'
+    volumes:
+      - ./user-data:/app/user-data
+    ports:
+      - "127.0.0.1:${WEB_PORT}:8080"

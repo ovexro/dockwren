@@ -564,6 +564,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/homarr/icon.svg"),
     ),
     (
+        include_str!("../apps/dashy/manifest.toml"),
+        include_str!("../apps/dashy/compose.yaml"),
+        include_str!("../apps/dashy/icon.svg"),
+    ),
+    (
         include_str!("../apps/wallos/manifest.toml"),
         include_str!("../apps/wallos/compose.yaml"),
         include_str!("../apps/wallos/icon.svg"),
@@ -1009,6 +1014,7 @@ mod tests {
                 "bookstack",
                 "changedetection",
                 "custom",
+                "dashy",
                 "docmost",
                 "firefly-iii",
                 "forgejo",
@@ -1060,7 +1066,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 53);
+        assert_eq!(c.len(), 54);
     }
 
     #[test]
@@ -1107,6 +1113,7 @@ mod tests {
                 "bookstack",
                 "changedetection",
                 "custom",
+                "dashy",
                 "docmost",
                 "firefly-iii",
                 "forgejo",
