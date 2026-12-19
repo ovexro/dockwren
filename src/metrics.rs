@@ -59,6 +59,8 @@ pub struct Metrics {
     pub mem_used: u64,
     pub disks: Vec<DiskSeries>,
     pub containers: Vec<ContainerUsage>,
+    /// Busy percent of each CPU thread over the last sample (for the Overview bars).
+    pub cores: Vec<f64>,
 }
 
 /// Fit window for the disk forecast, and the history it needs before it says anything.
@@ -119,20 +121,40 @@ pub fn now_unix() -> u64 {
 
 // ---- parsers (pure) ----
 
-/// First line of /proc/stat: (busy, total) jiffies.
-pub fn parse_cpu(text: &str) -> Option<(u64, u64)> {
-    let line = text.lines().next()?;
-    let mut f = line.split_whitespace();
-    if f.next()? != "cpu" {
-        return None;
-    }
-    let v: Vec<u64> = f.take(8).map(|x| x.parse().ok()).collect::<Option<_>>()?;
+/// (busy, total) jiffies from the numbers after the `cpu`/`cpuN` label of a /proc/stat line.
+fn jiffies<'a>(fields: impl Iterator<Item = &'a str>) -> Option<(u64, u64)> {
+    let v: Vec<u64> = fields
+        .take(8)
+        .map(|x| x.parse().ok())
+        .collect::<Option<_>>()?;
     if v.len() < 8 {
         return None;
     }
     let total: u64 = v.iter().sum();
     let idle = v[3] + v[4];
     Some((total - idle, total))
+}
+
+/// First line of /proc/stat: (busy, total) jiffies.
+pub fn parse_cpu(text: &str) -> Option<(u64, u64)> {
+    let mut f = text.lines().next()?.split_whitespace();
+    if f.next()? != "cpu" {
+        return None;
+    }
+    jiffies(f)
+}
+
+/// Per-thread `cpuN` lines of /proc/stat: (busy, total) jiffies each, in order.
+pub fn parse_cpu_cores(text: &str) -> Vec<(u64, u64)> {
+    text.lines()
+        .filter_map(|l| {
+            let mut f = l.split_whitespace();
+            let label = f.next()?.strip_prefix("cpu")?;
+            (!label.is_empty() && label.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| jiffies(f))
+                .flatten()
+        })
+        .collect()
 }
 
 /// /proc/meminfo: (MemTotal, MemAvailable) in bytes.
@@ -462,6 +484,7 @@ pub fn spawn(
     });
     tokio::spawn(async move {
         let mut prev: Option<Prev> = None;
+        let mut prev_cores: Vec<(u64, u64)> = Vec::new();
         let mut tick = 0u64;
         let mut interval = tokio::time::interval(Duration::from_secs(INTERVAL_SECS));
         loop {
@@ -471,13 +494,14 @@ pub fn spawn(
                 sample_disks(&shared, &disk_paths, t, &log).await;
             }
             tick += 1;
-            let (Some(cpu), Some((mem_total, mem_avail))) = (
-                parse_cpu(&read("/proc/stat")),
-                parse_meminfo(&read("/proc/meminfo")),
-            ) else {
+            let stat = read("/proc/stat");
+            let (Some(cpu), Some((mem_total, mem_avail))) =
+                (parse_cpu(&stat), parse_meminfo(&read("/proc/meminfo")))
+            else {
                 continue;
             };
             let net = parse_net_dev(&read("/proc/net/dev"));
+            let cores = parse_cpu_cores(&stat);
             if let Some((pc, pn, pt)) = prev {
                 let dt = t.saturating_sub(pt).max(1) as f64;
                 let dtotal = cpu.1.saturating_sub(pc.1);
@@ -497,6 +521,7 @@ pub fn spawn(
                 let mut m = shared.lock().unwrap();
                 m.mem_total = mem_total;
                 m.mem_used = used;
+                m.cores = core_percents(&prev_cores, &cores);
                 m.samples.push_back(s);
                 if m.samples.len() > KEEP_SAMPLES {
                     m.samples.pop_front();
@@ -513,8 +538,28 @@ pub fn spawn(
                 }
             }
             prev = Some((cpu, net, t));
+            prev_cores = cores;
         }
     });
+}
+
+/// Busy percent of each thread between two readings of `parse_cpu_cores`; empty when the thread
+/// count changed (hot-plug) or there is no earlier reading.
+pub fn core_percents(prev: &[(u64, u64)], now: &[(u64, u64)]) -> Vec<f64> {
+    if prev.len() != now.len() {
+        return Vec::new();
+    }
+    prev.iter()
+        .zip(now)
+        .map(|(p, n)| {
+            let total = n.1.saturating_sub(p.1);
+            if total == 0 {
+                0.0
+            } else {
+                n.0.saturating_sub(p.0) as f64 / total as f64 * 100.0
+            }
+        })
+        .collect()
 }
 
 // ---- drawing ----
@@ -522,6 +567,8 @@ pub fn spawn(
 pub const W: f64 = 240.0;
 pub const H: f64 = 60.0;
 const MAX_POINTS: usize = 240;
+/// Window of the sparklines in the Overview tiles.
+const SPARK_SECS: u64 = 3600;
 
 /// Averages `(t, v)` points into at most `MAX_POINTS` buckets.
 pub fn downsample(points: &[(u64, f64)]) -> Vec<(u64, f64)> {
@@ -839,6 +886,8 @@ pub struct Tile {
     pub value: String,
     pub detail: String,
     pub warn: bool,
+    /// SVG `points` of the last hour (empty = no sparkline for this tile).
+    pub spark: String,
 }
 
 /// CPU, memory, network and the fullest disk, from the latest sample.
@@ -846,12 +895,22 @@ pub fn tiles(m: &Metrics) -> Vec<Tile> {
     let Some(s) = m.samples.back() else {
         return Vec::new();
     };
+    // Last hour of the host samples as a sparkline under the number.
+    let from = s.t.saturating_sub(SPARK_SECS);
+    let recent: Vec<&Sample> = m.samples.iter().filter(|x| x.t >= from).collect();
+    let spark = |f: fn(&Sample) -> f64, top: f64| {
+        let pts: Vec<(u64, f64)> = recent.iter().map(|x| (x.t, f(x))).collect();
+        polyline(&pts, from, s.t, top)
+    };
+    let cpu_top = nice_pct(recent.iter().map(|x| x.cpu).fold(0.0, f64::max));
+    let net_top = nice_max(recent.iter().map(|x| x.rx.max(x.tx)).fold(0.0, f64::max));
     let mut out = vec![
         Tile {
             title: "CPU",
             value: format!("{:.0}%", s.cpu),
             detail: "now".into(),
             warn: false,
+            spark: spark(|x| x.cpu, cpu_top),
         },
         Tile {
             title: "Memory",
@@ -862,12 +921,14 @@ pub fn tiles(m: &Metrics) -> Vec<Tile> {
                 fmt_bytes(m.mem_total as f64)
             ),
             warn: false,
+            spark: spark(|x| x.mem, 100.0),
         },
         Tile {
             title: "Network",
             value: format!("{}/s", fmt_bytes(s.rx)),
             detail: format!("in, out {}/s", fmt_bytes(s.tx)),
             warn: false,
+            spark: spark(|x| x.rx, net_top),
         },
     ];
     let worst = m
@@ -891,6 +952,7 @@ pub fn tiles(m: &Metrics) -> Vec<Tile> {
             value: format!("{pct:.0}%"),
             detail,
             warn: pct >= DISK_WARN_PCT || days.is_some_and(|x| x < 14.0),
+            spark: String::new(),
         });
     }
     out
@@ -908,6 +970,7 @@ fn load_tile(text: &str) -> Option<Tile> {
         value: f[0].to_string(),
         detail: format!("5 min {}, 15 min {} · {cores} cores", f[1], f[2]),
         warn: false,
+        spark: String::new(),
     })
 }
 
@@ -920,9 +983,109 @@ pub struct OverviewTemplate {
     pub total: usize,
     pub warnings: Vec<String>,
     pub docker_error: Option<String>,
+    /// Critical alerts: the only notifications shown above the graphs.
+    pub critical: Vec<crate::notify::Alert>,
+    /// The other open alerts, shown at the bottom.
     pub alerts: Vec<crate::notify::Alert>,
     /// Labelled facts about this server (host, OS, uptime, version, last backup).
     pub facts: Vec<Fact>,
+    /// One bar per CPU thread, like htop.
+    pub cores: Vec<CoreBar>,
+    /// Running containers, busiest first (see `sort`), at most `PROC_ROWS`.
+    pub procs: Vec<ProcRow>,
+    /// Running containers that did not fit in `procs`.
+    pub more: usize,
+    pub sort: &'static str,
+    pub sorts: [(&'static str, &'static str); 3],
+}
+
+/// How many containers the Overview table lists.
+const PROC_ROWS: usize = 10;
+
+/// A meter: `width` is 0..=100, `level` colours it ("", "mid" from 60 %, "hot" from 85 %).
+pub struct CoreBar {
+    pub index: usize,
+    pub label: String,
+    pub width: f64,
+    pub level: &'static str,
+}
+
+pub struct ProcRow {
+    pub name: String,
+    pub cpu: String,
+    pub cpu_width: f64,
+    pub cpu_level: &'static str,
+    pub mem: String,
+    pub mem_width: f64,
+    pub mem_level: &'static str,
+}
+
+fn level(pct: f64) -> &'static str {
+    if pct >= 85.0 {
+        "hot"
+    } else if pct >= 60.0 {
+        "mid"
+    } else {
+        ""
+    }
+}
+
+/// The table's columns and their sort keys: (key, label), in column order.
+pub const SORTS: [(&str, &str); 3] = [("name", "Name"), ("cpu", "CPU"), ("mem", "Memory")];
+/// The sort used when none (or an unknown one) is asked for: busiest first.
+const DEFAULT_SORT: &str = "cpu";
+
+/// Maps a `?sort=` value to a known key (anything else = the default).
+pub fn sort_key(q: Option<&str>) -> &'static str {
+    SORTS
+        .iter()
+        .find(|s| Some(s.0) == q)
+        .map_or(DEFAULT_SORT, |s| s.0)
+}
+
+fn core_bars(cores: &[f64]) -> Vec<CoreBar> {
+    cores
+        .iter()
+        .enumerate()
+        .map(|(i, p)| CoreBar {
+            index: i,
+            label: format!("{p:.0}%"),
+            width: p.clamp(0.0, 100.0),
+            level: level(*p),
+        })
+        .collect()
+}
+
+fn proc_rows(m: &Metrics, sort: &str) -> (Vec<ProcRow>, usize) {
+    let mut list: Vec<&ContainerUsage> = m.containers.iter().collect();
+    match sort {
+        "mem" => list.sort_by_key(|c| std::cmp::Reverse(c.mem_bytes)),
+        "name" => list.sort_by(|a, b| a.name.cmp(&b.name)),
+        _ => list.sort_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct)),
+    }
+    let more = list.len().saturating_sub(PROC_ROWS);
+    let rows = list
+        .into_iter()
+        .take(PROC_ROWS)
+        .map(|c| {
+            let mem_pct = c.mem_bytes as f64 / m.mem_total.max(1) as f64 * 100.0;
+            ProcRow {
+                name: c.name.clone(),
+                cpu: if c.cpu_pct < 10.0 {
+                    format!("{:.1}%", c.cpu_pct)
+                } else {
+                    format!("{:.0}%", c.cpu_pct)
+                },
+                // A bar is a share of ONE core; a container using more fills it.
+                cpu_width: c.cpu_pct.clamp(0.0, 100.0),
+                cpu_level: level(c.cpu_pct),
+                mem: fmt_bytes(c.mem_bytes as f64),
+                mem_width: mem_pct.clamp(0.0, 100.0),
+                mem_level: level(mem_pct),
+            }
+        })
+        .collect();
+    (rows, more)
 }
 
 /// Seconds as a short span: "5m", "3h 20m", "13d 2h".
@@ -1038,7 +1201,10 @@ pub fn host_facts() -> Vec<Fact> {
 pub fn overview(
     m: &Metrics,
     containers: Result<&[(String, String, String)], String>,
+    sort: &str,
 ) -> OverviewTemplate {
+    let sort = sort_key(Some(sort));
+    let (procs, more) = proc_rows(m, sort);
     let mut tiles = tiles(m);
     if !tiles.is_empty()
         && let Some(t) = load_tile(&read("/proc/loadavg"))
@@ -1073,8 +1239,14 @@ pub fn overview(
         total,
         warnings,
         docker_error,
+        critical: Vec::new(),
         alerts: Vec::new(),
         facts: Vec::new(),
+        cores: core_bars(&m.cores),
+        procs,
+        more,
+        sort,
+        sorts: SORTS,
     }
 }
 
@@ -1208,7 +1380,7 @@ mod page_tests {
     #[test]
     fn overview_shows_tiles_and_warnings() {
         let mut m = Metrics::default();
-        assert!(overview(&m, Ok(&[])).tiles.is_empty());
+        assert!(overview(&m, Ok(&[]), "cpu").tiles.is_empty());
         m.samples.push_back(Sample {
             t: 1,
             cpu: 12.0,
@@ -1231,7 +1403,7 @@ mod page_tests {
             ),
             ("b".to_string(), "exited".to_string(), "Exited".to_string()),
         ];
-        let o = overview(&m, Ok(&list));
+        let o = overview(&m, Ok(&list), "cpu");
         let load = usize::from(load_tile(&read("/proc/loadavg")).is_some());
         assert_eq!((o.tiles.len(), o.running, o.total), (4 + load, 1, 2));
         assert!(load_tile("0.52 0.40 0.31 1/300 123\n").is_some_and(|t| t.value == "0.52"));
@@ -1240,11 +1412,103 @@ mod page_tests {
         let html = o.render().unwrap();
         assert!(html.contains("12%") && html.contains("a is unhealthy"));
         assert!(
-            overview(&m, Err("boom".into()))
+            overview(&m, Err("boom".into()), "cpu")
                 .render()
                 .unwrap()
                 .contains("boom")
         );
+    }
+
+    #[test]
+    fn per_thread_cpu_and_container_table() {
+        let stat = "cpu  10 0 10 100 0 0 0 0 0 0\ncpu0 5 0 5 50 0 0 0 0 0 0\ncpu1 5 0 5 50 0 0 0 0 0 0\nintr 1\n";
+        let a = parse_cpu_cores(stat);
+        assert_eq!(a, vec![(10, 60), (10, 60)]);
+        let b = parse_cpu_cores("cpu0 15 0 5 70 0 0 0 0\ncpu1 5 0 5 150 0 0 0 0\n");
+        let p = core_percents(&a, &b);
+        assert_eq!(p.len(), 2);
+        assert!((p[0] - 100.0 / 3.0).abs() < 1e-9 && p[1] == 0.0);
+        assert!(core_percents(&a, &b[..1]).is_empty());
+        assert!(parse_cpu_cores("cpu 1 2 3 4 5 6 7 8\ncpuX 1 2 3 4 5 6 7 8\n").is_empty());
+
+        assert_eq!(sort_key(Some("mem")), "mem");
+        assert_eq!(sort_key(Some("bogus")), "cpu");
+        assert_eq!(sort_key(None), "cpu");
+        let mut m = Metrics {
+            mem_total: 1 << 30,
+            ..Metrics::default()
+        };
+        for (n, cpu, mem) in [
+            ("b", 5.0, 300u64 << 20),
+            ("a", 90.0, 100 << 20),
+            ("c", 0.2, 600 << 20),
+        ] {
+            m.containers.push(ContainerUsage {
+                name: n.into(),
+                cpu_pct: cpu,
+                mem_bytes: mem,
+            });
+        }
+        let names = |s: &str| {
+            proc_rows(&m, s)
+                .0
+                .iter()
+                .map(|r| r.name.clone())
+                .collect::<String>()
+        };
+        assert_eq!(names("cpu"), "abc");
+        assert_eq!(names("mem"), "cba");
+        assert_eq!(names("name"), "abc");
+        let (rows, more) = proc_rows(&m, "cpu");
+        assert_eq!((rows[0].cpu.as_str(), rows[0].cpu_level), ("90%", "hot"));
+        assert_eq!(rows[2].cpu, "0.2%");
+        assert_eq!(more, 0);
+        let html = overview(&m, Ok(&[]), "mem").render().unwrap();
+        assert!(
+            html.contains("hx-get=\"/overview?sort=mem\"") && html.contains("Running containers")
+        );
+    }
+
+    #[test]
+    fn overview_order_graphs_first_notifications_last() {
+        let mut m = Metrics {
+            mem_total: 1 << 30,
+            cores: vec![10.0, 20.0],
+            ..Metrics::default()
+        };
+        m.samples.push_back(Sample {
+            t: 100,
+            cpu: 12.0,
+            mem: 40.0,
+            rx: 10.0,
+            tx: 5.0,
+        });
+        m.containers.push(ContainerUsage {
+            name: "web".into(),
+            cpu_pct: 1.0,
+            mem_bytes: 1 << 20,
+        });
+        let alert = |severity, title: &str| crate::notify::Alert {
+            severity,
+            label: "Label",
+            title: title.into(),
+            link: None,
+        };
+        let mut o = overview(&m, Ok(&[]), "cpu");
+        o.critical = vec![alert("critical", "CRIT-TITLE")];
+        o.alerts = vec![alert("warning", "WARN-TITLE")];
+        let html = o.render().unwrap();
+        let at = |s: &str| html.find(s).unwrap_or_else(|| panic!("{s} missing"));
+        // A critical alert stays on top; graphs, threads, containers, facts; then the rest.
+        assert!(at("CRIT-TITLE") < at("class=\"tiles\""));
+        assert!(at("class=\"tiles\"") < at("CPU threads"));
+        assert!(at("CPU threads") < at("Running containers"));
+        assert!(at("Running containers") < at("Notifications"));
+        assert!(at("Notifications") < at("WARN-TITLE"));
+        // Only one "All notifications" link when both lists show.
+        assert_eq!(html.matches("All notifications").count(), 1);
+        o.alerts.clear();
+        assert_eq!(o.render().unwrap().matches("All notifications").count(), 1);
     }
 
     #[test]

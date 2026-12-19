@@ -340,3 +340,29 @@ td.nw { white-space: nowrap; }
 /* Collapsed group of optional fields in the install and settings forms. */
 details.field-group { margin: 0 0 1rem; }
 details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
+/* Overview: htop-style meters */
+.tile .spark { width: 100%; height: 1.6rem; margin-top: .35rem; overflow: visible; }
+.tile .spark polyline { stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.sect { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 1.25rem 0 .4rem; }
+.bar { width: 100%; height: .5rem; display: block; }
+.bar .bg { fill: var(--border); }
+.bar .fg { fill: var(--accent); }
+.bar.mid .fg { fill: var(--warn); }
+.bar.hot .fg { fill: var(--bad); }
+.cores { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .3rem 1rem; list-style: none; margin: 0 0 .5rem; padding: 0; }
+.cores li { display: grid; grid-template-columns: 1.4rem 1fr 2.6rem; align-items: center; gap: .4rem; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: .75rem; }
+.cores li span:last-child { text-align: right; }
+.procs th a { color: inherit; }
+.procs td { padding: .4rem .85rem; }
+.procs td.pname { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.procs td.pnum { min-width: 9rem; }
+.procs .pcell { display: grid; grid-template-columns: 1fr 4.2rem; align-items: center; gap: .5rem; }
+.procs .pcell span { font-family: var(--mono); font-size: .8rem; text-align: right; }
+@media (max-width: 40rem) {
+  .procs td { padding: .4rem .5rem; }
+  .procs th { padding: .5rem; }
+  .procs td.pname { max-width: 9rem; }
+  .procs td.pnum { min-width: 0; }
+  .procs .pcell { grid-template-columns: 1fr; }
+  .procs .bar { display: none; }
+}

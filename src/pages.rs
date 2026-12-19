@@ -75,13 +75,22 @@ pub(super) async fn health() -> &'static str {
     "ok"
 }
 
-pub(super) async fn overview(State(state): State<AppState>) -> Html<String> {
+#[derive(serde::Deserialize)]
+pub(super) struct OverviewQuery {
+    sort: Option<String>,
+}
+
+pub(super) async fn overview(
+    State(state): State<AppState>,
+    Query(q): Query<OverviewQuery>,
+) -> Html<String> {
     let list = state.docker.containers().await.map_err(|e| e.to_string());
     let rows: Result<Vec<(String, String, String)>, String> =
         list.map(|l| l.into_iter().map(|c| (c.name, c.state, c.status)).collect());
     let mut page = metrics::overview(
         &state.metrics.lock().unwrap(),
         rows.as_ref().map(|v| v.as_slice()).map_err(|e| e.clone()),
+        metrics::sort_key(q.sort.as_deref()),
     );
     page.apps = apps::instance_count(&state.apps);
     page.facts = metrics::host_facts();
@@ -100,7 +109,10 @@ pub(super) async fn overview(State(state): State<AppState>) -> Html<String> {
             link: Some("/apps"),
         });
     }
-    page.alerts = notify::alerts(&state.notify.lock().unwrap());
+    // Only critical alerts stay above the graphs; the rest sits at the bottom.
+    (page.critical, page.alerts) = notify::alerts(&state.notify.lock().unwrap())
+        .into_iter()
+        .partition(|a| a.severity == "critical");
     Html(page.render().expect("overview template renders"))
 }
 

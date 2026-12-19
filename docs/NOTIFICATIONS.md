@@ -32,7 +32,7 @@ Rules:
   key makes that harmless. Always pair it with a `resolve` when the condition clears, so the
   entry closes by itself.
 - **Severity:** `Info` (good to know), `Warning` (needs action soon), `Critical` (broken now).
-  Only warnings and critical events show on Overview. A repeat with a higher severity becomes
+  Only warnings and critical events show on Overview: critical ones above the graphs, warnings at the bottom. A repeat with a higher severity becomes
   "new" again; a repeat with the same or lower severity does not.
 - **No secrets** in title, body or link. Text is only length-capped and control characters are
   dropped; links that are not in-panel paths are discarded.
