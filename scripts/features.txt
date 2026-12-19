@@ -21,3 +21,4 @@ vulnerability scan
 signed release
 watchdog
 test e-mail
+htop-style
