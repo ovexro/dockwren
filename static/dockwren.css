@@ -309,7 +309,7 @@ details.more > summary::after { content: " \25BE"; }
 .row > label:has(+ button) { padding-bottom: 0; }
 .row input { width: 100%; max-width: none; }
 .row input[type=hidden] { display: none; }
-.row button { flex: none; margin: 0; height: 2.5625rem; box-sizing: border-box; }
+.row button { flex: none; margin: 0; padding-block: .5rem; } /* same line-height + padding + border as an input, so they match without a fixed height */
 /* Longer forms (Backups, Off-host, Cloudflare...): same class. Hints, notes and fieldsets take a full line; checkboxes and text areas too. */
 .row > p, .row > fieldset, .row > .full, .row > label:has(textarea), .row > label:has(input[type=checkbox]) { flex: 1 1 100%; margin: 0; }
 .row select, .row textarea { width: 100%; max-width: none; }

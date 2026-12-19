@@ -61,6 +61,23 @@ while IFS= read -r k; do
   grep -qiF -- "$k" site/index.html || fail "feature '$k' (scripts/features.txt) is not on the site"
 done < scripts/features.txt
 
+# 8b. The site copies the panel's colour tokens (:root light + dark): they must not drift apart.
+python3 -I - <<'PY' || fail "colour tokens in site/index.html differ from static/dockwren.css (above)"
+import re, sys
+def tokens(path):
+    css = open(path).read(); out = {}
+    light = re.search(r":root\s*\{(.*?)\}", css, re.S).group(1)
+    dark = re.search(r"prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{(.*?)\}", css, re.S).group(1)
+    for mode, blk in (("light", light), ("dark", dark)):
+        for k, v in re.findall(r"--(bg|surface|text|muted|border|accent|accent-text|code-bg)\s*:\s*([^;]+);", blk):
+            v = v.strip().lower()
+            out[(mode, k)] = "#" + "".join(c * 2 for c in v[1:]) if re.fullmatch(r"#[0-9a-f]{3}", v) else v
+    return out
+a, b = tokens("static/dockwren.css"), tokens("site/index.html")
+bad = [f"{m} --{k}: panel {a[(m, k)]} vs site {b.get((m, k))}" for (m, k) in a if a[(m, k)] != b.get((m, k))]
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+
 # 8. GitHub description, topics and license.
 if command -v gh >/dev/null && repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null); then
   info=$(gh repo view "$repo" --json description,repositoryTopics,licenseInfo -q '[.description, (.repositoryTopics|length), .licenseInfo.key] | @tsv')
