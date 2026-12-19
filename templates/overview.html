@@ -36,7 +36,7 @@
     <div class="cgrid">
       {% for g in c.groups %}
       <div class="core">
-        <div class="cname muted">{{ g.name }}</div>
+        <div class="core-name muted">{{ g.name }}</div>
         {% for t in g.threads %}
         <div class="tline"><span class="muted">thread {{ t.index }}</span><svg class="bar {{ t.level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ t.width }}" height="4"/></svg><span class="tpct">{{ t.label }}</span></div>
         {% endfor %}

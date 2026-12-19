@@ -15,7 +15,7 @@
   </div>
   {% endif %}
   <form id="channels-form" hx-post="/settings/channels" hx-target="#channels" hx-swap="outerHTML" autocomplete="off">
-    <div class="cards">
+    <div class="card-grid">
     <div class="card">
       <h4>ntfy {% if has_ntfy %}<span class="badge" data-state="running">on</span>{% else %}<span class="badge" data-state="exited">off</span>{% endif %}</h4>
     <p><label>ntfy server
