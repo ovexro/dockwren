@@ -22,6 +22,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Multi-server over SSH: DROPPED by the user (2026-11-15).
 - Name stays "Dockwren" (user, 2026-11-13), despite the pending USPTO "DOCKWARE" filing.
 - Repo is public (user approved 2026-11-13); ask before any visibility change.
+- Overview is htop-style since v0.1.148 (user idea 2026-12-19): graphs first, a bar per CPU thread, a sortable table of RUNNING CONTAINERS (top 10), notifications last (only critical pinned on top). Host processes (`ps`-like top list from /proc) NOT built on purpose: Dockwren is a Docker panel, it would add a /proc scan and a privacy/size question; revisit only if the user asks. Per-container network is not in the table (docker stats rates need a second reading).
 - Cloudflare Access on `expose` is opt-in (`--access`): Bitwarden/git-HTTPS clients cannot pass an Access login.
 - Notifications: ntfy/webhook + Telegram (user decision 2026-11-19; real bot test by the user later). No other channels planned.
 - Home Assistant template: DROPPED (2026-11-16): needs host networking, which Dockwren refuses.
