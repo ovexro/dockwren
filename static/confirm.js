@@ -59,3 +59,23 @@ document.addEventListener("htmx:load", function (e) {
   var m = t && (t.matches && t.matches("[data-reload-after]") ? t : t.querySelector && t.querySelector("[data-reload-after]"));
   if (m) setTimeout(function () { location.reload(); }, parseInt(m.getAttribute("data-reload-after"), 10) || 30000);
 });
+
+// An action the server refuses (409 busy, 403, 404, 5xx) comes back with no page to swap in, so htmx shows nothing
+// and the button looks dead. Say what happened in a toast instead; it goes away by itself.
+document.addEventListener("htmx:responseError", function (e) {
+  var s = e.detail && e.detail.xhr ? e.detail.xhr.status : 0;
+  var msg = s === 409 ? "That app is busy: another operation is running on it. Wait for it to finish, then try again."
+    : s === 403 ? "Not allowed. Reload the page and try again."
+    : s === 404 ? "Not found. It may have been removed; reload the page."
+    : "The request failed (HTTP " + s + "). Try again, and check the logs if it keeps happening.";
+  var t = document.getElementById("toast");
+  if (!t) {
+    t = document.createElement("p");
+    t.id = "toast";
+    t.setAttribute("role", "alert");
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function () { t.remove(); }, 9000);
+});
