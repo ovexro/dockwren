@@ -21,8 +21,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/installed-dark.png">
-    <img src="docs/screenshots/installed-light.png" alt="Dockwren Apps page: every installed app with health, last backup and one-click actions" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
+    <img src="docs/screenshots/overview-light.png" alt="Dockwren Overview: server details, CPU per core and the running containers sorted by CPU, htop style" width="100%">
   </picture>
 </p>
 
@@ -78,6 +78,15 @@ Every feature in detail: [docs/FEATURES.md](docs/FEATURES.md).
 Light and dark follow your GitHub theme. Click an image for full size.
 
 <details open>
+<summary><strong>Apps</strong> — health, last backup and one-click actions for every installed app</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/installed-dark.png">
+  <img src="docs/screenshots/installed-light.png" alt="Dockwren Apps page: every installed app with health, last backup and one-click actions" width="100%">
+</picture>
+</details>
+
+<details>
 <summary><strong>App catalog</strong> and install forms with generated passwords</summary>
 
 <picture>
@@ -100,7 +109,7 @@ Light and dark follow your GitHub theme. Click an image for full size.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-backups-dark.png">
-  <img src="docs/screenshots/settings-backups-light.png" alt="Settings, Backups tab: schedule, off-host and config export" width="100%">
+  <img src="docs/screenshots/settings-backups-light.png" alt="Settings, Backups tab: scheduled snapshots, automatic updates and test restores" width="100%">
 </picture>
 </details>
 
