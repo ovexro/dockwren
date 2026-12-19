@@ -3,7 +3,14 @@
 use super::*;
 
 pub(super) const HTMX: &str = include_str!("../static/htmx.min.js");
-pub(super) const CSS: &str = include_str!("../static/dockwren.css");
+/// Our stylesheet: the four files in `static/css/`, joined in this order (later files win ties). A test checks
+/// that no other `.css` file sits in that folder unnoticed.
+pub(super) const CSS: &str = concat!(
+    include_str!("../static/css/base.css"),
+    include_str!("../static/css/layout.css"),
+    include_str!("../static/css/components.css"),
+    include_str!("../static/css/pages.css"),
+);
 pub(super) const PASSKEY_JS: &str = include_str!("../static/passkey.js");
 pub(super) const CONFIRM_JS: &str = include_str!("../static/confirm.js");
 pub(super) const FOLLOW_JS: &str = include_str!("../static/follow.js");

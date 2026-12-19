@@ -1497,3 +1497,28 @@ async fn the_vulnerability_report_page_shows_findings_and_refuses_bad_names() {
     let none = body_of(get("/apps/never-scanned/vulns", Some(cookie)).await).await;
     assert!(none.contains("has not been scanned yet"));
 }
+
+#[test]
+fn stylesheet_files_are_all_included() {
+    // static/css/*.css are joined by assets::CSS in a fixed order: a new file must be added there, not forgotten.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("static/css");
+    let mut seen = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("css") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            assets::CSS.contains(&text),
+            "{} is not part of assets::CSS (add it to src/assets.rs)",
+            path.display()
+        );
+        seen += 1;
+    }
+    assert_eq!(seen, 4, "expected base, layout, components, pages");
+    assert!(
+        !dir.join("../dockwren.css").exists(),
+        "static/dockwren.css must not come back"
+    );
+}

@@ -1,0 +1,38 @@
+/* Dockwren UI, part 1 of 4: design tokens, reset and plain elements. The four files in static/css/ are joined in this order
+   (base, layout, components, pages) by src/assets.rs and served as one stylesheet; later files win ties. */
+:root {
+  --bg: #fafaf8; --surface: #ffffff; --text: #17171a; --muted: #5f5f66; --border: #dcdcd6;
+  --accent: #9a5316; --accent-text: #ffffff;
+  --ok: #276843; --warn: #8f5d10; --bad: #a82d2d;
+  --code-bg: #f0f0ec; --term-bg: #ffffff;
+  --fs-xs: .75rem; --fs-sm: .8rem; --fs-md: .875rem; --fs-lg: .95rem;
+  --r-xs: 4px; --r-sm: 6px; --r: 8px; --r-lg: 10px; --r-pill: 999px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101012; --surface: #18181b; --text: #ececea; --muted: #a0a0a8; --border: #2f2f35;
+    --accent: #d98a45; --accent-text: #101012;
+    --ok: #5cc486; --warn: #e0a84a; --bad: #f07a7a;
+    --code-bg: #0b0b0d; --term-bg: #0d1117;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); }
+main { max-width: 64rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.75rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; padding-bottom: .4rem; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1rem; margin: 0 0 .75rem; }
+p { margin: .5rem 0; }
+small, .muted { color: var(--muted); }
+code, pre { font-family: var(--mono); font-size: var(--fs-md); }
+code { background: var(--code-bg); padding: .1em .35em; border-radius: var(--r-xs); }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--r); padding: .75rem 1rem;
+  overflow: auto; max-height: 24rem; margin: .5rem 0; white-space: pre-wrap; word-break: break-word; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Screen-reader-only text */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

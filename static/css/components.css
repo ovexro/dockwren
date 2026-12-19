@@ -1,0 +1,197 @@
+/* Reusable pieces: cards, tables, badges, buttons, forms, charts, dialog, menus, helpers. */
+/* One look for every card-like box: surface, hairline border, rounded. Rules below only add layout. */
+main ul:where(.cards) > li, table, #install:not(:empty), #logs:not(:empty), .chart, .tile, .crow, .card, .event, .alerts li,
+.more-menu, .cpucard, .server, pre.codes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+.panel, dialog.confirm, body > main > form[action="/login"] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+/* Small uppercase labels */
+th, .sect, .server dt, .core-name, .sev { text-transform: uppercase; letter-spacing: .04em; }
+
+/* Lists of apps */
+main ul:where(.cards) { list-style: none; margin: 0; padding: 0; }
+main ul:where(.cards) > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; margin-bottom: .5rem; }
+main ul:where(.cards) > li button { margin-left: auto; }
+main ul:where(.cards) > li em { color: var(--muted); font-style: normal; font-size: var(--fs-md); }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; overflow: hidden; font-size: var(--fs-lg); }
+th, td { text-align: left; padding: .6rem .85rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font-weight: 600; color: var(--muted); font-size: var(--fs-sm); }
+tbody tr:last-child td { border-bottom: 0; }
+#instances td.r { white-space: normal; }
+#instances table { overflow: visible; }
+#instances details.more[open] { z-index: 30; }
+/* Cells are left-aligned; .r right-aligns (action buttons, sizes) */
+td.r { text-align: right; white-space: nowrap; }
+@media (max-width: 40rem) {
+  .table-wrap { overflow-x: auto; }
+  td.r { white-space: normal; text-align: left; }
+  td button { margin: .15rem .35rem .15rem 0; }
+  td button + button { margin-left: 0; }
+  #instances thead { display: none; }
+  #instances tr, #instances td { display: block; }
+  #instances td { border: 0; padding: .25rem .85rem; }
+  #instances tr { padding: .5rem 0; border-bottom: 1px solid var(--border); }
+  #instances tbody tr:last-child { border-bottom: 0; }
+}
+
+/* Status badge */
+.badge { display: inline-block; padding: .05rem .6rem; border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: 600;
+  border: 1px solid currentColor; color: var(--muted); }
+.badge[data-state="running"] { color: var(--ok); }
+.badge[data-state="restarting"], .badge[data-state="paused"], .badge[data-state="created"] { color: var(--warn); }
+.badge[data-state="exited"], .badge[data-state="dead"] { color: var(--bad); }
+
+/* Count bubble */
+.count { display: inline-block; margin-left: .45rem; min-width: 1.3rem; padding: 0 .4rem; border-radius: var(--r-pill); text-align: center;
+  font-size: var(--fs-xs); line-height: 1.3rem; background: var(--accent); color: var(--accent-text); }
+
+/* Buttons */
+button { font: inherit; cursor: pointer; }
+button, a.btn { font-size: var(--fs-md); padding: .35rem .8rem; border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+a.btn { text-decoration: none; }
+button:hover, a.btn:hover { border-color: var(--muted); }
+button.primary, form[action="/login"] button[type="submit"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+td button + button, li button + button { margin-left: .35rem; }
+.htmx-request button { opacity: .6; }
+
+/* Forms */
+label { display: block; font-weight: 600; font-size: var(--fs-md); }
+input, select, textarea { display: block; width: 100%; max-width: 28rem; margin-top: .25rem; padding: .5rem .7rem; font: inherit;
+  font-weight: 400; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+input[type=radio] { display: inline-block; width: auto; margin: 0 .5rem 0 0; }
+#restore label { font-weight: 400; margin: .45rem 0; }
+#restore form button { margin-top: .75rem; }
+label small { font-weight: 400; }
+form button + button { margin-left: .5rem; }
+#install:not(:empty), #logs:not(:empty) { margin-top: 1rem; padding: 1rem 1.25rem; }
+[role="alert"] { color: var(--bad); font-weight: 600; }
+#toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 20; margin: 0;
+  max-width: min(32rem, calc(100vw - 2rem)); padding: .75rem 1.1rem; background: var(--surface);
+  border: 1px solid var(--bad); border-radius: var(--r); box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+#job li { display: block; padding: .15rem 0; margin: 0; }
+#job ul { list-style: none; padding: 0; margin: .5rem 0; }
+
+.app-icon { vertical-align: middle; border-radius: var(--r-sm); }
+
+label small, form p > small { font-size: var(--fs-sm); line-height: 1.3; }
+form p > small { display: block; margin-top: .3rem; max-width: 28rem; }
+form p { margin: .9rem 0 1.1rem; }
+
+/* A button straight after a field gets room (setup/disable forms, install forms) */
+form > label:has(+ button), #passkeys > label:has(+ button) { padding-bottom: .75rem; }
+
+/* Step-by-step help inside <details> is prose, not a row of cards */
+main details ol { list-style: decimal; padding-left: 1.4rem; margin: .5rem 0; }
+main details ul { list-style: disc; padding-left: 1.25rem; margin: .35rem 0; }
+main details li { display: list-item; padding: .2rem 0; margin: 0; border: 0; background: none; }
+main details { margin-top: 1.25rem; }
+
+textarea { resize: vertical; font-family: var(--mono); font-size: var(--fs-md); }
+fieldset.target { border: 1px solid var(--border); border-radius: var(--r); margin: .75rem 0; padding: .25rem 1rem .75rem; }
+form:has(select[name=kind] option[value=off]:checked) fieldset.target,
+form:has(select[name=kind] option[value=s3]:checked) fieldset.sftp,
+form:has(select[name=kind] option[value=sftp]:checked) fieldset.s3 { display: none; }
+
+/* Buttons that each sit in their own form: one row, with gaps */
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.actions form { margin: 0; }
+/* A checkbox with a long, wrapping label: box on the first line, text beside it. */
+#backup-schedule label:has(> input[type=checkbox]) { display: flex; align-items: flex-start; gap: .5rem; margin: .9rem 0; font-weight: 400; }
+#backup-schedule input[type=checkbox] { flex: none; width: auto; margin: .2rem 0 0; }
+
+/* Confirm dialog (static/confirm.js) */
+dialog.confirm { max-width: min(26rem, calc(100vw - 2rem)); padding: 1.25rem 1.4rem; color: var(--text); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+dialog.confirm::backdrop { background: rgba(0,0,0,.5); }
+dialog.confirm p { margin: 0 0 1.1rem; overflow-wrap: anywhere; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.confirm-actions button { padding: .45rem 1rem; }
+.confirm-actions button.danger { background: var(--bad); color: var(--surface); border-color: var(--bad); font-weight: 600; }
+
+/* "More" menu on app rows: secondary actions behind one summary button */
+main details.more { display: inline-block; position: relative; margin: 0; vertical-align: top; }
+details.more > summary { display: inline-block; list-style: none; cursor: pointer; padding: .4rem .8rem; border: 1px solid var(--border); border-radius: var(--r-sm); font-size: var(--fs-md); }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::after { content: " \25BE"; }
+.more-menu { position: absolute; right: 0; z-index: 20; display: flex; flex-direction: column; gap: .35rem; min-width: 11rem; margin-top: .25rem; padding: .5rem; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+.more-menu button { width: 100%; text-align: left; margin: 0; }
+@media (max-width: 40rem) { .more-menu { position: static; box-shadow: none; } }
+
+.ic { flex: none; vertical-align: -.2em; margin-right: .55rem; }
+
+/* Confirmation forms: password, code and button on one row, wrapping on narrow screens */
+.row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .75rem; }
+.row > label { flex: 1 1 12rem; min-width: 0; margin: 0; padding: 0; }
+.row > label:has(+ button) { padding-bottom: 0; }
+.row input { width: 100%; max-width: none; }
+.row input[type=hidden] { display: none; }
+.row button { flex: none; margin: 0; padding-block: .5rem; } /* same line-height + padding + border as an input, so they match without a fixed height */
+/* Longer forms (Backups, Off-host, Cloudflare...): same class. Hints, notes and fieldsets take a full line; checkboxes and text areas too. */
+.row > p, .row > fieldset, .row > .full, .row > label:has(textarea), .row > label:has(input[type=checkbox]) { flex: 1 1 100%; margin: 0; }
+.row select, .row textarea { width: 100%; max-width: none; }
+.row input[type=checkbox], .row input[type=radio] { width: auto; }
+fieldset.row { display: flex; }
+
+h2:has(> .h-badge) { display: flex; align-items: center; gap: .5rem; }
+.h-badge { display: inline-flex; align-items: center; }
+
+/* Helpers that replaced inline styles (the CSP and one place to look) */
+textarea.wide { max-width: none; width: 100%; }
+pre.scroll { max-height: 16em; overflow: auto; }
+form.inline { display: inline; }
+.actions.center { align-items: center; }
+.inline-field { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.inline-field select { margin-top: 0; }
+td.nw { white-space: nowrap; }
+
+/* Collapsed group of optional fields in the install and settings forms. */
+details.field-group { margin: 0 0 1rem; }
+details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
+
+/* Resource graphs: inline SVG, one colour */
+.ranges { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.ranges strong { color: var(--text); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.chart { margin: 0; padding: .75rem 1rem; display: flex; flex-direction: column; min-width: 0; }
+.chart figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; font-size: var(--fs-md); min-width: 0; }
+.chart figcaption strong, .chart figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart figcaption span { grid-column: 1 / -1; color: var(--muted); font-family: var(--mono); font-size: var(--fs-sm); }
+.chart figcaption b { color: var(--bad); font-weight: 600; }
+.chart svg { width: 100%; height: 4.5rem; display: block; margin: .5rem 0 .25rem; overflow: visible; }
+.chart small { margin-top: auto; }
+.chart polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.chart .axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart.warn { border-color: var(--bad); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.tile { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: .75rem 1rem; color: var(--text); text-decoration: none; }
+.tile:hover { border-color: var(--accent); }
+.tile strong { font-size: 1.6rem; font-weight: 600; }
+.tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile.warn { border-color: var(--bad); }
+.warnings { list-style: none; margin: .75rem 0; padding: .6rem .9rem; border: 1px solid var(--bad); border-radius: var(--r); color: var(--bad); }
+.clist { display: grid; gap: .5rem; }
+.crow { min-width: 0; }
+.crow summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .6rem .75rem; cursor: pointer; }
+.crow .cname { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.crow .cimg { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow .cbody { padding: 0 .75rem .75rem; }
+.crow .cactions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.crow .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .5rem 0 0; }
+@media (max-width: 40rem) { .crow .charts { grid-template-columns: minmax(0, 1fr); } }
+.cards, .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.card { min-width: 0; padding: .75rem; }
+.card h4 { margin: 0; font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .5rem 0 0; }
+.card .chart { padding: .5rem .75rem; background: transparent; }
+#metrics { view-transition-name: metrics; }
+/* Smooth refresh: htmx swaps with the View Transitions API, so the graphs cross-fade instead of jumping. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+@keyframes chart-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+#metrics.fresh .chart { animation: chart-in .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  #metrics.fresh .chart { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
+#metrics th:not(:first-child), #metrics td:not(:first-child) { text-align: right; }

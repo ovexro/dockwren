@@ -1,0 +1,61 @@
+/* Page structure: sidebar / bottom bar, settings tabs, settings panels. */
+/* Shell: sidebar on desktop, bottom bar on phones */
+.shell { display: grid; grid-template-columns: 13rem minmax(0, 1fr); min-height: 100vh; }
+.shell main { width: 100%; margin: 0; max-width: none; padding-inline: clamp(1.25rem, 2.5vw, 3rem); }
+.side { position: sticky; top: 0; height: 100vh; padding: 1.5rem 1rem; background: var(--surface); border-right: 1px solid var(--border); }
+.side ul { margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.side li { display: block; position: relative; padding: 0; margin: 0 0 .15rem; }
+.brand { display: flex; align-items: center; gap: .55rem; font-size: 1.2rem; font-weight: 600; letter-spacing: -.01em; color: var(--text); text-decoration: none; padding: 0 .6rem; }
+.side li a { display: block; padding: .5rem .6rem; border-radius: var(--r-sm); color: var(--muted); text-decoration: none; font-size: var(--fs-lg); }
+.side li a:hover { color: var(--text); background: var(--bg); }
+.side li a[aria-current="page"] { color: var(--text); background: var(--bg); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.side .short { display: none; }
+@media (max-width: 48rem) {
+  .shell { display: block; padding-bottom: 4rem; }
+  .side { position: fixed; z-index: 10; inset: auto 0 0 0; height: auto; padding: 0; border-right: 0; border-top: 1px solid var(--border); }
+  .side .brand { display: none; }
+  .side ul { display: flex; margin: 0; overflow-x: auto; }
+  .side li { flex: 1 1 0; min-width: 0; margin: 0; }
+  .side li a { text-align: center; padding: .85rem .1rem; font-size: .72rem; border-radius: 0; overflow: hidden; text-overflow: ellipsis; }
+  .side li a[aria-current="page"] { box-shadow: inset 0 3px 0 var(--accent); }
+  .side .full { display: none; }
+  .side .short { display: inline; }
+}
+
+.brand img { border-radius: 25%; flex: none; }
+
+/* Notification bell in the sidebar */
+.side #bell { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.side #bell .count { margin-left: 0; }
+@media (max-width: 48rem) {
+  .side #bell { right: .1rem; top: .2rem; transform: none; }
+  .side #bell .count { min-width: 1rem; padding: 0 .25rem; font-size: .68rem; line-height: 1rem; }
+}
+
+@media (max-width: 48rem) {
+  .side li a { display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+  .side li a .ic { margin: 0; width: 20px; height: 20px; }
+}
+
+/* Settings tabs: real links, scroll sideways when they do not fit */
+.tabs { display: flex; gap: .25rem; margin: 0 0 1rem; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.tabs a { flex: none; padding: .5rem .9rem; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.tabs + h2 { margin-top: 1rem; }
+@media (max-width: 40rem) { .tabs a { padding: .5rem .6rem; font-size: var(--fs-lg); } }
+
+.tabs a .ic { margin-right: .4rem; }
+
+/* Settings sections as cards, so each block reads as separate */
+.panel { padding: 1rem 1.25rem 1.1rem; margin: 0 0 1.25rem; }
+.panel h3 { margin: 1.3rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 1rem; }
+.panel > h2, .panel > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.panel > :last-child { margin-bottom: 0; }
+.panel > details { margin: 0; }
+.os-off { margin: 1.25rem 0 0; }
+.os-off > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-md); }
+.os-off > form { margin-top: .75rem; }
+.cf-disconnect { margin: 1rem 0 1.75rem; }
+.panel > details > summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 40rem) { .panel { padding: .85rem .9rem 1rem; } }
