@@ -46,7 +46,7 @@ pub(super) const NAV: [(&str, &str, &str, &str); 7] = [
     ("/containers", "containers", "Containers", "Docker"),
     ("/resources", "resources", "Resources", "Stats"),
     ("/notifications", "notifications", "Notifications", "Alerts"),
-    ("/cloudflare", "cloudflare", "Cloudflare", "Cloudflare"),
+    ("/cloudflare", "cloudflare", "Cloudflare", "Cloud"),
     ("/settings", "settings", "Settings", "Settings"),
 ];
 

@@ -173,7 +173,7 @@ form[action="/logout"] { margin-top: .75rem; }
   .side .brand { display: none; }
   .side ul { display: flex; margin: 0; overflow-x: auto; }
   .side li { flex: 1 1 0; min-width: 0; margin: 0; }
-  .side li a { text-align: center; padding: .85rem .1rem; font-size: .66rem; border-radius: 0; overflow: hidden; text-overflow: ellipsis; }
+  .side li a { text-align: center; padding: .85rem .1rem; font-size: .72rem; border-radius: 0; overflow: hidden; text-overflow: ellipsis; }
   .side li a[aria-current="page"] { box-shadow: inset 0 3px 0 var(--accent); }
   .side .full { display: none; }
   .side .short { display: inline; }
@@ -220,7 +220,7 @@ ul.events, ul.alerts { list-style: none; padding: 0; margin: .75rem 0; display: 
 .side #bell .count { margin-left: 0; }
 @media (max-width: 48rem) {
   .side #bell { right: .1rem; top: .2rem; transform: none; }
-  .side #bell .count { min-width: 1rem; padding: 0 .25rem; font-size: .6rem; line-height: 1rem; }
+  .side #bell .count { min-width: 1rem; padding: 0 .25rem; font-size: .68rem; line-height: 1rem; }
 }
 
 /* Settings: one switch per notification kind */
