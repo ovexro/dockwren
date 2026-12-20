@@ -4,15 +4,16 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Internal security audit (user: Sonnet only) is DONE: passes 1-12 read every source file (2026-12-20); each fix is in `git log` (v0.1.153 to v0.1.158). Only an outside review is left (see Hardening). template.rs: the line lint can be spelled around, but third-party files also pass `strict_compose` + `model_gate`. (2026-12-20)
+- Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
+- UI consistency audit (user asked 2026-12-20, findings in the session handoff): apps/containers shown 4 ways (table, card grid, panels, tiles), `.cards` rule clash in components.css, Add an app has 57 cards and no search, range links are not `.tabs`, mobile nav says Stats/Docker/Alerts/Cloud. Pick fixes, reshoot with shots.py. (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
-- More catalog templates: 57 in `apps/` (Kimai + Wallabag added 2026-12-20, unreleased, tested local: login, backup/restore, Wallabag also restore on a fresh server; not tested: invoices, plugins, mail, saving a real article). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG (daily date-hash tags, no semver for the pin). VPS test notes: memory `pitfalls-vps-templates`. (2026-12-16)
-- Security recheck at each release: `scripts/image-updates.py -v`; ghcr sometimes answers 429 for immich in a full run: check it alone (`image-updates.py --majors immich`). Not covered: mariadb `gosu` (Go 1.24.6), nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (vikunja needs ADMIN_EMAIL), remove pulled images by name. (2026-12-20)
+- More catalog templates: 57 in `apps/` (Kimai + Wallabag added 2026-12-20, unreleased, tested local: login, backup/restore, Wallabag also restore on a fresh server; untested: invoices, plugins, mail, real article). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG (daily date-hash tags, no semver for the pin). (2026-12-16)
+- Security recheck at each release: `scripts/image-updates.py -v`; ghcr sometimes answers 429 for immich in a full run: check it alone (`image-updates.py --majors immich`). Manual (checked 2026-12-20, nothing to bump): mariadb `gosu` 1.20 (Go 1.24.6), nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (vikunja needs ADMIN_EMAIL), remove pulled images by name. (2026-12-20)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, untested `dockwren setup-ups` on fresh/Ubuntu/older NUT. (2026-11-20)
 - Adopt containers/Compose (v0.1.80): open: ports claimed in .env, ProtectHome files, restore test/clone for host folders. (2026-11-18)
-- Non-code: awesome-selfhosted needs a first release over 4 months old: NOT before 2027-03-13 (v0.1.0 = 2026-11-13). Their CONTRIBUTING bans agent-written entries and PRs: the USER writes `software/dockwren.yml` and submits it; I only review it. Tag `Self-hosting Solutions` (Cosmos, Cloudron); risk: "generic container tool" rule. Public announcement: ask the user first. (2026-12-20)
+- Non-code: awesome-selfhosted entry NOT before 2027-03-13 (needs a release over 4 months old; v0.1.0 = 2026-11-13). Their CONTRIBUTING bans agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce publicly only after asking. (2026-12-20)
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on. (2026-11-17)
 
 ## Decisions (do not re-propose)
