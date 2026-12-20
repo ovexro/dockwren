@@ -7,4 +7,5 @@ cargo clippy --all-targets -- -D warnings
 cargo test --quiet
 gitleaks detect --no-banner >/dev/null
 scripts/docs-check.sh >/dev/null
+scripts/docker-tests.sh
 echo "check: all green"
