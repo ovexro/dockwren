@@ -1027,15 +1027,48 @@ pub struct KindRow {
     pub on: bool,
 }
 
-#[derive(Template)]
-#[template(path = "notify_settings.html")]
-struct KindsTemplate {
-    kinds: Vec<KindRow>,
+/// Settings page order and titles of the groups the kinds are listed under.
+const GROUPS: [&str; 4] = [
+    "Security",
+    "Apps and containers",
+    "Server health",
+    "Updates and backups",
+];
+
+/// The group (an entry of GROUPS) a kind is listed under on the Settings page.
+fn group_of(kind: &str) -> &'static str {
+    match kind {
+        "terminal.opened"
+        | "login.new_source"
+        | "login.lockout"
+        | "app.vulnerable"
+        | "container.port_open"
+        | "host.listener" => GROUPS[0],
+        "app.unreachable" | "container.problem" => GROUPS[1],
+        "host.smart" | "host.ups" | "host.disk_full" | "host.inodes_high" | "host.load_high"
+        | "host.memory_high" | "host.cpu_high" => GROUPS[2],
+        _ => GROUPS[3],
+    }
 }
 
-fn render_kinds(s: &Store) -> Html<String> {
-    let kinds = KINDS
+pub struct KindGroup {
+    pub title: &'static str,
+    pub on: usize,
+    pub open: bool,
+    pub rows: Vec<KindRow>,
+}
+
+/// One group on its own, open: what a switch answers with, so the group you are working in stays open.
+#[derive(Template)]
+#[template(path = "notify_group.html")]
+struct GroupTemplate {
+    g: KindGroup,
+}
+
+fn build_group(s: &Store, title: &'static str, open: bool) -> KindGroup {
+    let rows: Vec<KindRow> = KINDS
         .iter()
+        .filter(|k| group_of(k.0) == title)
         .map(|k| KindRow {
             kind: k.0,
             label: k.1,
@@ -1043,8 +1076,24 @@ fn render_kinds(s: &Store) -> Html<String> {
             on: s.is_enabled(k.0),
         })
         .collect();
+    KindGroup {
+        title,
+        on: rows.iter().filter(|r| r.on).count(),
+        open,
+        rows,
+    }
+}
+
+#[derive(Template)]
+#[template(path = "notify_settings.html")]
+struct KindsTemplate {
+    groups: Vec<KindGroup>,
+}
+
+fn render_kinds(s: &Store) -> Html<String> {
+    let groups = GROUPS.iter().map(|t| build_group(s, t, false)).collect();
     Html(
-        KindsTemplate { kinds }
+        KindsTemplate { groups }
             .render()
             .expect("notify settings render"),
     )
@@ -1067,7 +1116,8 @@ pub async fn kind_set(
 ) -> Html<String> {
     let mut s = shared.lock().unwrap();
     s.set_enabled(&kind, f.on.is_some());
-    render_kinds(&s)
+    let g = build_group(&s, group_of(&kind), true);
+    Html(GroupTemplate { g }.render().expect("notify group render"))
 }
 
 /// An open warning or critical event, for the strip on Overview.
@@ -1399,6 +1449,27 @@ mod tests {
         let s = Store::from_log(&format!("not json\n{good}\n{{\"id\":1}}\n\n"), 20);
         assert_eq!(s.open_events().len(), 1);
         assert_eq!(s.next_id, 8);
+    }
+
+    #[test]
+    fn every_kind_is_listed_under_exactly_one_settings_group() {
+        let store =
+            Store::open(&std::env::temp_dir().join("dockwren-test-notify-groups-nonexistent"));
+        let html = render_kinds(&store).0;
+        for (kind, label, _) in KINDS {
+            assert_eq!(
+                html.matches(&format!("/settings/notifications/{kind}\""))
+                    .count(),
+                1,
+                "{kind} ({label}) must appear once"
+            );
+        }
+        // Sizes pin the mapping: a new kind falls into the last group until group_of names it.
+        let sizes: Vec<usize> = GROUPS
+            .iter()
+            .map(|g| KINDS.iter().filter(|k| group_of(k.0) == *g).count())
+            .collect();
+        assert_eq!(sizes, vec![6, 2, 7, 9]);
     }
 
     #[test]

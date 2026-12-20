@@ -33,9 +33,6 @@ form[action="/logout"] { margin-top: .75rem; }
 .nrow button { padding-block: .2rem; }
 .nlist.closed .nrow { padding-block: .45rem; }
 .nlist.closed .ntitle { font-weight: 400; }
-.nlist.closed > details > summary::marker { content: ""; }
-.nlist.closed > details > summary::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .6rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(-45deg); transition: transform .12s; }
-.nlist.closed > details[open] > summary::before { transform: translateY(-.2rem) rotate(45deg); }
 .nlist.closed > details[open] > summary { margin-bottom: .25rem; }
 @media (max-width: 40rem) {
   .nrow { grid-template-columns: minmax(0, 1fr) auto; }
@@ -44,8 +41,11 @@ form[action="/logout"] { margin-top: .75rem; }
 }
 
 /* Settings: one switch per notification kind */
-ul.kinds { list-style: none; padding: 0; margin: .75rem 0; }
-ul.kinds li { display: block; }
+ul.kinds { list-style: none; padding: 0; margin: 0; }
+ul.kinds li { display: block; padding: .55rem 0; border-top: 1px solid var(--border); }
+ul.kinds li:first-child { border-top: 0; }
+.kgroup .cbody { padding-left: 1.1rem; }
+.cstatus .st { font-size: var(--fs-md); }
 ul.kinds label { font-weight: 600; }
 ul.kinds input[type=checkbox], p.confirm input[type=checkbox] { display: inline-block; width: auto; margin: 0 .5rem 0 0; vertical-align: middle; }
 ul.kinds small { display: block; margin: .25rem 0 0 1.6rem; }

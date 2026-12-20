@@ -1,0 +1,13 @@
+<details class="crow kgroup"{% if g.open %} open{% endif %}>
+  <summary><span class="cname">{{ g.title }}</span><span class="cstatus muted">{{ g.on }} of {{ g.rows.len() }} on</span></summary>
+  <div class="cbody">
+    <ul class="kinds">
+      {% for k in g.rows %}
+      <li>
+        <label><input type="checkbox" name="on" value="1" {% if k.on %}checked{% endif %} hx-post="/settings/notifications/{{ k.kind }}" hx-target="closest details" hx-swap="outerHTML"> {{ k.label }}</label>
+        <small class="muted">{{ k.help }}</small>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</details>
