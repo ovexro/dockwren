@@ -30,20 +30,20 @@
   });
 })();
 
-// "More" menu on app rows: close after choosing an action or clicking elsewhere.
-document.addEventListener("click", function (e) {
-  var inside = e.target.closest && e.target.closest("details.more");
-  document.querySelectorAll("details.more[open]").forEach(function (d) {
-    if (d !== inside || (e.target.closest("button") && d.contains(e.target))) d.removeAttribute("open");
-  });
-});
-
-// Do not let the 10 s list refresh close an open "More" menu.
+// Do not let the 10 s list refresh close an opened app row.
 document.addEventListener("htmx:beforeRequest", function (e) {
   var t = e.detail && e.detail.elt;
-  if (t && t.id === "instances" && document.querySelector("#instances details.more[open]")) e.preventDefault();
+  if (t && t.id === "instances" && document.querySelector("#instances details[open]")) e.preventDefault();
   // Same for the container list while a graph is open (was an hx-trigger filter, which needs eval and so breaks the CSP).
   if (t && t.id === "containers" && document.querySelector("#containers details[open]")) e.preventDefault();
+});
+
+// A refresh that was already on its way when a row was opened would still swap and close it: drop that late answer too.
+// Only the list's own poll (the element that sent the request IS the list), never a button's action that targets the list.
+document.addEventListener("htmx:beforeSwap", function (e) {
+  var d = e.detail || {};
+  var id = d.requestConfig && d.requestConfig.elt && d.requestConfig.elt.id;  // the element that SENT the request (detail.elt is the swap target)
+  if ((id === "instances" || id === "containers") && d.target && d.target.id === id && document.querySelector("#" + id + " details[open]")) d.shouldSwap = false;
 });
 
 // Inline onclick/<script> are not allowed by the Content-Security-Policy, so these two small behaviours live here.

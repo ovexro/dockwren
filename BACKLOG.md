@@ -5,7 +5,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
-- UI consistency audit (user, 2026-12-20): CSS fixes released in v0.1.160. README shots resources, settings-notifications, installed predate them (need the demo VPS). After UI changes re-run `~/work/tools/dockwren_style_audit.py` (light/dark, 1100/390): 1 style per element kind. Left: apps/containers shown 4 ways (table, card grid, panels, tiles); h3 margin on the notifications tab; summary 14 vs 16 px. (2026-12-20)
+- UI consistency audit (user, 2026-12-20): CSS fixes in v0.1.160. Installed apps = expandable rows like Containers (unreleased; chips for update/out of sync/unreachable/needs on the closed row; More menu removed). Left: h3 margin on the notifications tab, summary 14 vs 16 px, README shots resources/settings-notifications/installed (demo VPS). Re-run `~/work/tools/dockwren_style_audit.py` after UI changes. (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
