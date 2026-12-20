@@ -187,6 +187,8 @@ pub(super) fn app(
         .route("/instances/{name}/cleanup", post(apps::cleanup_submit))
         .route("/static/htmx.min.js", get(htmx_js))
         .route("/logout", post(auth::logout))
+        // Added before the session check, so it runs after it.
+        .route_layer(middleware::from_fn(refuse_foreign_writes))
         .route_layer(from_fn_with_state(auth.clone(), auth::require_session));
     let router = Router::new()
         .route("/health", get(health))
@@ -221,6 +223,15 @@ pub(super) fn app(
         .merge(su_routes)
         .merge(policy_routes)
         .layer(middleware::from_fn(security_headers))
+}
+
+/// Refuses cross-origin writes on every route behind the session, before the handler reads the form,
+/// so a new route cannot forget it. Routers merged outside `protected` check for themselves.
+async fn refuse_foreign_writes(req: Request<axum::body::Body>, next: Next) -> Response {
+    if !req.method().is_safe() && !same_origin(req.headers()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    next.run(req).await
 }
 
 /// Content Security Policy for every panel page: scripts only from the panel's own origin (no inline

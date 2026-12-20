@@ -696,6 +696,56 @@ fn same_origin_check() {
     assert!(!same_origin(&h));
 }
 
+/// Every POST route behind the session, read from `routes.rs`, so a new one is covered too.
+fn protected_post_routes() -> Vec<String> {
+    let text = include_str!("routes.rs");
+    let start = text.find("let protected = Router::new()").unwrap();
+    let end = start + text[start..].find("auth::require_session").unwrap();
+    text[start..end]
+        .split(".route(")
+        .skip(1)
+        .filter(|r| r.contains("post("))
+        .map(|r| {
+            let path = r.split('"').nth(1).unwrap();
+            path.split('/')
+                .map(|part| if part.starts_with('{') { "1" } else { part })
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn every_protected_post_refuses_a_foreign_origin() {
+    let app = test_app();
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let post = |path: &str, origin: Option<&str>| {
+        let mut r = Request::post(path)
+            .header(header::HOST, "panel.test")
+            .header(header::COOKIE, &cookie)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+        if let Some(o) = origin {
+            r = r.header(header::ORIGIN, o);
+        }
+        app.clone().oneshot(r.body(Body::empty()).unwrap())
+    };
+    let routes = protected_post_routes();
+    assert!(routes.len() > 50, "only {} routes found", routes.len());
+    let mut open = Vec::new();
+    for path in &routes {
+        let res = post(path, Some("https://evil.test")).await.unwrap();
+        if res.status() != StatusCode::FORBIDDEN {
+            open.push(format!("{path}: {}", res.status()));
+        }
+    }
+    assert!(open.is_empty(), "no origin check: {open:#?}");
+    // The panel's own pages, and clients that send no Origin, still get through.
+    for origin in [Some("http://panel.test"), None] {
+        let res = post("/notifications/dismiss-all", origin).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+}
+
 #[tokio::test]
 async fn actions_need_session_and_valid_input() {
     let app = test_app();
