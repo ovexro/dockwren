@@ -1,6 +1,6 @@
 services:
   homarr:
-    image: ghcr.io/homarr-labs/homarr:v2.16.0
+    image: ghcr.io/homarr-labs/homarr:v2.17.1
     restart: unless-stopped
     environment:
       TZ: ${TIME_ZONE}
