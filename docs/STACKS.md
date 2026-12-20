@@ -8,7 +8,7 @@ a public hostname for the first published port.
 ## How the file is checked
 
 The file is not trusted. Dockwren asks `docker compose config` for the exact model Docker would run
-(anchors, short syntax and `${VARIABLES}` resolved with your variables) and checks that against an
+(anchors, short syntax and `${VARIABLES}` resolved with your variables, and only those: Dockwren runs Compose with an empty environment, and always with the one file it checked, so neither the panel's own environment nor a `COMPOSE_FILE` line can change what the check approved) and checks that against an
 allow-list. Whatever is not on the list is refused with the reason, so pasting YAML cannot hand over the host.
 
 Allowed: `image`, `command`, `entrypoint`, `environment`, `ports`, `expose`, `volumes`, `tmpfs`,

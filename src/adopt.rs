@@ -101,11 +101,7 @@ async fn resolve(data_dir: &Path, project: &str, file: &str, wd: &str) -> Result
     if wd.chars().any(char::is_control) {
         return Err("the project directory name contains control characters".into());
     }
-    let out = tokio::process::Command::new("docker")
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("DOCKER_CONFIG", data_dir.join("docker-config"))
-        .envs(std::env::var_os("DOCKER_HOST").map(|h| ("DOCKER_HOST", h)))
+    let out = crate::runner::docker_command(Some(data_dir))
         .args([
             "compose",
             "-p",
@@ -152,12 +148,8 @@ async fn config_hashes(
     env_file: Option<&Path>,
     file: &Path,
 ) -> Result<String, String> {
-    let mut cmd = tokio::process::Command::new("docker");
-    cmd.env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("DOCKER_CONFIG", data_dir.join("docker-config"))
-        .envs(std::env::var_os("DOCKER_HOST").map(|h| ("DOCKER_HOST", h)))
-        .args(["compose", "-p", project, "--project-directory"])
+    let mut cmd = crate::runner::docker_command(Some(data_dir));
+    cmd.args(["compose", "-p", project, "--project-directory"])
         .arg(wd);
     if let Some(e) = env_file {
         cmd.arg("--env-file").arg(e);

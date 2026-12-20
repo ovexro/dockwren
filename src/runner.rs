@@ -261,16 +261,15 @@ pub fn claimed_ports(root: &Path) -> std::collections::HashSet<u16> {
     out
 }
 
-/// Explicit `-f` list when the instance has resource limits or a log cap. Naming any file
-/// turns off compose's automatic loading of the override, so name that one too.
+/// The explicit `-f` list of every compose call. Naming any file turns off compose's automatic
+/// loading of the override, so that one is named too. Always names the files: without it Compose reads `COMPOSE_FILE` from the app's own
+/// `.env`, so a line in a pasted stack's Environment box could point the real run at a file
+/// the check never saw (checked: Compose 2.26 does).
 fn compose_files(dir: &Path) -> Vec<String> {
     let extra: Vec<&str> = [crate::limits::YAML, crate::logcap::YAML]
         .into_iter()
         .filter(|f| dir.join(f).is_file())
         .collect();
-    if extra.is_empty() {
-        return Vec::new();
-    }
     let mut files = vec!["compose.yaml"];
     if dir.join("compose.override.yaml").is_file() {
         files.push("compose.override.yaml");
@@ -280,6 +279,31 @@ fn compose_files(dir: &Path) -> Vec<String> {
         .into_iter()
         .flat_map(|f| ["-f".to_string(), dir.join(f).display().to_string()])
         .collect()
+}
+
+/// A `docker` command that sees only PATH, the Docker config dir and `DOCKER_HOST`; every
+/// `docker compose` call that reads an app's compose file starts from this. Compose lets a
+/// variable of the process win over the app's own `.env`, so a pasted file could write
+/// `${DOCKWREN_DATA:-./data}`: the check (which had no such variable) saw `./data`, the real run
+/// (which inherited the panel's environment) mounted the panel's whole data folder. With the
+/// same three variables in the check and in every later run, both read the same model.
+/// The Docker CLI refuses to load plugins when it cannot read ~/.docker (e.g. under systemd
+/// ProtectHome), so its config dir is inside our data dir (an explicit `DOCKER_CONFIG` wins).
+pub fn docker_command(data: Option<&Path>) -> Command {
+    let mut cmd = Command::new("docker");
+    cmd.env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .envs(std::env::var_os("DOCKER_HOST").map(|h| ("DOCKER_HOST", h)));
+    match (std::env::var_os("DOCKER_CONFIG"), data) {
+        (Some(c), _) => {
+            cmd.env("DOCKER_CONFIG", c);
+        }
+        (None, Some(d)) => {
+            cmd.env("DOCKER_CONFIG", d.join("docker-config"));
+        }
+        (None, None) => {}
+    }
+    cmd
 }
 
 /// Run `docker compose` for an instance; returns stdout, or stderr on failure.
@@ -293,16 +317,9 @@ pub async fn compose_with_stdin(
     args: &[&str],
     stdin: Option<std::fs::File>,
 ) -> Result<String, String> {
-    let mut cmd = Command::new("docker");
+    let mut cmd = docker_command(inst.dir.parent().and_then(Path::parent));
     if let Some(f) = stdin {
         cmd.stdin(std::process::Stdio::from(f));
-    }
-    // The Docker CLI refuses to load plugins when it cannot read ~/.docker (e.g.
-    // under systemd ProtectHome), so give it a config dir inside our data dir.
-    if std::env::var_os("DOCKER_CONFIG").is_none()
-        && let Some(data) = inst.dir.parent().and_then(Path::parent)
-    {
-        cmd.env("DOCKER_CONFIG", data.join("docker-config"));
     }
     let out = cmd
         .arg("compose")
@@ -678,12 +695,15 @@ mod tests {
     }
 
     #[test]
-    fn limits_file_adds_explicit_compose_files() {
+    fn compose_files_are_always_named_explicitly() {
         let d = std::env::temp_dir().join(format!("dw-cf-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        assert!(compose_files(&d).is_empty());
-        std::fs::write(d.join(crate::limits::YAML), "x").unwrap();
         let n = |v: &[String]| v.iter().filter(|a| *a == "-f").count();
+        // Even a plain app names its file, or a COMPOSE_FILE line in its .env would pick one.
+        let plain = compose_files(&d);
+        assert_eq!(n(&plain), 1);
+        assert!(plain[1].ends_with("/compose.yaml"));
+        std::fs::write(d.join(crate::limits::YAML), "x").unwrap();
         assert_eq!(n(&compose_files(&d)), 2);
         std::fs::write(d.join("compose.override.yaml"), "x").unwrap();
         let f = compose_files(&d);

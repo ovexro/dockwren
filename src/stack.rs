@@ -442,11 +442,7 @@ async fn resolve_in(
 ) -> Result<(Value, PathBuf), String> {
     std::fs::write(dir.join("compose.yaml"), compose).map_err(|e| e.to_string())?;
     crate::install::write_env_text(dir, env_text).map_err(|e| e.to_string())?;
-    let out = tokio::process::Command::new("docker")
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("DOCKER_CONFIG", data_dir.join("docker-config"))
-        .envs(std::env::var_os("DOCKER_HOST").map(|h| ("DOCKER_HOST", h)))
+    let out = crate::runner::docker_command(Some(data_dir))
         .args(["compose", "-p", "dockwren-check", "--project-directory"])
         .arg(dir)
         .arg("--env-file")
@@ -677,6 +673,59 @@ mod tests {
         assert!(parse_env("1A=x").is_err());
         assert!(parse_env("A=1\nA=2").is_err());
         assert!(parse_env("A-B=1").is_err());
+    }
+
+    /// What the check approved is what runs: neither a variable of the panel's own environment
+    /// nor a `COMPOSE_FILE` line in the app's `.env` may change the model afterwards. Before the
+    /// fix the file below passed the check as `./data` and then mounted the panel's data
+    /// folder (`${HOME:-./data}`), and `COMPOSE_FILE` swapped in an unchecked privileged file.
+    /// Needs a working `docker compose`; run with `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn the_checked_model_is_the_model_that_runs() {
+        assert!(
+            std::env::var_os("HOME").is_some(),
+            "the test needs HOME set"
+        );
+        let data = std::env::temp_dir().join(format!(
+            "dockwren-stack-run-{}",
+            crate::auth::generate_password()
+        ));
+        let dir = data.join("instances").join("stack-run-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let evil = dir.join("evil.yaml");
+        std::fs::write(
+            &evil,
+            "services:\n  evil:\n    image: x:1\n    privileged: true\n",
+        )
+        .unwrap();
+        let compose = "services:\n  web:\n    image: x:1\n    volumes: [\"${HOME:-./data}:/h\"]\n";
+        let env = format!("COMPOSE_FILE={}\n", evil.display());
+        let checked = check_raw(&data, compose, &env).await.unwrap();
+        let src = &checked["services"]["web"]["volumes"][0]["source"];
+        assert!(src.as_str().unwrap().ends_with("/data"), "{src}");
+        std::fs::write(dir.join("compose.yaml"), compose).unwrap();
+        std::fs::write(dir.join(".env"), &env).unwrap();
+        let inst = crate::runner::Instance {
+            name: "stack-run-test".into(),
+            dir: dir.clone(),
+        };
+        let out = crate::runner::compose(&inst, &["config", "--format", "json"])
+            .await
+            .unwrap();
+        let run: Value = serde_json::from_str(&out).unwrap();
+        assert!(
+            run["services"].get("evil").is_none(),
+            "COMPOSE_FILE was honored"
+        );
+        let src = run["services"]["web"]["volumes"][0]["source"]
+            .as_str()
+            .unwrap();
+        assert_eq!(
+            src,
+            format!("{}/data", dir.canonicalize().unwrap().display())
+        );
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     /// Needs a working `docker compose`; run with `cargo test -- --ignored`.
