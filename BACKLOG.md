@@ -5,11 +5,11 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
-- UI consistency audit (user, 2026-12-20): CSS fixes done, unreleased. After UI changes re-run `~/work/tools/dockwren_style_audit.py` (light/dark, 1100/390): 1 style per element kind. Left: apps/containers shown 4 ways (table, card grid, panels, tiles); h3 margin on the notifications tab; summary 14 vs 16 px. (2026-12-20)
+- UI consistency audit (user, 2026-12-20): CSS fixes released in v0.1.160. README shots resources, settings-notifications, installed predate them (need the demo VPS). After UI changes re-run `~/work/tools/dockwren_style_audit.py` (light/dark, 1100/390): 1 style per element kind. Left: apps/containers shown 4 ways (table, card grid, panels, tiles); h3 margin on the notifications tab; summary 14 vs 16 px. (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
-- More catalog templates: 57 in `apps/` (Kimai + Wallabag added 2026-12-20, unreleased, tested local: login, backup/restore, Wallabag also restore on a fresh server; untested: invoices, plugins, mail, real article). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG (daily date-hash tags, no semver for the pin). (2026-12-16)
+- More catalog templates: 57 in `apps/` (Kimai + Wallabag in v0.1.160; untested: invoices, plugins, mail, saving an article). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG (daily date-hash tags, no semver for the pin). (2026-12-16)
 - Security recheck at each release: `scripts/image-updates.py -v`; ghcr sometimes answers 429 for immich in a full run: check it alone (`image-updates.py --majors immich`). Manual (checked 2026-12-20, nothing to bump): mariadb `gosu` 1.20 (Go 1.24.6), nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (vikunja needs ADMIN_EMAIL), remove pulled images by name. (2026-12-20)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, untested `dockwren setup-ups` on fresh/Ubuntu/older NUT. (2026-11-20)
 - Adopt containers/Compose (v0.1.80): open: ports claimed in .env, ProtectHome files, restore test/clone for host folders. (2026-11-18)
