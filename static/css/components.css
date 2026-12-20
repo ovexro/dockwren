@@ -109,7 +109,8 @@ form:has(select[name=kind] option[value=sftp]:checked) fieldset.s3 { display: no
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .actions form { margin: 0; }
 /* A checkbox with a long, wrapping label: box on the first line, text beside it. */
-#backup-schedule label:has(> input[type=checkbox]) { display: flex; align-items: flex-start; gap: .5rem; margin: .9rem 0; font-weight: 400; }
+#backup-schedule label:has(> input[type=checkbox]) { display: flex; align-items: flex-start; gap: .5rem; margin: .6rem 0 0; font-weight: 400; }
+#backup-schedule p.opt-hint { margin: -.25rem 0 .4rem 1.6rem; max-width: 62ch; }  /* the explanation sits under its checkbox, in line with the label text */
 #backup-schedule input[type=checkbox] { flex: none; width: auto; margin: .2rem 0 0; }
 
 /* Confirm dialog (static/confirm.js) */
@@ -190,7 +191,7 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .crow summary::-webkit-details-marker { display: none; }
 .crow summary::before { content: ""; flex: none; width: .45rem; height: .45rem; margin-right: .1rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .12s; }
 .crow[open] > summary::before { transform: rotate(45deg); }
-.crow .cname { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.crow .cname { font-weight: 600; max-width: calc(100% - 1.8rem); overflow: hidden; text-overflow: ellipsis; }
 .crow .cimg { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crow .cstatus { margin-left: auto; white-space: nowrap; }
 .crow .cbody { padding: 0 0 .75rem 1.1rem; }

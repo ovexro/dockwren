@@ -1,14 +1,43 @@
 <div id="updatepolicy">
-  <div class="table-wrap"><table>
-    <thead><tr><th>Part</th><th>How it updates</th><th>Notified</th></tr></thead>
-    <tbody>
-      <tr><td>Apps (bundled templates)</td><td>Optional automatic, inside your time window: snapshot first, rolled back if the app is not healthy. Recommended.<br>{% if auto_on %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %} <strong>{{ auto_apps }}</strong></td><td>Yes: update available, updated automatically, or failed</td></tr>
-      <tr><td>Newer image upstream (PHP, WordPress, databases)</td><td>Never automatic. Arrives as a tested template in a Dockwren release.</td><td>Yes: newer upstream version</td></tr>
-      <tr><td>Database major versions</td><td>Never automatic: they need a manual migration.</td><td>Yes, as above</td></tr>
-      <tr><td>OS packages</td><td>Only when you press the button, or with <code>apt</code> on the server. Never automatic.<br>{% if os_on %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %} <strong>{{ os_button }}</strong></td><td>Yes: updates available, reboot needed</td></tr>
-      <tr><td>Kernel and reboots</td><td>Always manual.</td><td>Yes: reboot needed</td></tr>
-      <tr><td>Dockwren itself</td><td>Only when you press the button (checksum verified, old binary kept). Never automatic.<br>{% if self_on %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %} <strong>{{ self_button }}</strong></td><td>Yes: new release</td></tr>
-    </tbody>
-  </table></div>
+  <div class="clist">
+  <details class="crow">
+    <summary><span class="cname">Apps (bundled templates)</span><span class="cstatus">{% if auto_on %}<span class="st" data-state="running">automatic</span>{% else %}<span class="st" data-state="exited">manual</span>{% endif %}</span></summary>
+    <div class="cbody">
+      <p>Optional automatic, inside your time window: snapshot first, rolled back if the app is not healthy. Recommended.</p>
+      <p>Now: <strong>{{ auto_apps }}</strong>.</p>
+      <p><small>Notified: update available, updated automatically, or failed.</small></p>
+    </div>
+  </details>
+  <details class="crow">
+    <summary><span class="cname">Newer image upstream (PHP, WordPress, databases)</span><span class="cstatus muted">manual</span></summary>
+    <div class="cbody">
+      <p>Never automatic. Arrives as a tested template in a Dockwren release.</p>
+      <p><small>Notified: newer upstream version.</small></p>
+    </div>
+  </details>
+  <details class="crow">
+    <summary><span class="cname">Database major versions</span><span class="cstatus muted">manual</span></summary>
+    <div class="cbody">
+      <p>Never automatic: they need a manual migration.</p>
+      <p><small>Notified: newer upstream version.</small></p>
+    </div>
+  </details>
+  <details class="crow">
+    <summary><span class="cname">OS packages, kernel and reboots</span><span class="cstatus">{% if os_on %}<span class="st" data-state="running">button on</span>{% else %}<span class="st" data-state="exited">button off</span>{% endif %}</span></summary>
+    <div class="cbody">
+      <p>Only when you press the button, or with <code>apt</code> on the server. Never automatic. The kernel and reboots are always manual.</p>
+      <p>Now: <strong>{{ os_button }}</strong>.</p>
+      <p><small>Notified: updates available, reboot needed.</small></p>
+    </div>
+  </details>
+  <details class="crow">
+    <summary><span class="cname">Dockwren itself</span><span class="cstatus">{% if self_on %}<span class="st" data-state="running">button on</span>{% else %}<span class="st" data-state="exited">button off</span>{% endif %}</span></summary>
+    <div class="cbody">
+      <p>Only when you press the button (checksum verified, old binary kept). Never automatic.</p>
+      <p>Now: <strong>{{ self_button }}</strong>.</p>
+      <p><small>Notified: new release.</small></p>
+    </div>
+  </details>
+  </div>
   <p><small>Each notification can be switched off, and sent to ntfy or a webhook, under Notifications.</small></p>
 </div>
