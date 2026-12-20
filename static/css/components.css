@@ -168,8 +168,12 @@ details.field-group { margin: 0 0 1rem; }
 details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 
 /* Resource graphs: inline SVG, one colour */
-.ranges { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
-.ranges strong { color: var(--text); }
+/* Time range picker (Resources, container graphs): a segmented control, not .tabs (tabs are page navigation) */
+.ranges { display: inline-flex; margin: 0 0 .5rem; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.ranges a, .ranges span { padding: .3rem .85rem; color: var(--muted); text-decoration: none; font-size: var(--fs-md); }
+.ranges a + a, .ranges a + span, .ranges span + a { border-left: 1px solid var(--border); }
+.ranges a:hover { color: var(--text); background: var(--bg); }
+.ranges [aria-current] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
 .chart { margin: 0; padding: .75rem 1rem; display: flex; flex-direction: column; min-width: 0; }
 .chart figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; font-size: var(--fs-md); min-width: 0; }

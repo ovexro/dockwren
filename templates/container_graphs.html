@@ -1,6 +1,7 @@
 <div class="graphs" hx-get="/containers/{{ name }}/graphs?range={{ range }}" hx-trigger="every 10s" hx-swap="outerHTML">
-  <p class="muted ranges">
-    {% for r in ranges %}{% if r.0 == range %}<strong>{{ r.1 }}</strong>{% else %}<a href="#" hx-get="/containers/{{ name }}/graphs?range={{ r.0 }}" hx-target="closest .graphs" hx-swap="outerHTML">{{ r.1 }}</a>{% endif %} {% endfor %}</p>
+  <div class="ranges" role="group" aria-label="Time range">
+    {% for r in ranges %}{% if r.0 == range %}<span aria-current="true">{{ r.1 }}</span>{% else %}<a href="#" hx-get="/containers/{{ name }}/graphs?range={{ r.0 }}" hx-target="closest .graphs" hx-swap="outerHTML">{{ r.1 }}</a>{% endif %}{% endfor %}
+  </div>
   <div class="charts">
     {% for c in charts %}
     <figure class="chart">

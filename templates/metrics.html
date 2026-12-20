@@ -1,7 +1,8 @@
 <div id="metrics"{% if fresh %} class="fresh"{% endif %} hx-get="/metrics?range={{ range }}&live=1" hx-trigger="every 10s" hx-swap="outerHTML transition:true">
-  <p class="muted ranges">
-    {% for r in ranges %}{% if r.0 == range %}<strong>{{ r.1 }}</strong>{% else %}<a href="#" hx-get="/metrics?range={{ r.0 }}" hx-target="#metrics" hx-swap="outerHTML transition:true">{{ r.1 }}</a>{% endif %} {% endfor %}
-    · 7 and 30 days use 5-minute averages</p>
+  <div class="ranges" role="group" aria-label="Time range">
+    {% for r in ranges %}{% if r.0 == range %}<span aria-current="true">{{ r.1 }}</span>{% else %}<a href="#" hx-get="/metrics?range={{ r.0 }}" hx-target="#metrics" hx-swap="outerHTML transition:true">{{ r.1 }}</a>{% endif %}{% endfor %}
+  </div>
+  <p class="muted"><small>7 and 30 days use 5-minute averages.</small></p>
   <p class="muted"><small>Live graphs of this server, refreshed every 10 seconds. A disk chart marked <em>almost full</em> needs attention soon.</small></p>
   {% if !ready %}
   <p class="muted">Collecting the first samples…</p>
