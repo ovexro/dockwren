@@ -152,7 +152,7 @@ details.more > summary::after { content: " \25BE"; }
 fieldset.row { display: flex; }
 
 h2:has(> .h-badge) { display: flex; align-items: center; gap: .5rem; }
-.h-badge { display: inline-flex; align-items: center; }
+.h-badge { display: inline-flex; align-items: center; font-size: var(--fs-md); font-weight: 400; color: var(--muted); }  /* a status next to a title, not a second title */
 
 /* Helpers that replaced inline styles (the CSP and one place to look) */
 textarea.wide { max-width: none; width: 100%; }
