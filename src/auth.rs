@@ -536,15 +536,21 @@ pub async fn login_submit(
         .await
         .unwrap_or(false);
     // A registered passkey stands in for the typed code: password right, no code given.
+    // This step does tell a right password from a wrong one. Accepted: showing it to everyone would
+    // reveal the passkeys and weaken the attempt limit. The audit log records it instead.
     if ok
         && code.trim().is_empty()
         && let Some((rp, _)) = passkey::host_of(&headers)
         && !auth.passkeys_for(&rp).is_empty()
     {
+        crate::audit::record(
+            "login.password",
+            &format!("{src} (right password, passkey not confirmed yet)"),
+        );
         let (pending, _) = auth.login_challenge(&rp);
         return passkey::passkey_login_page(&auth, &pending, None);
     }
-    // One message for every failure, so it does not say which factor was wrong.
+    // One message for a wrong password and a wrong code, so it does not say which one it was.
     if !ok || !auth.second_factor_ok(&code) {
         auth.record_failure();
         crate::audit::record("login.failed", &src);

@@ -206,6 +206,7 @@ mod tests {
         };
         let s = seed(vec![
             e("login.failed", "from 6.6.6.6"),
+            e("login.password", "from 7.7.7.7"),
             e("login", "from 1.1.1.1"),
             e("login", "from 1.1.1.1"),
         ]);
