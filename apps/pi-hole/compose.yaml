@@ -1,6 +1,6 @@
 services:
   pi-hole:
-    image: pihole/pihole:2026.11.0
+    image: pihole/pihole:2026.12.0
     restart: unless-stopped
     environment:
       TZ: ${TZ}
