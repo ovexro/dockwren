@@ -7,7 +7,7 @@
 //! NUT itself (`upsmon`) stays in charge of shutting the server down.
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
@@ -27,6 +27,12 @@ const TIMEOUT: Duration = Duration::from_secs(2);
 const CONFIRM: u32 = 2;
 const MAX_UPS: usize = 4;
 const MAX_LINES: usize = 2000;
+/// One answer line; NUT's are far shorter. Without a cap, whatever listens on the port (any
+/// local process or a container publishing it on loopback) could stream bytes with no line
+/// break and grow the panel's memory.
+const MAX_LINE: u64 = 8 * 1024;
+/// One whole query, however slowly the other side drips its answer.
+const MAX_QUERY: Duration = Duration::from_secs(10);
 
 /// What the panel keeps of one UPS.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -138,15 +144,27 @@ fn ask(
     r: &mut BufReader<TcpStream>,
     cmd: &str,
     end: &str,
+    started: std::time::Instant,
 ) -> Result<String, String> {
     w.write_all(format!("{cmd}\n").as_bytes())
         .map_err(|e| e.to_string())?;
     let mut out = String::new();
     let mut line = String::new();
     for _ in 0..MAX_LINES {
+        if started.elapsed() > MAX_QUERY {
+            return Err("answer too slow".into());
+        }
         line.clear();
-        if r.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
+        let n = r
+            .by_ref()
+            .take(MAX_LINE)
+            .read_line(&mut line)
+            .map_err(|e| e.to_string())?;
+        if n == 0 {
             return Err("connection closed".into());
+        }
+        if !line.ends_with('\n') && n as u64 >= MAX_LINE {
+            return Err("answer line too long".into());
         }
         if line.starts_with("ERR") {
             return Err(line.trim().to_string());
@@ -170,7 +188,8 @@ pub fn query(addr: &str) -> Result<Vec<Ups>, String> {
     w.set_read_timeout(Some(TIMEOUT)).ok();
     w.set_write_timeout(Some(TIMEOUT)).ok();
     let mut r = BufReader::new(w.try_clone().map_err(|e| e.to_string())?);
-    let names = parse_list_ups(&ask(&mut w, &mut r, "LIST UPS", "END LIST UPS")?);
+    let started = std::time::Instant::now();
+    let names = parse_list_ups(&ask(&mut w, &mut r, "LIST UPS", "END LIST UPS", started)?);
     let mut out = Vec::new();
     for n in names {
         let vars = parse_vars(&ask(
@@ -178,6 +197,7 @@ pub fn query(addr: &str) -> Result<Vec<Ups>, String> {
             &mut r,
             &format!("LIST VAR {n}"),
             "END LIST VAR",
+            started,
         )?);
         out.push(ups_from(&n, &vars));
     }
@@ -518,6 +538,29 @@ mod tests {
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].name, "eaton");
         assert_eq!(got[0].status, vec!["OL", "CHRG"]);
+    }
+
+    /// Something else listens on the port and never ends its line: the query gives up with a
+    /// bounded read instead of growing without limit.
+    #[test]
+    fn query_refuses_an_endless_line() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap().to_string();
+        let t = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let chunk = [b'A'; 4096];
+            // 1 MiB with no line break; the reader must stop long before this ends.
+            for _ in 0..256 {
+                if c.write_all(&chunk).is_err() {
+                    break;
+                }
+            }
+        });
+        let started = std::time::Instant::now();
+        let err = query(&addr).unwrap_err();
+        t.join().unwrap();
+        assert!(err.contains("too long"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[test]
