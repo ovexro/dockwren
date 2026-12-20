@@ -112,7 +112,8 @@ makes that one click, so it is guarded:
 - On close the panel sends Ctrl-C and `exit` and closes stdin. Docker cannot kill an exec directly, so a
   process that ignores this can outlive the session.
 - xterm.js is third-party JavaScript served from the panel's own origin; versions and checksums are in
-  `static/README.md`.
+  `static/README.md`. A small patch (`scripts/vendor-xterm.py`) lets it run under the same strict Content
+  Security Policy as every other page, without inline styles.
 
 ## Config export files
 

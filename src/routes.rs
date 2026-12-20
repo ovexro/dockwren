@@ -231,11 +231,6 @@ pub(super) const CSP: &str = "default-src 'self'; script-src 'self'; \
 style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; \
 object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
-/// The same policy for the web terminal page only: xterm.js creates `<style>` elements at runtime.
-pub(super) const CSP_TERMINAL: &str = "default-src 'self'; script-src 'self'; \
-style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; \
-object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
-
 /// Adds the browser hardening headers to every response. A header a handler already set (the app
 /// icon route sends its own stricter CSP) is kept. HSTS is sent only when the request arrived over
 /// HTTPS through a proxy or tunnel, so a plain-HTTP LAN panel is never pinned to HTTPS.

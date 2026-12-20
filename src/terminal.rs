@@ -319,13 +319,7 @@ async fn page(State(s): State<TermState>, Path(id): Path<String>, headers: Heade
         two_factor: s.auth.two_factor_enabled(),
         assets: crate::asset_version(),
     };
-    // xterm.js injects <style> elements at runtime, so only this page allows inline styles; every
-    // other panel page keeps the strict policy (see `routes::CSP`).
-    (
-        [(header::CONTENT_SECURITY_POLICY, crate::routes::CSP_TERMINAL)],
-        Html(page.render().expect("terminal template renders")),
-    )
-        .into_response()
+    Html(page.render().expect("terminal template renders")).into_response()
 }
 
 #[derive(Deserialize)]
@@ -509,6 +503,20 @@ mod tests {
         assert!(Switch::new(true, None).is_on());
         assert!(Switch::new(false, None).set(true).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The panel CSP has no `unsafe-inline`, so the vendored xterm.js must be the patched build
+    /// (`scripts/vendor-xterm.py`), not the upstream file.
+    #[test]
+    fn xterm_is_patched_for_the_strict_csp() {
+        for banned in [r#"createElement("style")"#, r#"setAttribute("style""#] {
+            assert!(!XTERM_JS.contains(banned), "xterm.js uses {banned}");
+            assert!(!FIT_JS.contains(banned), "addon-fit.js uses {banned}");
+        }
+        assert_eq!(
+            XTERM_JS.matches("new d.defaultView.CSSStyleSheet").count(),
+            2
+        );
     }
 
     #[test]

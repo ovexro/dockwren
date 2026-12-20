@@ -4,9 +4,8 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- NEXT SESSION (user decision 2026-12-20): open with a HARDENING item on Opus 5.5 (user switches with /model): pick between the terminal CSP `unsafe-inline` and the Docker socket proxy, propose one and get approval. The release below stays pending after it.
 - RELEASE v0.1.152 is next (UI pass f7ca43c + reshot screenshots c6a0cfe are pushed, docs-check green): `scripts/release.sh` flow = tag, `scripts/wait-release.sh` for the DRAFT, the USER signs (`scripts/sign-release.sh`), verify, push, redeploy server + site. Check first: the new Installed shot shows real scan counts (uptime-kuma "19 critical, 685 high"): fine for the README, or reshoot with fewer? (2026-12-20)
-- CSP: web terminal page alone keeps `style-src 'unsafe-inline'` (xterm.js injects <style> at runtime); revisit if xterm gets a nonce/CSSOM-only mode. (2026-11-21)
+- xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP without `unsafe-inline`): when upstream releases its own fix (xtermjs/xterm.js issue 4445, PR 6417), upgrade and drop the patch. (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later); re-gate stored third-party templates at load (model_gate async, load_all sync). Roadmap: memory `hardening-roadmap`. (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
 - More catalog templates: 55 in `apps/`; pick another popular app. Ruled out: Calibre-Web (needs an existing metadata.db), Hedgedoc (host + SSL flag as separate settings, Dockwren has only PUBLIC_URL). VPS test notes: memory `pitfalls-vps-templates`. (2026-12-16)
