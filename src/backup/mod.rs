@@ -134,6 +134,26 @@ fn docker_cmd(inst: &Instance) -> Command {
     cmd
 }
 
+/// Docker options for every helper container that runs an app's image as root. Docker's default
+/// capabilities include `MKNOD`, so a crafted archive could plant a world-writable device node
+/// (a disk, `/dev/mem`) in a data folder of this server; most of the others (raw sockets,
+/// `SETUID`, `CHROOT`) are of no use to `tar` or `rm` either. What stays is what they need to
+/// read and write root-owned files and keep each file's owner and mode.
+pub(crate) const HELPER_LIMITS: [&str; 12] = [
+    "--cap-drop",
+    "ALL",
+    "--cap-add",
+    "CHOWN",
+    "--cap-add",
+    "DAC_OVERRIDE",
+    "--cap-add",
+    "FOWNER",
+    "--cap-add",
+    "FSETID",
+    "--security-opt",
+    "no-new-privileges",
+];
+
 /// `-v` arguments that show the helper container only the folders holding `paths`. The helper runs
 /// the app's own image as root, so it must never see `compose.yaml`, which decides what the app may
 /// do on this server. Only the first path component is mounted: the app can write below it and could
@@ -165,8 +185,9 @@ async fn remove_as_root(inst: &Instance, image: &str, path: &Path) -> Result<(),
             "0",
             "--entrypoint",
             "rm",
-            "-v",
         ])
+        .args(HELPER_LIMITS)
+        .arg("-v")
         .arg(format!("{}:/w", path.display()))
         .args([image, "-rf", "--", "/w"])
         .output()
@@ -660,6 +681,168 @@ mod tests {
             .output();
         let _ = std::fs::remove_dir_all(&root);
         run.unwrap();
+    }
+
+    /// One ustar entry: `kind` is the type flag (`0` file, `1` hard link, `2` symlink, `3` char
+    /// device, `4` block device); a file has `body`, a link has `target`.
+    fn tar_entry(
+        out: &mut Vec<u8>,
+        name: &str,
+        kind: u8,
+        target: &str,
+        dev: (u32, u32),
+        body: &[u8],
+    ) {
+        let mut h = [0u8; 512];
+        let put = |h: &mut [u8; 512], at: usize, text: &str| {
+            h[at..at + text.len()].copy_from_slice(text.as_bytes());
+        };
+        put(&mut h, 0, name);
+        put(&mut h, 100, "0000666\0");
+        put(&mut h, 108, "0000000\0");
+        put(&mut h, 116, "0000000\0");
+        put(&mut h, 124, &format!("{:011o}\0", body.len()));
+        put(&mut h, 136, "00000000000\0");
+        h[156] = kind;
+        put(&mut h, 157, target);
+        put(&mut h, 257, "ustar\0");
+        put(&mut h, 263, "00");
+        put(&mut h, 329, &format!("{:07o}\0", dev.0));
+        put(&mut h, 337, &format!("{:07o}\0", dev.1));
+        h[148..156].fill(b' ');
+        let sum: u32 = h.iter().map(|b| u32::from(*b)).sum();
+        put(&mut h, 148, &format!("{sum:06o}\0 "));
+        out.extend_from_slice(&h);
+        out.extend_from_slice(body);
+        out.resize(out.len().next_multiple_of(512), 0);
+    }
+
+    /// Real Docker: a snapshot can come from somewhere less trusted than this server (an offsite
+    /// copy), and the helper unpacks it as root. A crafted `files.tar.gz` must not leave a device
+    /// node in the data folder (a world-writable disk would be a way to the host), and nothing may
+    /// land beside the data folder, whatever the archive's names and links say.
+    #[tokio::test]
+    async fn a_hostile_archive_plants_no_device_and_leaves_its_folder_alone() {
+        let root = tmp();
+        let name = format!("ha{}", std::process::id());
+        let inst = Instance {
+            name: name.clone(),
+            dir: root.join("instances").join(&name),
+        };
+        std::fs::create_dir_all(inst.dir.join("data")).unwrap();
+        let compose = "services:\n  app:\n    image: alpine:3\n    entrypoint: [\"sleep\", \"600\"]\n    stop_grace_period: 1s\n    volumes: [\"./data:/v\"]\n";
+        std::fs::write(inst.dir.join("compose.yaml"), compose).unwrap();
+        std::fs::write(inst.dir.join(".env"), "").unwrap();
+        std::fs::write(inst.dir.join("beside"), "mine").unwrap();
+        let t = crate::template::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/custom"))
+            .unwrap();
+        let backups = root.join("backups");
+        let mut l = |_: &str| {};
+        let run = async {
+            runner::compose(&inst, &["up", "-d"]).await?;
+            runner::compose(
+                &inst,
+                &["exec", "-T", "app", "sh", "-c", "echo before > /v/f"],
+            )
+            .await?;
+            let snap = snapshot(&backups, &inst, &t, &mut l).await?;
+            // Names that climb out, absolute names, links out and through links, then devices.
+            let mut tar = Vec::new();
+            tar_entry(&mut tar, "data/ok", b'0', "", (0, 0), b"ok");
+            tar_entry(&mut tar, "../beside", b'0', "", (0, 0), b"pwned");
+            tar_entry(&mut tar, "../../compose.yaml", b'0', "", (0, 0), b"pwned");
+            tar_entry(&mut tar, "/beside", b'0', "", (0, 0), b"pwned");
+            tar_entry(&mut tar, "data/up", b'2', "..", (0, 0), b"");
+            tar_entry(&mut tar, "data/up/beside", b'0', "", (0, 0), b"pwned");
+            tar_entry(&mut tar, "data/root", b'2', "/", (0, 0), b"");
+            tar_entry(&mut tar, "data/root/etc/pwned", b'0', "", (0, 0), b"pwned");
+            tar_entry(&mut tar, "data/hard", b'1', "../beside", (0, 0), b"");
+            tar_entry(&mut tar, "data/disk", b'4', "", (8, 0), b"");
+            tar_entry(&mut tar, "data/mem", b'3', "", (1, 1), b"");
+            tar.extend_from_slice(&[0u8; 1024]);
+            let gz = std::process::Command::new("gzip")
+                .arg("-c")
+                .stdin({
+                    let raw = root.join("hostile.tar");
+                    std::fs::write(&raw, &tar).unwrap();
+                    std::fs::File::open(raw).unwrap()
+                })
+                .output()
+                .unwrap();
+            std::fs::write(snap.join("files.tar.gz"), gz.stdout).unwrap();
+            let outcome = restore(&backups, &inst, &t, None, false, &mut l).await;
+            // Whatever the outcome (a refused archive puts the old files back), look at the disk.
+            let mut seen = Vec::new();
+            let mut stack = vec![root.clone()];
+            while let Some(d) = stack.pop() {
+                for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+                    let p = e.unwrap().path();
+                    let ft = std::fs::symlink_metadata(&p).unwrap().file_type();
+                    use std::os::unix::fs::FileTypeExt;
+                    if ft.is_block_device() || ft.is_char_device() {
+                        return Err(format!("a device node was planted: {}", p.display()));
+                    }
+                    if ft.is_dir() {
+                        stack.push(p);
+                    } else {
+                        seen.push(p);
+                    }
+                }
+            }
+            if std::fs::read_to_string(inst.dir.join("beside")).unwrap() != "mine" {
+                return Err("a file beside the data folder was overwritten".into());
+            }
+            if std::fs::read_to_string(inst.dir.join("compose.yaml")).unwrap() != compose {
+                return Err("compose.yaml was overwritten".into());
+            }
+            if let Some(p) = seen.iter().find(|p| {
+                std::fs::read_to_string(p).is_ok_and(|c| c == "pwned")
+                    && !p.starts_with(inst.dir.join("data"))
+                    && !p.to_string_lossy().contains(".failed-restore-")
+            }) {
+                return Err(format!(
+                    "the archive wrote outside its folder: {}",
+                    p.display()
+                ));
+            }
+            if outcome.is_ok() {
+                return Err("a restore with device nodes in it must be refused".into());
+            }
+            Ok::<(), String>(())
+        }
+        .await;
+        let _ = runner::compose(&inst, &["down", "-v"]).await;
+        let _ = std::process::Command::new("docker")
+            .args(["run", "--rm", "-v"])
+            .arg(format!("{}:/d", root.display()))
+            .args(["alpine:3", "rm", "-rf", "/d/instances", "/d/backups"])
+            .output();
+        let _ = std::fs::remove_dir_all(&root);
+        run.unwrap();
+    }
+
+    /// Every helper that runs an app's image as root carries `HELPER_LIMITS`; a new one that
+    /// forgets them would give a crafted archive `MKNOD` again. (`offsite` runs restic, which has
+    /// its own `no-new-privileges` and no app image.)
+    #[test]
+    fn every_root_helper_carries_the_capability_limits() {
+        let sources = [
+            ("mod.rs", include_str!("mod.rs")),
+            ("restore.rs", include_str!("restore.rs")),
+            ("snapshot.rs", include_str!("snapshot.rs")),
+            ("volumes.rs", include_str!("volumes.rs")),
+            ("../restoretest.rs", include_str!("../restoretest.rs")),
+        ];
+        for (file, src) in sources {
+            let code = src.split("#[cfg(test)]").next().unwrap();
+            let roots = code.matches("\"--user\"").count();
+            let limited = code.matches(".args(HELPER_LIMITS)").count()
+                + code.matches(".args(crate::backup::HELPER_LIMITS)").count();
+            assert_eq!(
+                roots, limited,
+                "{file}: a root helper without HELPER_LIMITS"
+            );
+        }
     }
 
     /// Real Docker: restoring a host folder of an adopted stack runs the app's own `sh` as root.

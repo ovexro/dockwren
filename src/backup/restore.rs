@@ -153,6 +153,7 @@ pub async fn restore(
                 "--entrypoint",
                 "tar",
             ])
+            .args(HELPER_LIMITS)
             .args(data_mounts(&dir, &paths, "/dst", false))
             .args([image.as_str(), "--numeric-owner", "-xzf", "-", "-C", "/dst"])
             .stdin(std::process::Stdio::from(archive))

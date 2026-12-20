@@ -133,6 +133,7 @@ pub async fn snapshot_keep(
                 "--entrypoint",
                 "tar",
             ])
+            .args(HELPER_LIMITS)
             .args(data_mounts(&dir, &paths, "/src", true))
             .args(["-w", "/src", &image, "--numeric-owner", "-czf", "-", "--"])
             .args(&paths)

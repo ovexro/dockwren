@@ -25,6 +25,9 @@ pub(crate) async fn helper_image(inst: &Instance) -> Result<String, String> {
                 "0",
                 "--entrypoint",
                 "sh",
+            ])
+            .args(HELPER_LIMITS)
+            .args([
                 img,
                 "-c",
                 "tar --version >/dev/null 2>&1 && command -v rm mv mkdir >/dev/null",
@@ -270,6 +273,7 @@ pub(super) async fn archive_volume(
             "--entrypoint",
             "tar",
         ])
+        .args(HELPER_LIMITS)
         .args(source_mount(volume, bind, "/src", true))
         .args(["-w", "/src", image, "--numeric-owner", "-czf", "-", "."])
         .stdout(std::process::Stdio::from(archive))
@@ -370,6 +374,7 @@ pub(super) async fn restore_volume(
             "--entrypoint",
             "tar",
         ])
+        .args(HELPER_LIMITS)
         .arg("-v")
         .arg(format!("{name}:/dst"))
         .args([image, "--numeric-owner", "-xzf", "-", "-C", "/dst"])
@@ -437,6 +442,7 @@ exit 1"#;
             "--entrypoint",
             "sh",
         ])
+        .args(HELPER_LIMITS)
         .args(source_mount(src, true, "/dst", false))
         .args(source_mount(
             &aside.to_string_lossy(),

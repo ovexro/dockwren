@@ -96,6 +96,7 @@ pub(crate) async fn wipe(inst: &Instance, root: &Path, prefix: &str, image: Opti
                     "--entrypoint",
                     "rm",
                 ])
+                .args(crate::backup::HELPER_LIMITS)
                 .arg("-v")
                 .arg(format!("{}:/d", inst.dir.display()))
                 .arg(image)
