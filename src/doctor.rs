@@ -453,6 +453,8 @@ pub fn render_text(items: &[Item]) -> String {
 #[template(path = "doctor.html")]
 struct View {
     rows: Vec<(String, &'static str, String)>,
+    /// How many checks are not "ok": those are listed first, the rest sits behind "All N checks".
+    attention: usize,
     summary: String,
 }
 
@@ -471,11 +473,20 @@ pub async fn show(State(apps): State<crate::apps::Apps>) -> Html<String> {
             "Something is broken that will stop apps from installing or running.".to_string()
         }
     };
-    let rows = items
+    let rows: Vec<_> = items
         .into_iter()
         .map(|i| (i.name.to_string(), i.level.tag(), i.detail))
         .collect();
-    Html(View { rows, summary }.render().expect("doctor renders"))
+    let attention = rows.iter().filter(|r| r.1 != "ok").count();
+    Html(
+        View {
+            rows,
+            attention,
+            summary,
+        }
+        .render()
+        .expect("doctor renders"),
+    )
 }
 
 #[cfg(test)]

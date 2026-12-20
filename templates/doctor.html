@@ -1,5 +1,15 @@
 <div id="doctor">
   <p role="status">{{ summary }}</p>
+  {% if attention > 0 %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% if r.1 != "ok" %}<tr><td>{{ r.0 }}</td><td><span class="st" data-state="{% if r.1 == "warn" %}restarting{% else %}dead{% endif %}">{{ r.1 }}</span></td><td>{{ r.2 }}</td></tr>{% endif %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <details><summary>All {{ rows.len() }} checks</summary>
   <div class="table-wrap"><table>
     <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
     <tbody>
@@ -7,6 +17,7 @@
     {% endfor %}
     </tbody>
   </table></div>
+  </details>
   <p><small>Read-only: nothing is changed. The same checks run in a terminal with <code>dockwren doctor</code>.</small></p>
   <button hx-get="/settings/doctor" hx-target="#doctor" hx-swap="outerHTML">Check again</button>
 </div>

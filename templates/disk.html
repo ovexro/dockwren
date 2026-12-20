@@ -22,13 +22,21 @@
     </tbody>
   </table></div>
   {% endif %}
+  <div class="clist">
   {% if let Some((size, reclaimable)) = images %}
+  <details class="crow">
+    <summary><span class="cname">Docker images</span><span class="cstatus muted">{{ reclaimable }} unused of {{ size }}</span></summary>
+    <div class="cbody">
   <p>All Docker images on this server: {{ size }}, of which {{ reclaimable }} are not used by any container (old versions left after updates, for example).</p>
   <button hx-post="/settings/disk/prune-images" hx-target="#disk" hx-swap="outerHTML"
           hx-confirm="Remove every Docker image that no container uses? Stopped apps will download their image again when started. Running apps are not affected.">Remove unused images</button>
+  </div>
+  </details>
   {% endif %}
   {% if !orphans.volumes.is_empty() %}
-  <h3>Unused Docker volumes</h3>
+  <details class="crow">
+    <summary><span class="cname">Unused Docker volumes</span><span class="cstatus muted">{{ orphans.volumes.len() }} · {{ orphan_size }}</span></summary>
+    <div class="cbody">
   <p>{{ orphans.volumes.len() }} volume{% if orphans.volumes.len() != 1 %}s{% endif %} ({{ orphan_size }}) that no container uses, usually left behind by removed or test apps. Anything an installed app owns is kept{% if orphans.kept_volumes > 0 %} ({{ orphans.kept_volumes }} kept){% endif %}.</p>
   <details><summary>Show the list</summary>
     <div class="table-wrap"><table><thead><tr><th>Volume</th><th>Size</th></tr></thead><tbody>
@@ -41,15 +49,22 @@
     <input type="hidden" name="what" value="volumes">
     <button type="submit">Delete unused volumes</button>
   </form>
+    </div>
+  </details>
   {% endif %}
   {% if !orphans.networks.is_empty() %}
-  <h3>Unused Docker networks</h3>
+  <details class="crow">
+    <summary><span class="cname">Unused Docker networks</span><span class="cstatus muted">{{ orphans.networks.len() }}</span></summary>
+    <div class="cbody">
   <p>{{ orphans.networks.len() }} network{% if orphans.networks.len() != 1 %}s{% endif %} with no container: {% for n in orphans.networks.iter().take(10) %}<code>{{ n }}</code>{% if !loop.last %}, {% endif %}{% endfor %}{% if orphans.networks.len() > 10 %} …{% endif %}.</p>
   <form hx-post="/settings/disk/remove-orphans" hx-target="#disk" hx-swap="outerHTML"
         hx-confirm="Delete these {{ orphans.networks.len() }} unused networks? Nothing is using them; apps create their own again when they start.">
     <input type="hidden" name="what" value="networks">
     <button type="submit">Delete unused networks</button>
   </form>
+    </div>
+  </details>
   {% endif %}
+  </div>
   <p><small>Old restore copies are deleted from the app's Restore page ("Delete old copies").</small></p>
 </div>
