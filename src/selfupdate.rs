@@ -443,7 +443,7 @@ async fn run(State(s): State<St>, headers: HeaderMap, Form(f): Form<RunForm>) ->
         )
         .await;
     }
-    if !s.auth.reauth(f.password, &f.code).await {
+    if !s.auth.reauth(&headers, f.password, &f.code).await {
         return view(&s, Some("Wrong password or code."), false, false).await;
     }
     if s.ctl.requested.swap(true, Ordering::SeqCst) {

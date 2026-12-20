@@ -30,6 +30,13 @@ where Caddy or `cloudflared` run; from any other address the real peer is shown,
 cannot pass itself off as an address that is already known) and can end all but the current one;
 changing the password ends all of them.
 
+Wrong passwords and codes are counted per address (an IPv6 address as its /64) and, from a signed-in
+session, per session: 5 in 5 minutes lock that address or session for 60 seconds, each next lock twice as
+long, up to an hour. Addresses that have never signed in successfully also share one bucket of 5 per 5
+minutes (locks up to 10 minutes), so guessing from many addresses is no faster, while an address that
+has signed in before is not held up by strangers. Every attempt is counted before it is checked, so
+parallel requests cannot all pass.
+
 ## Updating the panel from Settings
 
 Off until you run `sudo dockwren self-update` once (or install with the current `install.sh`), which
@@ -108,7 +115,7 @@ makes that one click, so it is guarded:
 - Needs the session cookie, and the WebSocket upgrade must carry an `Origin` equal to the panel's host
   (a missing or foreign `Origin` is refused).
 - Each open needs the password again (plus the 2FA code when 2FA is on); the grant lasts 10 minutes and
-  is tied to that session. It shares the login rate limit.
+  is tied to that session. Wrong guesses are counted against that session alone (5 per 5 minutes, then locks of 1, 2, 4 ... minutes up to an hour), so a stolen session cannot guess its way into other sign-ins and cannot lock the admin out.
 - Requests that arrive through a Cloudflare Tunnel (`Cf-Connecting-Ip` present) are refused unless 2FA is on.
   This header is set by Cloudflare; if you run your own proxy that is not Cloudflare, it is not detected,
   so keep 2FA on there too.

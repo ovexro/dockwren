@@ -478,7 +478,7 @@ async fn toggle(
     if !s.ctl.installed() {
         return setting_html(&s, Some("The helper is not set up yet.")).await;
     }
-    if !s.auth.reauth(form.password, &form.code).await {
+    if !s.auth.reauth(&headers, form.password, &form.code).await {
         return setting_html(&s, Some("Wrong password or code.")).await;
     }
     let on = form.on == "1";
@@ -515,7 +515,7 @@ async fn run(State(s): State<OsState>, headers: HeaderMap, Form(form): Form<RunF
         )
         .await;
     }
-    if !s.auth.reauth(form.password, &form.code).await {
+    if !s.auth.reauth(&headers, form.password, &form.code).await {
         return setting_html(&s, Some("Wrong password or code.")).await;
     }
     match s.ctl.start() {

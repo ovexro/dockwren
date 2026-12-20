@@ -90,7 +90,7 @@ fn save(path: &Path, known: &[String]) {
 
 /// What counts as "the same place": an IPv6 address is its /64 network (phones and laptops rotate
 /// the lower half for privacy, which would otherwise look like a new sign-in every time).
-fn network_of(addr: &str) -> String {
+pub(crate) fn network_of(addr: &str) -> String {
     match addr.parse::<std::net::Ipv6Addr>() {
         Ok(a) => {
             let s = a.segments();
@@ -98,6 +98,13 @@ fn network_of(addr: &str) -> String {
         }
         Err(_) => addr.to_string(),
     }
+}
+
+/// Has a sign-in from this address (or its /64) succeeded before? Always false until `init`.
+pub fn is_known(addr: &str) -> bool {
+    let Some(g) = GLOBAL.get() else { return false };
+    let net = network_of(addr);
+    g.lock().unwrap().known.iter().any(|k| network_of(k) == net)
 }
 
 /// Is this address new? Learns it either way. Pure bookkeeping, so it can be tested.
@@ -142,7 +149,7 @@ pub fn success(detail: &str) {
     );
 }
 
-/// Too many wrong attempts: the panel locked sign-ins for a minute.
+/// Too many wrong attempts: the panel paused sign-ins from that address (or session) for a while.
 pub fn lockout() {
     let Some(g) = GLOBAL.get() else { return };
     let w = g.lock().unwrap();
@@ -154,7 +161,7 @@ pub fn lockout() {
             Severity::Warning,
             "Sign-in locked after repeated wrong passwords or codes",
         )
-        .body("Five failed attempts in a row. Sign-in is paused for a minute. If this was not you, someone is guessing; the Audit log shows the addresses.")
+        .body("Five failed attempts in a row. Sign-in is paused for a minute or more (longer each time it repeats). If this was not you, someone is guessing; the Audit log shows the addresses.")
         .link("/settings/audit")
         .key(LOCKOUT),
     );

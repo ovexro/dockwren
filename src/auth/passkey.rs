@@ -435,18 +435,19 @@ pub async fn login_passkey(
 ) -> Response {
     let hint = client_hint(&info, &headers);
     let src = source(info, &headers);
+    let scope = login_scope(&src);
     let fail = |status: StatusCode, msg: &str| {
         (status, Json(json!({"ok": false, "error": msg}))).into_response()
     };
-    if !auth.begin_attempt() {
+    if !auth.begin_attempt(&scope) {
         crate::audit::record("login.locked", &src);
         return fail(
             StatusCode::TOO_MANY_REQUESTS,
-            "Too many attempts. Try again in a minute.",
+            "Too many attempts. Try again later.",
         );
     }
     let Some((_, host_port)) = host_of(&headers) else {
-        auth.refund_attempt();
+        auth.refund_attempt(&scope);
         return fail(
             StatusCode::BAD_REQUEST,
             "Open the panel through its hostname.",
@@ -456,7 +457,7 @@ pub async fn login_passkey(
         crate::audit::record("login.failed", &format!("{src} (passkey)"));
         return fail(StatusCode::UNAUTHORIZED, msg);
     }
-    auth.record_success();
+    auth.record_success(&scope);
     crate::audit::record("login", &format!("{src} (passkey)"));
     crate::signin::success(&src);
     let token = auth.create_session(&hint);
@@ -481,15 +482,16 @@ pub async fn login_code(
 ) -> Response {
     let hint = client_hint(&info, &headers);
     let src = source(info, &headers);
-    if !auth.begin_attempt() {
+    let scope = login_scope(&src);
+    if !auth.begin_attempt(&scope) {
         crate::audit::record("login.locked", &src);
         return login_page(
             StatusCode::TOO_MANY_REQUESTS,
-            Some("Too many attempts. Try again in a minute."),
+            Some("Too many attempts. Try again later."),
         );
     }
     if !auth.login_pending_ok(&f.pending) {
-        auth.refund_attempt();
+        auth.refund_attempt(&scope);
         return Redirect::to("/login").into_response();
     }
     if f.code.trim().is_empty() || !auth.second_factor_ok(&f.code) {
@@ -497,7 +499,7 @@ pub async fn login_code(
         return passkey_login_page(&auth, &f.pending, Some("That code is not right."));
     }
     auth.finish_login_pending(&f.pending);
-    auth.record_success();
+    auth.record_success(&scope);
     crate::audit::record("login", &src);
     crate::signin::success(&src);
     let token = auth.create_session(&hint);
@@ -636,6 +638,19 @@ pub struct Registration {
     name: String,
 }
 
+#[cfg(test)]
+impl Registration {
+    pub(super) fn empty_for_test() -> Self {
+        Self {
+            pending: String::new(),
+            id: String::new(),
+            client_data_json: String::new(),
+            attestation_object: String::new(),
+            name: String::new(),
+        }
+    }
+}
+
 pub async fn register(
     State(auth): State<SharedAuth>,
     headers: header::HeaderMap,
@@ -649,7 +664,6 @@ pub async fn register(
             .into_response()
     };
     let Some((_, host_port)) = host_of(&headers) else {
-        auth.refund_attempt();
         return fail("Open the panel through its hostname.");
     };
     let Some(p) = auth.pending(&r.pending, Kind::Register) else {
@@ -715,12 +729,13 @@ pub async fn remove(
 ) -> Html<String> {
     // Needs a current code or a recovery code, so a stolen session alone cannot remove it. The
     // guess shares the sign-in limit; without it a code could be tried until it fits.
-    if !auth.begin_attempt() {
+    let scope = auth.session_scope(&headers);
+    if !auth.begin_attempt(&scope) {
         return Html(render(
             &auth,
             &headers,
             Vec::new(),
-            Some("Too many attempts. Try again in a minute."),
+            Some("Too many attempts. Try again later."),
         ));
     }
     if !auth.second_factor_ok(&f.code) {
@@ -731,7 +746,7 @@ pub async fn remove(
             Some("That code is not right."),
         ));
     }
-    auth.record_success();
+    auth.record_success(&scope);
     let mut list = auth.all_passkeys();
     let before = list.len();
     list.retain(|k| k.id != f.id);

@@ -262,7 +262,7 @@ async fn setting_set(
             Some("Set by DOCKWREN_TERMINAL=1; remove that variable to control it here."),
         );
     }
-    if !s.auth.reauth(form.password, &form.code).await {
+    if !s.auth.reauth(&headers, form.password, &form.code).await {
         return setting_html(&s, Some("Wrong password or code."));
     }
     let on = form.on == "1";
@@ -358,7 +358,7 @@ async fn grant(
         Ok(t) => t,
         Err(code) => return code.into_response(),
     };
-    if !s.auth.reauth(form.password, &form.code).await {
+    if !s.auth.reauth(&headers, form.password, &form.code).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     s.gate.grant(token);

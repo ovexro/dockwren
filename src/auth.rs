@@ -8,7 +8,7 @@ use std::{
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
@@ -25,11 +25,10 @@ use sha2::{Digest, Sha256};
 
 pub const COOKIE_NAME: &str = "dockwren_session";
 const SESSION_TTL_SECS: u64 = 12 * 60 * 60;
-const MAX_FAILURES: u32 = 5;
-const FAILURE_WINDOW: Duration = Duration::from_secs(5 * 60);
-const LOCKOUT: Duration = Duration::from_secs(60);
+mod limiter;
 mod passkey;
 mod twofa;
+use limiter::{Scope, Verdict};
 pub use passkey::{
     login_code, login_passkey, register as passkey_register, register_options as passkey_options,
     remove as passkey_remove, show as passkeys_show,
@@ -43,13 +42,6 @@ const HASH_FILE: &str = "admin.hash";
 const SESSION_FILE: &str = "sessions";
 const PASSWORD_LEN: usize = 24;
 const PASSWORD_CHARS: &[u8] = b"abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-#[derive(Default)]
-struct Limiter {
-    failures: u32,
-    window_start: Option<Instant>,
-    locked_until: Option<Instant>,
-}
 
 /// The admin credential currently in force. `fp` ties sessions to it: changing the
 /// password changes the fingerprint and so signs everyone out.
@@ -80,7 +72,7 @@ pub struct Auth {
     sessions_path: Option<PathBuf>,
     secure_cookie: bool,
     sessions: Mutex<HashMap<String, Session>>, // key: sha256(token) in hex
-    limiter: Mutex<Limiter>,
+    limiter: Mutex<limiter::Limits>,
     /// Data dir: where the optional 2FA files live (`None` in tests = 2FA unavailable).
     dir: Option<PathBuf>,
     /// Last accepted TOTP step, so a code cannot be used twice.
@@ -260,42 +252,34 @@ impl Auth {
     }
 
     /// Counts one sign-in or second-factor attempt BEFORE it is checked, and says whether it may go
-    /// ahead. Counting after the (slow) check would let any number of parallel requests pass the
-    /// limit before the first failure was written down. The sixth attempt in a window is refused and
-    /// starts the lockout; `record_success` clears the count, `refund_attempt` takes one back.
-    fn begin_attempt(&self) -> bool {
-        let now = Instant::now();
-        let mut l = self.limiter.lock().unwrap();
-        if l.locked_until.is_some_and(|t| now < t) {
-            return false;
-        }
-        if l.window_start
-            .is_none_or(|s| now.duration_since(s) > FAILURE_WINDOW)
-        {
-            l.window_start = Some(now);
-            l.failures = 0;
-        }
-        if l.failures >= MAX_FAILURES {
-            l.locked_until = Some(now + LOCKOUT);
-            l.failures = 0;
-            l.window_start = None;
-            drop(l);
+    /// ahead (counting after the slow check would let parallel requests all pass). See `limiter`
+    /// for who is counted with whom and how long a lock lasts.
+    fn begin_attempt(&self, scope: &Scope) -> bool {
+        let verdict = self
+            .limiter
+            .lock()
+            .unwrap()
+            .begin(scope, std::time::Instant::now());
+        if verdict == Verdict::JustLocked {
             crate::signin::lockout();
-            return false;
         }
-        l.failures += 1;
-        true
+        verdict == Verdict::Go
     }
 
     /// Takes back an attempt that turned out to be a step of a sign-in that is still going (the
-    /// right password, waiting for the passkey), not a failure.
-    fn refund_attempt(&self) {
-        let mut l = self.limiter.lock().unwrap();
-        l.failures = l.failures.saturating_sub(1);
+    /// right password, waiting for the passkey), not a failure. Only after `begin_attempt`.
+    fn refund_attempt(&self, scope: &Scope) {
+        self.limiter.lock().unwrap().refund(scope);
     }
 
-    fn record_success(&self) {
-        *self.limiter.lock().unwrap() = Limiter::default();
+    fn record_success(&self, scope: &Scope) {
+        self.limiter.lock().unwrap().success(scope);
+    }
+
+    /// The scope of an attempt made from a signed-in session: counted against that session alone.
+    fn session_scope(&self, headers: &header::HeaderMap) -> Scope {
+        let hash = self.session_of(headers).map(sha_hex);
+        Scope::session(hash.as_deref())
     }
 
     fn persist(&self, sessions: &HashMap<String, Session>) {
@@ -383,10 +367,16 @@ impl Auth {
         session_token(headers).filter(|t| self.session_valid(t))
     }
 
-    /// Password (and TOTP/recovery code when 2FA is on) check for sensitive actions,
-    /// sharing the login rate limit.
-    pub async fn reauth(self: &Arc<Self>, password: String, code: &str) -> bool {
-        if !self.begin_attempt() {
+    /// Password (and TOTP/recovery code when 2FA is on) check for sensitive actions, counted
+    /// against the signed-in session that asks.
+    pub async fn reauth(
+        self: &Arc<Self>,
+        headers: &header::HeaderMap,
+        password: String,
+        code: &str,
+    ) -> bool {
+        let scope = self.session_scope(headers);
+        if !self.begin_attempt(&scope) {
             return false;
         }
         let me = Arc::clone(self);
@@ -394,7 +384,7 @@ impl Auth {
             .await
             .unwrap_or(false);
         if ok && self.second_factor_ok(code) {
-            self.record_success();
+            self.record_success(&scope);
             true
         } else {
             false
@@ -525,6 +515,14 @@ fn source(info: Option<Extension<ConnectInfo<SocketAddr>>>, headers: &header::He
     }
 }
 
+/// The scope of a sign-in attempt: the client's address, as `source` describes it, which is
+/// "known" when a sign-in from it has succeeded before.
+fn login_scope(src: &str) -> Scope {
+    let addr = crate::signin::address_of(src);
+    let first = addr.as_deref().map(limiter::first_entry);
+    Scope::address(first, first.is_some_and(crate::signin::is_known))
+}
+
 /// Short address hint stored with a session: the proxy's client address when the peer is a proxy
 /// of ours, otherwise the peer address.
 fn client_hint(
@@ -553,11 +551,12 @@ pub async fn login_submit(
 ) -> Response {
     let hint = client_hint(&info, &headers);
     let src = source(info, &headers);
-    if !auth.begin_attempt() {
+    let scope = login_scope(&src);
+    if !auth.begin_attempt(&scope) {
         crate::audit::record("login.locked", &src);
         return login_page(
             StatusCode::TOO_MANY_REQUESTS,
-            Some("Too many attempts. Try again in a minute."),
+            Some("Too many attempts. Try again later."),
         );
     }
     // Argon2 is CPU-heavy: keep it off the async workers.
@@ -579,7 +578,7 @@ pub async fn login_submit(
             &format!("{src} (right password, passkey not confirmed yet)"),
         );
         let (pending, _) = auth.login_challenge(&rp);
-        auth.refund_attempt();
+        auth.refund_attempt(&scope);
         return passkey::passkey_login_page(&auth, &pending, None);
     }
     // One message for a wrong password and a wrong code, so it does not say which one it was.
@@ -587,7 +586,7 @@ pub async fn login_submit(
         crate::audit::record("login.failed", &src);
         return login_page(StatusCode::UNAUTHORIZED, Some("Wrong password or code."));
     }
-    auth.record_success();
+    auth.record_success(&scope);
     crate::audit::record("login", &src);
     crate::signin::success(&src);
     let token = auth.create_session(&hint);
@@ -768,7 +767,7 @@ mod tests {
         assert!(auth.verify(&old_pw));
 
         // make sure the mtime differs even on coarse clocks
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(std::time::Duration::from_millis(20));
         let new_pw = set_password(&dir).unwrap();
         assert_ne!(new_pw, old_pw);
         let mode = fs::metadata(dir.join(HASH_FILE))
@@ -828,9 +827,16 @@ mod tests {
         let (auth, secret, _, dir) = auth_with_2fa();
         let off = |code: String| {
             let a = Arc::clone(&auth);
-            async move { twofa::turn_off(State(a), Form(twofa::CodeForm::new(code))).await }
+            async move {
+                twofa::turn_off(
+                    State(a),
+                    header::HeaderMap::new(),
+                    Form(twofa::CodeForm::new(code)),
+                )
+                .await
+            }
         };
-        for _ in 0..MAX_FAILURES {
+        for _ in 0..limiter::MAX_FAILURES {
             let _ = off("abcdef".into()).await;
         }
         // A right code right after the lockout began must not count.
@@ -866,8 +872,80 @@ mod tests {
             }
         }
         assert_eq!(
-            checked, MAX_FAILURES as usize,
-            "only the first {MAX_FAILURES} guesses may be checked"
+            checked,
+            limiter::MAX_FAILURES as usize,
+            "only the first {} guesses may be checked",
+            limiter::MAX_FAILURES
+        );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    fn cookie_of(token: &str) -> header::HeaderMap {
+        let mut h = header::HeaderMap::new();
+        h.insert(
+            header::COOKIE,
+            format!("{COOKIE_NAME}={token}").parse().unwrap(),
+        );
+        h
+    }
+
+    /// Wrong guesses made from one signed-in session lock that session only: another session can
+    /// still re-enter the password, and a sign-in is not slowed down.
+    #[tokio::test]
+    async fn a_stolen_session_locks_only_itself() {
+        let dir = temp_dir();
+        let (_, pw) = load_or_create(&dir).unwrap();
+        let pw = pw.unwrap();
+        let auth = Arc::new(Auth::open(&dir, false).unwrap());
+        let stolen = cookie_of(&auth.create_session(""));
+        let mine = cookie_of(&auth.create_session(""));
+        for _ in 0..limiter::MAX_FAILURES {
+            assert!(!auth.reauth(&stolen, "wrong".into(), "").await);
+        }
+        assert!(
+            !auth.reauth(&stolen, pw.clone(), "").await,
+            "the right password is refused while that session is locked"
+        );
+        assert!(auth.reauth(&mine, pw.clone(), "").await);
+        let form = LoginForm {
+            password: pw,
+            code: String::new(),
+        };
+        let res = login_submit(
+            State(Arc::clone(&auth)),
+            None,
+            header::HeaderMap::new(),
+            Form(form),
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::SEE_OTHER, "sign-in still works");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Regression (24a2e5a): `register` handed back an attempt it had never counted when the
+    /// request came by an IP address, so a session guessing the 2FA code could alternate guesses
+    /// with such requests and never reach the limit.
+    #[tokio::test]
+    async fn a_passkey_request_by_ip_address_gives_no_attempt_back() {
+        let (auth, secret, _, dir) = auth_with_2fa();
+        let token = auth.create_session("");
+        let mut headers = cookie_of(&token);
+        let off = |code: String| {
+            let a = Arc::clone(&auth);
+            let h = cookie_of(&token);
+            async move { twofa::turn_off(State(a), h, Form(twofa::CodeForm::new(code))).await }
+        };
+        for _ in 0..limiter::MAX_FAILURES {
+            let _ = off("abcdef".into()).await;
+        }
+        headers.insert(header::HOST, "203.0.113.5:8080".parse().unwrap());
+        let reg = passkey::Registration::empty_for_test();
+        let _ = passkey::register(State(Arc::clone(&auth)), headers, axum::Json(reg)).await;
+        // Still locked: the right code must not switch 2FA off.
+        let _ = off(crate::totp::code_at(&secret, now_unix())).await;
+        assert!(
+            auth.totp_enabled(),
+            "a request by IP address freed an attempt"
         );
         let _ = fs::remove_dir_all(dir);
     }

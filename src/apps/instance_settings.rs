@@ -377,7 +377,10 @@ pub async fn passwords_submit(
     known_instance(&apps, &name)?;
     let auth = apps.auth.clone().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     let page = |e: &str| passwords_view(&apps, &name, Some(e.to_string()), Vec::new());
-    if !auth.reauth(form.password.clone(), &form.code).await {
+    if !auth
+        .reauth(&headers, form.password.clone(), &form.code)
+        .await
+    {
         return Ok(render(page("Wrong password or code.")?));
     }
     let dir = apps.root.join(&name);

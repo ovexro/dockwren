@@ -122,7 +122,7 @@ pub async fn config_download(
     let Some(auth) = apps.auth.clone() else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    if !auth.reauth(f.password, &f.code).await {
+    if !auth.reauth(&headers, f.password, &f.code).await {
         return config_download_error("Wrong password or code.");
     }
     let root = apps.root.clone();

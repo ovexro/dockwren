@@ -215,24 +215,29 @@ pub async fn enable(State(auth): State<SharedAuth>, Form(f): Form<CodeForm>) -> 
     }
 }
 
-pub async fn turn_off(State(auth): State<SharedAuth>, Form(f): Form<CodeForm>) -> Html<String> {
+pub async fn turn_off(
+    State(auth): State<SharedAuth>,
+    headers: header::HeaderMap,
+    Form(f): Form<CodeForm>,
+) -> Html<String> {
     if !auth.totp_enabled() {
         return render(&auth, None, Vec::new(), None);
     }
     // Needs a current code or a recovery code, so a stolen session alone cannot remove it. The
     // guess shares the sign-in limit; without it a 6-digit code could be tried until it fits.
-    if !auth.begin_attempt() {
+    let scope = auth.session_scope(&headers);
+    if !auth.begin_attempt(&scope) {
         return render(
             &auth,
             None,
             Vec::new(),
-            Some("Too many attempts. Try again in a minute."),
+            Some("Too many attempts. Try again later."),
         );
     }
     if !auth.second_factor_ok(&f.code) {
         return render(&auth, None, Vec::new(), Some("That code is not right."));
     }
-    auth.record_success();
+    auth.record_success(&scope);
     if let Some(path) = auth.file(SECRET_FILE) {
         let _ = fs::remove_file(path);
     }

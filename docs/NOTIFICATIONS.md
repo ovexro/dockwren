@@ -135,7 +135,7 @@ when the disk reports healthy. Without `smart.json`, nothing happens.
 address is the proxy header's value when there is one, else the peer. Known addresses are kept in
 `signin-known.txt` (newest 100). IPv6 addresses count by their /64 network, because devices rotate the lower half (privacy addresses) and that is not a new place. When that file does not exist (first start after upgrading) it is
 seeded from past `login` lines in the audit log and nothing is raised. `login.lockout` (warning) fires
-when the limiter locks sign-in after five failures and resolves on the next successful sign-in.
+when the limiter locks sign-in (five failures from one address or session, or from addresses that never signed in, together) and resolves on the next successful sign-in.
 
 ## Resource alerts
 
