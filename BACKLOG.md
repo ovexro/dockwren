@@ -6,7 +6,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
 - UI: after any UI change re-run `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional). Rows + reshot README shots shipped in v0.1.161. (2026-12-20)
-- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20). v0.1.162 released (Vaultwarden 1.38.0 = V2 encryption: clients <2026.10.1 break). v0.1.163 released 2026-12-21 (restyle of Notifications/Overview/all Settings tabs; button rule: one-row field+button inline, forms with checkboxes/hints Save below; tab shots: `~/work/tools/dockwren_tabshots.py`). Open bumps: dashy 4.10.8, paperless-ai 4.12. (2026-12-21)
+- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: pull and retest on a test host). v0.1.163 released (Vaultwarden 1.38.0 in v0.1.162: V2 encryption, clients <2026.10.1 break). Button rule: one-row field+button inline, forms with checkboxes/hints Save below; tab shots: `~/work/tools/dockwren_tabshots.py`. Unreleased: dashy 4.10.8, paperless-ai 4.12.0 (workflows admin-only; bump-test OK). (2026-12-21)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
