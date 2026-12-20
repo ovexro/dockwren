@@ -264,7 +264,7 @@ fn sync(shared: &Shared, name: &str, s: &mut Summary) {
             ),
         )
         .body(format!(
-            "{}{}. A newer image fixes them; Dockwren delivers image updates with its releases (Apps shows the update when there is one). Findings without a fix are counted on the Apps page but do not notify.",
+            "{}{}. Trivy lists a fixed version of the affected package for each, but the fix only reaches you in a rebuilt image from the app's maintainers, shipped by a Dockwren release (Apps shows an update when there is one; until then nothing can be updated). Findings without a fix are counted on the Apps page but do not notify.",
             shown.join(", "),
             if more > 0 { format!(" and {more} more") } else { String::new() }
         ))
@@ -565,6 +565,31 @@ mod tests {
         sync(&shared, "app", &mut s5);
         assert_eq!(open(&shared), 0);
         assert_eq!(s5.critical, 1);
+    }
+
+    #[test]
+    fn the_notice_does_not_promise_an_image_that_may_not_exist() {
+        // Seen 2026-12-20: Trivy lists a fixed package version (a Debian library, Go's stdlib) while the
+        // newest published image of the app still ships the old one, so "a newer image fixes them" was false.
+        let shared: Shared = Arc::new(Mutex::new(notify::Store::memory()));
+        let mut s = summarize(
+            &[Finding {
+                id: "CVE-1".into(),
+                critical: true,
+                fixable: true,
+                ..Default::default()
+            }],
+            1,
+            None,
+        );
+        sync(&shared, "app", &mut s);
+        let body = shared.lock().unwrap().open_events()[0]
+            .body
+            .clone()
+            .unwrap_or_default();
+        assert!(!body.contains("A newer image fixes"), "{body}");
+        assert!(body.contains("rebuilt image"), "{body}");
+        assert!(body.contains("until then"), "{body}");
     }
 
     #[test]
