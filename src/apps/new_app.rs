@@ -2,20 +2,44 @@
 
 use super::*;
 
-pub async fn list(State(apps): State<Apps>) -> Html<String> {
+#[derive(Deserialize)]
+pub struct CatalogQuery {
+    #[serde(default)]
+    q: String,
+}
+
+/// Every word of the search text must appear in the app's id, name or description (case ignored).
+fn matches_search(t: &AppTemplate, words: &[String]) -> bool {
+    let app = &t.manifest.app;
+    let hay = format!("{} {} {}", app.id, app.name, app.description).to_lowercase();
+    words.iter().all(|w| hay.contains(w))
+}
+
+/// `GET /catalog?q=...`: the Add an app list, filtered when `q` is given.
+pub async fn list(State(apps): State<Apps>, Query(query): Query<CatalogQuery>) -> Html<String> {
+    let q: String = query.q.trim().chars().take(60).collect();
+    let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
+    let all: Vec<&AppTemplate> = apps
+        .templates()
+        .iter()
+        .filter(|t| t.manifest.app.id != CUSTOM_ID)
+        .collect();
+    let total = all.len();
+    let shown: Vec<AppView> = all
+        .into_iter()
+        .filter(|t| matches_search(t, &words))
+        .map(|t| AppView {
+            id: t.manifest.app.id.clone(),
+            name: t.manifest.app.name.clone(),
+            description: t.manifest.app.description.clone(),
+            https_note: t.manifest.app.needs_public_https,
+            third_party: t.source.clone(),
+        })
+        .collect();
     render(AppsPage {
-        apps: apps
-            .templates()
-            .iter()
-            .filter(|t| t.manifest.app.id != CUSTOM_ID)
-            .map(|t| AppView {
-                id: t.manifest.app.id.clone(),
-                name: t.manifest.app.name.clone(),
-                description: t.manifest.app.description.clone(),
-                https_note: t.manifest.app.needs_public_https,
-                third_party: t.source.clone(),
-            })
-            .collect(),
+        apps: shown,
+        q,
+        total,
     })
 }
 
@@ -179,4 +203,32 @@ pub async fn job(
     Path(id): Path<String>,
 ) -> Result<Html<String>, StatusCode> {
     job_fragment(&apps, &id).ok_or(StatusCode::NOT_FOUND)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(q: &str) -> Vec<String> {
+        let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
+        crate::template::catalog(None)
+            .unwrap()
+            .iter()
+            .filter(|t| t.manifest.app.id != CUSTOM_ID && matches_search(t, &words))
+            .map(|t| t.manifest.app.id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn search_matches_id_name_and_description_in_any_case() {
+        assert_eq!(found("KIMAI"), ["kimai"]);
+        assert!(found("time tracking").contains(&"kimai".to_string()));
+        assert!(found("read later").contains(&"wallabag".to_string()));
+        assert!(found("zzz-no-such-app").is_empty());
+        // An empty search shows everything.
+        assert_eq!(
+            found("").len(),
+            crate::template::catalog(None).unwrap().len() - 1
+        );
+    }
 }

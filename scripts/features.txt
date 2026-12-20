@@ -22,3 +22,4 @@ signed release
 watchdog
 test e-mail
 htop-style
+catalog search

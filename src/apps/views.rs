@@ -29,6 +29,9 @@ pub(super) struct StackForm {
 #[template(path = "catalog.html")]
 pub(super) struct AppsPage {
     pub(super) apps: Vec<AppView>,
+    /// The search text (already trimmed) and how many apps exist without a filter.
+    pub(super) q: String,
+    pub(super) total: usize,
 }
 
 pub(super) struct FieldView {

@@ -1,5 +1,13 @@
 <p class="actions"><button hx-get="/stacks/new" hx-target="#install" hx-swap="innerHTML show:#install:top">Add a stack from a Compose file</button>
 <button hx-get="/stacks/adopt" hx-target="#install" hx-swap="innerHTML show:#install:top">Scan for other Compose projects</button></p>
+<input class="catalog-search" type="search" name="q" value="{{ q }}" maxlength="60" autocomplete="off"
+  placeholder="Search {{ total }} apps" aria-label="Search apps"
+  hx-get="/catalog" hx-trigger="input changed delay:200ms, search" hx-target="#app-results" hx-select="#app-results" hx-swap="outerHTML">
+<div id="app-results">
+{% if apps.is_empty() %}
+<p class="muted">No app matches &ldquo;{{ q }}&rdquo;. Clear the search, or add your own from a Compose file with the button above.</p>
+{% else %}
+{% if !q.is_empty() %}<p class="muted count-line">{{ apps.len() }} of {{ total }} apps</p>{% endif %}
 <ul class="cards app-list">
 {% for a in apps %}
   <li><img class="app-icon" src="/apps/{{ a.id }}/icon.svg" alt="" width="32" height="32">
@@ -8,3 +16,5 @@
     <button class="primary" hx-get="/apps/{{ a.id }}/new" hx-target="#install" hx-swap="innerHTML show:#install:top">Install</button></li>
 {% endfor %}
 </ul>
+{% endif %}
+</div>

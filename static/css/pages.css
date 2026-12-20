@@ -12,6 +12,8 @@ form[action="/logout"] { margin-top: .75rem; }
 .app-list em { color: var(--muted); font-style: normal; font-size: var(--fs-xs); }
 .app-note em + em::before { content: " · "; }
 .app-list > li button { margin-left: 0; }
+.catalog-search { margin: .25rem 0 .75rem; }
+.count-line { margin: 0 0 .25rem; }
 
 .login-brand { display: flex; align-items: center; gap: .65rem; }
 .login-brand img { border-radius: 25%; }

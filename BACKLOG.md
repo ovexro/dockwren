@@ -5,7 +5,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
-- UI consistency audit (user asked 2026-12-20, findings in the session handoff): apps/containers shown 4 ways (table, card grid, panels, tiles), `.cards` rule clash in components.css, Add an app has 57 cards and no search, range links are not `.tabs`, mobile nav says Stats/Docker/Alerts/Cloud. Pick fixes, reshoot. (2026-12-20)
+- UI consistency audit (user, 2026-12-20): DONE: catalog search (unreleased). Left: apps/containers shown 4 ways (table, card grid, panels, tiles), `.cards` rule clash in components.css, range links are not `.tabs`, 6 card paddings,. Mobile nav short names stay (full ones overflow at 360-390 px). (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
