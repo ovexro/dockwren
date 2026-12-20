@@ -4,7 +4,7 @@
 #   scripts/bump-test.sh <app> [KEY=VALUE...]      e.g. scripts/bump-test.sh navidrome MUSIC_PATH=/tmp/x
 # Env: OLD_BIN (default /usr/local/bin/dockwren), NEW_BIN (default target/debug/dockwren, build it first),
 #      KEEP=1 leaves the test instance running (remove it later with `dockwren remove dockwren-test-<app>`).
-# Everything lives in its own DOCKWREN_DATA (a new dir under target/, left behind: it is only the small instance folder + backup snapshot) and
+# Everything lives in its own DOCKWREN_DATA (a new dir under target/, left behind and printed as a LEFTOVER line at the end: remove it by that literal path, with sudo if it holds a database folder) and
 # the instance is named dockwren-test-<app>, so it never touches the real panel. Pulls the real images (needs network).
 # Prints one RESULT line; exit 1 if the instance is not healthy before or after the update or the image did not change.
 set -euo pipefail
@@ -51,4 +51,7 @@ unhealthy=$(docker ps --filter "name=dockwren-$inst-" --filter health=unhealthy 
 [ "$code_after" = "$code_before" ] || fail "http answer changed: $code_before -> $code_after"
 
 if [ "${KEEP:-0}" != 1 ]; then "$new" remove "$inst" | tail -1; fi
+# The test folder is NOT deleted here (a deletion target must be a literal path, never a variable). Containers such as
+# postgres leave files owned by their own user, so `rm` without sudo fails on them (immich, 2026-12-20): print the exact command.
+printf 'LEFTOVER %s: remove it by this literal path when done (sudo is needed if the app has a database folder):\n  sudo -n rm -rf %s\n' "$app" "$DOCKWREN_DATA"
 printf 'RESULT %s: OK (http %s -> %s)\n' "$app" "$code_before" "$code_after"
