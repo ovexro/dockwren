@@ -46,7 +46,8 @@
   </section>
   {% endif %}
   {% if docker_error.is_none() %}
-  <h2 class="muted sect sect-row"><span>Running containers · {{ running }} of {{ total }}</span><span><a href="/containers">All containers</a> · <a href="/apps">{{ apps }} {% if apps == 1 %}app{% else %}apps{% endif %}</a></span></h2>
+  <section class="panel" aria-label="Running containers">
+  <h2 class="sect-row"><span>Running containers <span class="muted count-note">{{ running }} of {{ total }}</span></span><span class="sect-links"><a href="/containers">All containers</a> · <a href="/apps">{{ apps }} {% if apps == 1 %}app{% else %}apps{% endif %}</a></span></h2>
   {% if procs.is_empty() %}
   <p class="muted">No container is running.</p>
   {% else %}
@@ -57,7 +58,7 @@
     <tbody>
       {% for p in procs %}
       <tr>
-        <td class="pname"><a href="/containers" title="{{ p.name }}">{{ p.name }}</a></td>
+        <td class="pname"><a class="st cn" data-state="running" href="/containers" title="{{ p.name }}">{{ p.label }}</a></td>
         <td class="pnum"><div class="pcell"><svg class="bar {{ p.cpu_level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ p.cpu_width }}" height="4"/></svg><span>{{ p.cpu }}</span></div></td>
         <td class="pnum"><div class="pcell"><svg class="bar {{ p.mem_level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ p.mem_width }}" height="4"/></svg><span>{{ p.mem }}</span></div></td>
       </tr>
@@ -66,12 +67,14 @@
   </table></div>
   {% if more > 0 %}<p class="muted"><small><a href="/containers">{{ more }} more running</a></small></p>{% endif %}
   {% endif %}
+  </section>
   {% endif %}
   {% if !alerts.is_empty() %}
-  <h2 class="muted sect">Notifications</h2>
-  <ul class="alerts cards" aria-label="Open notifications">
+  <section class="panel" aria-label="Open notifications">
+  <h2 class="sect-row"><span>Notifications</span><span class="sect-links"><a href="/notifications">All notifications</a></span></h2>
+  <ul class="alerts flat">
     {% for a in alerts %}<li data-severity="{{ a.severity }}"><b>{{ a.label }}</b> {% if let Some(l) = a.link %}<a href="{{ l }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</li>{% endfor %}
-    <li class="muted"><a href="/notifications">All notifications</a></li>
   </ul>
+  </section>
   {% endif %}
 </div>

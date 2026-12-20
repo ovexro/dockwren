@@ -631,6 +631,8 @@ fn containers_table_lists_rows_and_escapes() {
             oom_killed: false,
             ports: vec![],
             host_network: false,
+            group: String::new(),
+            service: "<web>".into(),
         }]),
         true,
     );
@@ -1521,4 +1523,18 @@ fn stylesheet_files_are_all_included() {
         !dir.join("../dockwren.css").exists(),
         "static/dockwren.css must not come back"
     );
+}
+
+#[test]
+fn status_has_one_form_the_dot() {
+    // `.badge` pills, `.sect` headings and `.crow` cards were three more looks for the same things.
+    for dir in ["templates", "static/css"] {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let path = e.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            for old in ["class=\"badge\"", ".badge", "class=\"muted sect"] {
+                assert!(!text.contains(old), "{} still uses {old}", path.display());
+            }
+        }
+    }
 }

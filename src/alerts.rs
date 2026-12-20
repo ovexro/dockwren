@@ -534,6 +534,8 @@ mod tests {
             oom_killed: false,
             ports: vec![],
             host_network: false,
+            group: String::new(),
+            service: name.into(),
         }
     }
 

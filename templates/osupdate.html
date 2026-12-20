@@ -1,5 +1,5 @@
 <div id="osupdate">
-  <span id="b-osupdate" class="h-badge" hx-swap-oob="true">{% if installed && on %}<span class="badge" data-state="running">On</span>{% else %}<span class="badge" data-state="exited">Off</span>{% endif %}</span>
+  <span id="b-osupdate" class="h-badge" hx-swap-oob="true">{% if installed && on %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %}</span>
   {% if let Some(e) = error %}<p role="alert">{{ e }}</p>{% endif %}
   {% if !installed %}
   <p>The panel only tells you when updates are available. To install them from here, set up a small root-owned helper once on this server: <code>sudo dockwren setup-osupdate --data-dir /path/to/dockwren-data</code>, then come back and turn this on.</p>
@@ -12,7 +12,7 @@
   {% if o.count > 0 %}
   <details>
     <summary>Show the packages</summary>
-    <ul>{% for p in o.packages %}<li><code>{{ p.name }}</code> <small>{% if !p.from.is_empty() %}{{ p.from }} &rarr; {% endif %}{{ p.to }}</small>{% if p.security %} <span class="badge" data-state="restarting">security</span>{% endif %}</li>{% endfor %}</ul>
+    <ul>{% for p in o.packages %}<li><code>{{ p.name }}</code> <small>{% if !p.from.is_empty() %}{{ p.from }} &rarr; {% endif %}{{ p.to }}</small>{% if p.security %} <span class="st" data-state="restarting">security</span>{% endif %}</li>{% endfor %}</ul>
   </details>
   {% endif %}
   {% endif %}

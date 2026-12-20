@@ -1,5 +1,5 @@
 <div id="terminal-setting">
-  <span id="b-terminal" class="h-badge" hx-swap-oob="true">{% if forced || on %}<span class="badge" data-state="running">On</span>{% else %}<span class="badge" data-state="exited">Off</span>{% endif %}</span>
+  <span id="b-terminal" class="h-badge" hx-swap-oob="true">{% if forced || on %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %}</span>
   {% if let Some(e) = error %}<p role="alert">{{ e }}</p>{% endif %}
   {% if forced %}
   <p>Set by <code>DOCKWREN_TERMINAL=1</code> in the panel's environment. Remove that variable to control it here.</p>

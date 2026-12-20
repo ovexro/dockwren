@@ -1,5 +1,5 @@
 <div id="ups">
-  <span id="b-ups" class="h-badge" hx-swap-oob="true"><span class="badge"{% if !badge_state.is_empty() %} data-state="{{ badge_state }}"{% endif %}>{{ badge_text }}</span></span>
+  <span id="b-ups" class="h-badge" hx-swap-oob="true"><span class="st"{% if !badge_state.is_empty() %} data-state="{{ badge_state }}"{% endif %}>{{ badge_text }}</span></span>
   {% if mode == "connected" %}
   {% for l in lines %}<p>{{ l }}</p>
   {% endfor %}

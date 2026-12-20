@@ -56,6 +56,11 @@
 .os-off { margin: 1.25rem 0 0; }
 .os-off > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-md); }
 .os-off > form { margin-top: .75rem; }
-.cf-disconnect { margin: 1rem 0 1.75rem; }
+.cf-disconnect { margin: 1rem 0 0; }
+.cf-facts { margin: .75rem 0; display: grid; gap: .75rem; }
+.cf-facts dt { color: var(--muted); font-size: var(--fs-sm); }
+.cf-facts dd { margin: .15rem 0 0; }
+.zlist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem .75rem; }
+.panel > details.manage { margin-top: 1rem; }
 .panel > details > summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 40rem) { .panel { padding: .85rem .9rem 1rem; } }

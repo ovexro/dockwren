@@ -1,10 +1,10 @@
 /* Reusable pieces: cards, tables, badges, buttons, forms, charts, dialog, menus, helpers. */
 /* One look for every card-like box: surface, hairline border, rounded. Rules below only add layout. */
-main ul:where(.cards) > li, table, #install:not(:empty), #logs:not(:empty), .chart, .tile, .crow, .card, .event, .alerts li,
+main ul:where(.cards) > li, table, #install:not(:empty), #logs:not(:empty), .chart, .tile, .card, .event, .alerts li,
 .more-menu, .cpucard, .server, pre.codes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
 .panel, dialog.confirm, body > main > form[action="/login"] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 /* Small uppercase labels */
-th, .sect, .server dt, .core-name, .sev { text-transform: uppercase; letter-spacing: .04em; }
+th, .server dt, .core-name, .sev { text-transform: uppercase; letter-spacing: .04em; }
 
 /* Lists of apps */
 main ul:where(.cards) { list-style: none; margin: 0; padding: 0; }
@@ -23,9 +23,11 @@ tbody tr:last-child td { border-bottom: 0; }
 #instances .pick input { width: auto; margin: 0; }
 .name-cell { display: flex; align-items: flex-start; gap: .6rem; }
 .name-cell .app-icon { flex: none; margin-top: .1rem; }
-.st::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .45rem; border-radius: 50%; background: var(--dot, var(--muted)); }
+/* Status: ONE form everywhere (dot + word). data-state picks the dot; anything else is grey (off, exited, stopped). */
+.st { display: inline-flex; align-items: baseline; }
+.st::before { content: ""; flex: none; display: inline-block; width: .55rem; height: .55rem; margin-right: .45rem; border-radius: 50%; background: var(--dot, var(--muted)); }
 .st[data-state="running"] { --dot: var(--ok); }
-.st[data-state="restarting"] { --dot: var(--warn); }
+.st[data-state="restarting"], .st[data-state="paused"], .st[data-state="created"] { --dot: var(--warn); }
 .st[data-state="dead"] { --dot: var(--bad); }
 #instances .bulk-bar { display: none; }
 #instances:has(.bulk-pick:checked) .bulk-bar { display: flex; }
@@ -44,12 +46,17 @@ td.r { text-align: right; white-space: nowrap; }
   #instances tbody tr:last-child { border-bottom: 0; }
 }
 
-/* Status badge */
-.badge { display: inline-block; padding: .05rem .6rem; border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: 600;
-  border: 1px solid currentColor; color: var(--muted); }
-.badge[data-state="running"] { color: var(--ok); }
-.badge[data-state="restarting"], .badge[data-state="paused"], .badge[data-state="created"] { color: var(--warn); }
-.badge[data-state="exited"], .badge[data-state="dead"] { color: var(--bad); }
+/* Inside a card (.panel): tables and lists are flat, the card is the frame */
+.panel table { border: 0; border-radius: 0; background: none; }
+.panel th:first-child, .panel td:first-child { padding-left: 0; }
+.panel th:last-child, .panel td:last-child { padding-right: 0; }
+.panel .alerts.flat { margin: 0; gap: 0; }
+.panel .alerts.flat li { background: none; border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-radius: 0; }
+.panel > h2.sect-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.sect-links { font-size: var(--fs-md); font-weight: 400; }
+.count-note { font-size: var(--fs-md); font-weight: 400; margin-left: .4rem; }
+a.cn { color: inherit; text-decoration: none; }
+a.cn:hover { text-decoration: underline; }
 
 /* Count bubble */
 .count { display: inline-block; margin-left: .45rem; min-width: 1.3rem; padding: 0 .4rem; border-radius: var(--r-pill); text-align: center;
@@ -174,19 +181,26 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .chart polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .chart .axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .chart.warn { border-color: var(--bad); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
 .tile { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: .75rem 1rem; color: var(--text); text-decoration: none; }
 .tile:hover { border-color: var(--accent); }
 .tile strong { font-size: 1.6rem; font-weight: 600; }
-.tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile small { overflow-wrap: anywhere; }
 .tile.warn { border-color: var(--bad); }
 .warnings { list-style: none; margin: .75rem 0; padding: .6rem .9rem; border: 1px solid var(--bad); border-radius: var(--r); color: var(--bad); }
-.clist { display: grid; gap: .5rem; }
-.crow { min-width: 0; }
-.crow summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .6rem .75rem; cursor: pointer; }
+/* Containers: one card per app, rows inside it are flat and open on click */
+.clist { display: grid; }
+.cgroup { margin-bottom: .75rem; }
+.crow { min-width: 0; margin: 0; border-top: 1px solid var(--border); }
+.crow:first-child { border-top: 0; }
+.crow summary { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .75rem; padding: .45rem 0; cursor: pointer; list-style: none; }
+.crow summary::-webkit-details-marker { display: none; }
+.crow summary::before { content: ""; flex: none; width: .45rem; height: .45rem; margin-right: .1rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .12s; }
+.crow[open] > summary::before { transform: rotate(45deg); }
 .crow .cname { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .crow .cimg { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crow .cbody { padding: 0 .75rem .75rem; }
+.crow .cstatus { margin-left: auto; white-space: nowrap; }
+.crow .cbody { padding: 0 0 .75rem 1.1rem; }
 .crow .cactions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
 .crow .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .5rem 0 0; }
 @media (max-width: 40rem) { .crow .charts { grid-template-columns: minmax(0, 1fr); } }

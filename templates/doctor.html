@@ -3,7 +3,7 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead>
     <tbody>
-    {% for r in rows %}<tr><td>{{ r.0 }}</td><td><code>{{ r.1 }}</code></td><td>{{ r.2 }}</td></tr>
+    {% for r in rows %}<tr><td>{{ r.0 }}</td><td><span class="st" data-state="{% if r.1 == "ok" %}running{% else if r.1 == "warn" %}restarting{% else %}dead{% endif %}">{{ r.1 }}</span></td><td>{{ r.2 }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>

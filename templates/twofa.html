@@ -1,5 +1,5 @@
 <div id="twofa">
-  <span id="b-twofa" class="h-badge" hx-swap-oob="true">{% if enabled || !recovery.is_empty() %}<span class="badge" data-state="running">On</span>{% else %}<span class="badge" data-state="exited">Off</span>{% endif %}</span>
+  <span id="b-twofa" class="h-badge" hx-swap-oob="true">{% if enabled || !recovery.is_empty() %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %}</span>
   {% if !available %}
   <p class="muted">Two-factor sign-in needs the panel's data directory.</p>
   {% else %}

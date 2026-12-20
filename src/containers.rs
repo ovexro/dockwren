@@ -5,9 +5,60 @@ use super::*;
 #[derive(Template)]
 #[template(path = "containers.html")]
 pub(super) struct ContainersTemplate {
-    containers: Vec<ContainerInfo>,
+    groups: Vec<ContainerGroup>,
     error: Option<String>,
     terminal: bool,
+}
+
+/// The containers of one Compose project (one app), or the ones started without Compose.
+pub(super) struct ContainerGroup {
+    title: String,
+    running: usize,
+    rows: Vec<ContainerInfo>,
+}
+
+impl ContainerGroup {
+    fn total(&self) -> usize {
+        self.rows.len()
+    }
+}
+
+/// Groups containers by Compose project: groups with something running first, then by name;
+/// the "no project" group last in its half. Inside a group: running first, then by service.
+fn group_containers(list: Vec<ContainerInfo>) -> Vec<ContainerGroup> {
+    let mut groups: Vec<ContainerGroup> = Vec::new();
+    for c in list {
+        let title = if c.group.is_empty() {
+            "Other containers".to_string()
+        } else {
+            c.group.clone()
+        };
+        match groups.iter_mut().find(|g| g.title == title) {
+            Some(g) => g.rows.push(c),
+            None => groups.push(ContainerGroup {
+                title,
+                running: 0,
+                rows: vec![c],
+            }),
+        }
+    }
+    for g in &mut groups {
+        g.running = g.rows.iter().filter(|c| c.state == "running").count();
+        g.rows.sort_by(|a, b| {
+            (a.state != "running", &a.service).cmp(&(b.state != "running", &b.service))
+        });
+    }
+    groups.sort_by(|a, b| {
+        let key = |g: &ContainerGroup| {
+            (
+                g.running == 0,
+                g.title == "Other containers",
+                g.title.clone(),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+    groups
 }
 
 pub(super) fn render_containers(
@@ -16,12 +67,12 @@ pub(super) fn render_containers(
 ) -> String {
     let page = match result {
         Ok(containers) => ContainersTemplate {
-            containers,
+            groups: group_containers(containers),
             error: None,
             terminal,
         },
         Err(e) => ContainersTemplate {
-            containers: Vec::new(),
+            groups: Vec::new(),
             error: Some(format!("Docker is not reachable: {e}")),
             terminal,
         },
@@ -217,4 +268,57 @@ pub(super) async fn container_action(
         )));
     }
     Ok(containers(State(state)).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info(group: &str, service: &str, state: &str, image: &str) -> ContainerInfo {
+        ContainerInfo {
+            id: format!("{group}{service}"),
+            name: format!("dockwren-{group}-{service}-1"),
+            image: image.into(),
+            state: state.into(),
+            status: "Up".into(),
+            managed: true,
+            oom_killed: false,
+            ports: vec![],
+            host_network: false,
+            group: group.into(),
+            service: service.into(),
+        }
+    }
+
+    #[test]
+    fn containers_are_grouped_by_app_with_running_first() {
+        let groups = group_containers(vec![
+            info("old", "web", "exited", "nginx"),
+            info("", "redis", "running", "redis"),
+            info("wp", "wpcli", "exited", "cli"),
+            info("wp", "db", "running", "mariadb"),
+            info("blog", "blog", "running", "ghost"),
+        ]);
+        let titles: Vec<&str> = groups.iter().map(|g| g.title.as_str()).collect();
+        // running apps by name, the plain-docker group after them, all-stopped apps last
+        assert_eq!(titles, ["blog", "wp", "Other containers", "old"]);
+        let wp = &groups[1];
+        assert_eq!((wp.running, wp.total()), (1, 2));
+        assert_eq!(wp.rows[0].service, "db", "running rows come first");
+    }
+
+    #[test]
+    fn the_page_shows_services_not_long_names_and_hides_image_hashes() {
+        let html = render_containers(
+            Ok(vec![
+                info("wp", "db", "running", "mariadb:11"),
+                info("dev", "cli", "exited", "sha256:174bf7a0198dd580e5bc2338"),
+            ]),
+            false,
+        );
+        assert!(html.contains(">db</span>") && !html.contains(">dockwren-wp-db-1</span>"));
+        assert!(html.contains("built locally") && !html.contains(">sha256:"));
+        assert!(html.contains(r#"class="cname st" data-state="running""#));
+        assert!(!html.contains("badge"), "one status form: the dot");
+    }
 }

@@ -1,40 +1,53 @@
 <div id="cloudflare">
+  {% let connected = has_token && problem.is_none() %}
   <section class="panel">
+  {% if connected %}
+  <h2>Cloudflare <span class="h-badge"><span class="st" data-state="running">Connected</span></span></h2>
+  {% else %}
   <h2>Connect your domain</h2>
   <p>Dockwren publishes each app on its own address, for example <code>blog.yourdomain.com</code> for WordPress or <code>mail.yourdomain.com</code> for a mail client. For that it needs permission to manage the domain you added to Cloudflare. You give it that permission once, with a <strong>token</strong>, and every app you install later reuses it.</p>
+  {% endif %}
   {% if let Some((ok, text)) = message %}
   <p role="status"><strong>{% if *ok %}Success:{% else %}Failed:{% endif %}</strong> {{ text }}</p>
   {% endif %}
-
   {% if env_managed %}
   <p>Cloudflare is connected by the server's configuration (environment variables), so there is nothing to paste here.</p>
   {% endif %}
 
-  {% if has_token %}
-    {% if let Some(p) = problem %}
-    <p role="alert"><strong>Cloudflare rejected the saved token:</strong> {{ p }}</p>
-    {% else %}
-    <p><span class="badge" data-state="running">Connected</span> This token can publish on: {% for z in zones %}<code>{{ z }}</code>{% if !loop.last %}, {% endif %}{% endfor %}.
-    {% if let Some(t) = tunnel_name %}Tunnel: <code>{{ t }}</code>.{% endif %}</p>
-    {% if !choose.is_empty() %}
-    <form class="row" hx-post="/settings/cloudflare/tunnel" hx-target="#cloudflare" hx-swap="outerHTML">
-      <label>Which tunnel carries your apps?
-        <select name="tunnel">{% for t in choose %}<option value="{{ t.0 }}">{{ t.1 }}</option>{% endfor %}</select></label>
-      <button type="submit">Use this tunnel</button>
-      <p><small>A tunnel is the secure link between Cloudflare and this server.</small></p>
+  {% if connected %}
+  <dl class="cf-facts">
+    <div><dt>Domains Dockwren can publish on</dt><dd><ul class="zlist">{% for z in zones %}<li><code>{{ z }}</code></li>{% endfor %}</ul></dd></div>
+    {% if let Some(t) = tunnel_name %}<div><dt>Tunnel</dt><dd><code>{{ t }}</code> <small class="muted">the secure link between Cloudflare and this server</small></dd></div>{% endif %}
+  </dl>
+  {% if !choose.is_empty() %}
+  <form class="row" hx-post="/settings/cloudflare/tunnel" hx-target="#cloudflare" hx-swap="outerHTML">
+    <label>Which tunnel carries your apps?
+      <select name="tunnel">{% for t in choose %}<option value="{{ t.0 }}">{{ t.1 }}</option>{% endfor %}</select></label>
+    <button type="submit">Use this tunnel</button>
+    <p><small>A tunnel is the secure link between Cloudflare and this server.</small></p>
+  </form>
+  {% else if tunnel_name.is_none() %}
+  <p role="alert">No tunnel found in your account. Create one first: Cloudflare, Zero Trust, Networks, Tunnels, Create a tunnel, then run the connector it shows on this server. Then reload this page.</p>
+  {% endif %}
+  {% if !env_managed %}
+  <details class="manage">
+    <summary>Manage token</summary>
+    <form class="row" hx-post="/settings/cloudflare/connect" hx-target="#cloudflare" hx-swap="outerHTML" autocomplete="off">
+      <label>Replace the token
+        <input type="password" name="token" required autocomplete="off" spellcheck="false" placeholder="paste the new token here"></label>
+      <button class="primary" type="submit">Replace</button>
     </form>
-    {% else if tunnel_name.is_none() %}
-    <p role="alert">No tunnel found in your account. Create one first: Cloudflare, Zero Trust, Networks, Tunnels, Create a tunnel, then run the connector it shows on this server. Then reload this page.</p>
-    {% endif %}
-    {% endif %}
-    {% if !env_managed %}
     <form class="cf-disconnect" hx-post="/settings/cloudflare/disconnect" hx-target="#cloudflare" hx-swap="outerHTML"
           hx-confirm="Forget the saved Cloudflare token? Published apps stay online; you just can't publish new ones from here.">
       <button class="danger" type="submit">Disconnect (forget the token)</button>
     </form>
-    {% endif %}
+  </details>
   {% endif %}
-
+  </section>
+  {% else %}
+  {% if let Some(p) = problem %}
+  <p role="alert"><strong>Cloudflare rejected the saved token:</strong> {{ p }}</p>
+  {% endif %}
   {% if !env_managed %}
   <form class="row" hx-post="/settings/cloudflare/connect" hx-target="#cloudflare" hx-swap="outerHTML" autocomplete="off">
     <label>{% if has_token %}Replace the token{% else %}Paste your Cloudflare token{% endif %}
@@ -42,9 +55,17 @@
     <button class="primary" type="submit">Connect</button>
     <p><small>Dockwren checks it with Cloudflare, finds your domains and tunnel by itself, and stores it on this server only (never shown again).</small></p>
   </form>
+  {% if has_token %}
+  <form class="cf-disconnect" hx-post="/settings/cloudflare/disconnect" hx-target="#cloudflare" hx-swap="outerHTML"
+        hx-confirm="Forget the saved Cloudflare token? Published apps stay online; you just can't publish new ones from here.">
+    <button class="danger" type="submit">Disconnect (forget the token)</button>
+  </form>
+  {% endif %}
+  {% endif %}
   </section>
+  {% if !env_managed %}
   <section class="panel">
-  <details {% if !has_token %}open{% endif %}>
+  <details open>
     <summary>How do I get a token? (about 2 minutes)</summary>
     <p><small>Before you start: your domain must already be added to Cloudflare (Cloudflare shows it as <em>Active</em>). A token is like a key card: it only opens what you tick below.</small></p>
     <ol>
@@ -68,7 +89,6 @@
     <p><small>You also need a Cloudflare Tunnel that is already connected to this server (Zero Trust, Networks, Tunnels). The tunnel is the secure link that lets visitors reach your apps without opening any port. Never share the token in chats or put it in a repository.</small></p>
   </details>
   </section>
-  {% else %}
-  </section>
+  {% endif %}
   {% endif %}
 </div>

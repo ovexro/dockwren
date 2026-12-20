@@ -25,7 +25,7 @@
     <p><small>The web address people type in their browser to open this app. The domain must already be in your Cloudflare account. Leave empty to clear. Saving only records it; press Publish to make it reachable.</small></p>
   </form>
   {% if command.is_some() %}
-  <p><strong>Cloudflare:</strong> {% if cf_ready %}<span class="badge" data-state="running">Connected</span>{% else %}<span class="badge" data-state="exited">Not connected</span> see the guide below.{% endif %}</p>
+  <p><strong>Cloudflare:</strong> {% if cf_ready %}<span class="st" data-state="running">Connected</span>{% else %}<span class="st" data-state="exited">Not connected</span> see the guide below.{% endif %}</p>
   {% if cf_ready %}
   <form hx-post="/instances/{{ instance }}/public/publish" hx-target="#install" hx-swap="innerHTML show:#install:top">
     <button type="submit" class="primary">Publish https://{{ hostname }}</button>

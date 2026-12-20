@@ -34,6 +34,36 @@ pub struct ContainerInfo {
     pub ports: Vec<PublishedPort>,
     /// Runs in the host's network namespace (`network_mode: host`): its listeners are host sockets.
     pub host_network: bool,
+    /// Compose project without the `dockwren-` prefix (the app name); empty when it has none.
+    pub group: String,
+    /// Compose service name (the container name when it has no Compose labels).
+    pub service: String,
+}
+
+/// Where a container belongs, the same everywhere it is shown: (group, service). `group` is
+/// the Compose project without the `dockwren-` prefix ("" for a plain `docker run`),
+/// `service` the Compose service, or the container name when there are no labels.
+pub fn identity(
+    name: &str,
+    labels: Option<&std::collections::HashMap<String, String>>,
+) -> (String, String) {
+    let get = |k: &str| labels.and_then(|l| l.get(k)).filter(|v| !v.is_empty());
+    let Some(project) = get("com.docker.compose.project") else {
+        return (String::new(), name.to_string());
+    };
+    let group = project.strip_prefix("dockwren-").unwrap_or(project);
+    let service = get("com.docker.compose.service").map_or(name, |s| s.as_str());
+    (group.to_string(), service.to_string())
+}
+
+/// The one short name of a container: `service` alone when it is the app's only or main
+/// service (`vaultwarden`), `group · service` otherwise (`wordpress · db`).
+pub fn short_label(group: &str, service: &str) -> String {
+    if group.is_empty() || group == service {
+        service.to_string()
+    } else {
+        format!("{group} · {service}")
+    }
 }
 
 /// A container of a Compose project that is not managed by the panel, with the labels
@@ -288,10 +318,25 @@ pub fn clamp_size(cols: u16, rows: u16) -> (u16, u16) {
     (cols.clamp(20, 500), rows.clamp(5, 200))
 }
 
+impl ContainerUsage {
+    /// The short name shown in the UI (see `short_label`); the container name when unlabelled.
+    pub fn label(&self) -> String {
+        let service = if self.service.is_empty() {
+            &self.name
+        } else {
+            &self.service
+        };
+        short_label(&self.group, service)
+    }
+}
+
 /// Current resource use of one running container.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct ContainerUsage {
     pub name: String,
+    /// See `identity`.
+    pub group: String,
+    pub service: String,
     /// CPU in percent of one core (can exceed 100 on multi-core use).
     pub cpu_pct: f64,
     /// Memory in use, without reclaimable page cache.
@@ -311,7 +356,7 @@ impl DockerClient {
     /// One stats reading per running container (each takes about a second, so they run together).
     pub async fn usage(&self) -> Result<Vec<ContainerUsage>, bollard::errors::Error> {
         let running = ListContainersOptionsBuilder::default().build();
-        let ids: Vec<(String, String)> = self
+        let ids: Vec<(String, String, String, String)> = self
             .inner
             .list_containers(Some(running))
             .await?
@@ -323,37 +368,42 @@ impl DockerClient {
                     .next()?
                     .trim_start_matches('/')
                     .to_string();
-                Some((c.id?, name))
+                let (group, service) = identity(&name, c.labels.as_ref());
+                Some((c.id?, name, group, service))
             })
             .collect();
-        let reads = ids.into_iter().map(|(id, name)| async move {
-            let options = StatsOptionsBuilder::default().stream(false).build();
-            let r = self.inner.stats(&id, Some(options)).next().await?.ok()?;
-            let cpu = r.cpu_stats.as_ref()?;
-            let pre = r.precpu_stats.as_ref()?;
-            let cpu_pct = cpu_percent(
-                cpu.cpu_usage.as_ref()?.total_usage?,
-                pre.cpu_usage
+        let reads = ids
+            .into_iter()
+            .map(|(id, name, group, service)| async move {
+                let options = StatsOptionsBuilder::default().stream(false).build();
+                let r = self.inner.stats(&id, Some(options)).next().await?.ok()?;
+                let cpu = r.cpu_stats.as_ref()?;
+                let pre = r.precpu_stats.as_ref()?;
+                let cpu_pct = cpu_percent(
+                    cpu.cpu_usage.as_ref()?.total_usage?,
+                    pre.cpu_usage
+                        .as_ref()
+                        .and_then(|u| u.total_usage)
+                        .unwrap_or(0),
+                    cpu.system_cpu_usage?,
+                    pre.system_cpu_usage.unwrap_or(0),
+                    cpu.online_cpus.unwrap_or(1),
+                );
+                let mem = r.memory_stats.as_ref()?;
+                let cache = mem
+                    .stats
                     .as_ref()
-                    .and_then(|u| u.total_usage)
-                    .unwrap_or(0),
-                cpu.system_cpu_usage?,
-                pre.system_cpu_usage.unwrap_or(0),
-                cpu.online_cpus.unwrap_or(1),
-            );
-            let mem = r.memory_stats.as_ref()?;
-            let cache = mem
-                .stats
-                .as_ref()
-                .and_then(|s| s.get("inactive_file").or_else(|| s.get("cache")))
-                .copied()
-                .unwrap_or(0);
-            Some(ContainerUsage {
-                name,
-                cpu_pct,
-                mem_bytes: mem.usage?.saturating_sub(cache),
-            })
-        });
+                    .and_then(|s| s.get("inactive_file").or_else(|| s.get("cache")))
+                    .copied()
+                    .unwrap_or(0);
+                Some(ContainerUsage {
+                    name,
+                    group,
+                    service,
+                    cpu_pct,
+                    mem_bytes: mem.usage?.saturating_sub(cache),
+                })
+            });
         let mut out: Vec<ContainerUsage> = futures_util::future::join_all(reads)
             .await
             .into_iter()
@@ -416,6 +466,7 @@ impl From<ContainerSummary> for ContainerInfo {
             .and_then(|n| n.into_iter().next())
             .map(|n| n.trim_start_matches('/').to_string())
             .unwrap_or_default();
+        let (group, service) = identity(&name, c.labels.as_ref());
         let managed = c
             .labels
             .as_ref()
@@ -449,6 +500,8 @@ impl From<ContainerSummary> for ContainerInfo {
             oom_killed: false,
             ports,
             host_network,
+            group,
+            service,
         }
     }
 }
@@ -494,6 +547,8 @@ mod tests {
                 oom_killed: false,
                 ports: vec![],
                 host_network: false,
+                group: String::new(),
+                service: "web".into(),
             }
         );
         let labelled = ContainerSummary {
@@ -507,6 +562,35 @@ mod tests {
             ..Default::default()
         };
         assert!(ContainerInfo::from(labelled).managed);
+    }
+
+    #[test]
+    fn containers_have_one_name_everywhere() {
+        let l = |p: &str, s: &str| {
+            [
+                ("com.docker.compose.project".to_string(), p.to_string()),
+                ("com.docker.compose.service".to_string(), s.to_string()),
+            ]
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>()
+        };
+        let id = |n, l| identity(n, Some(&l));
+        assert_eq!(
+            id("dockwren-wordpress-db-1", l("dockwren-wordpress", "db")),
+            ("wordpress".into(), "db".into())
+        );
+        assert_eq!(short_label("wordpress", "db"), "wordpress · db");
+        assert_eq!(short_label("vaultwarden", "vaultwarden"), "vaultwarden");
+        // adopted project: no prefix to strip; no labels at all: the container name
+        assert_eq!(
+            id("themedev-cli-1", l("themedev", "cli")),
+            ("themedev".into(), "cli".into())
+        );
+        assert_eq!(
+            identity("redis-test", None),
+            (String::new(), "redis-test".into())
+        );
+        assert_eq!(short_label("", "redis-test"), "redis-test");
     }
 
     #[test]

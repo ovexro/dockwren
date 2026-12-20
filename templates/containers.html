@@ -1,16 +1,18 @@
 {% if let Some(msg) = error %}
 <p role="alert">{{ msg }}</p>
-{% else if containers.is_empty() %}
+{% else if groups.is_empty() %}
 <p>No containers yet.</p>
 {% else %}
-<p class="muted"><small>Every Docker container on this server, including those Dockwren did not install. Click a row for actions and graphs.</small></p>
-<div class="clist">
-  {% for c in containers %}
+<p class="muted"><small>Every Docker container on this server, including those Dockwren did not install, grouped by app. Click a row for actions and graphs.</small></p>
+{% for g in groups %}
+<section class="panel cgroup" aria-label="{{ g.title }}">
+  <h2 class="sect-row"><span>{{ g.title }} <span class="muted count-note">{{ g.running }} of {{ g.total() }} running</span></span></h2>
+  <div class="clist">
+  {% for c in g.rows %}
   <details class="crow" data-state="{{ c.state }}">
     <summary>
-      <span class="cname" title="{{ c.name }}">{{ c.name }}</span>
-      <span class="badge" data-state="{{ c.state }}">{{ c.state }}</span>
-      <span class="cimg muted" title="{{ c.image }}">{{ c.image }}</span>
+      <span class="cname st" data-state="{{ c.state }}" title="{{ c.name }}: {{ c.state }}">{{ c.service }}</span>
+      <span class="cimg muted" title="{{ c.image }}">{% if c.image.starts_with("sha256:") %}built locally{% else %}{{ c.image }}{% endif %}</span>
       <span class="cstatus muted">{{ c.status }}</span>
     </summary>
     <div class="cbody">
@@ -28,5 +30,7 @@
     </div>
   </details>
   {% endfor %}
-</div>
+  </div>
+</section>
+{% endfor %}
 {% endif %}

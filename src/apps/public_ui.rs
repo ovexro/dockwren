@@ -423,3 +423,44 @@ pub async fn public_direct(
     page.result = Some((ok, lines));
     Ok(render(page))
 }
+
+#[cfg(test)]
+mod cloudflare_page_tests {
+    use super::*;
+
+    fn page(has_token: bool, problem: Option<&str>, tunnel: Option<&str>) -> String {
+        CloudflarePanel {
+            env_managed: false,
+            has_token,
+            problem: problem.map(String::from),
+            zones: vec!["example.org".into(), "example.net".into()],
+            tunnel_name: tunnel.map(String::from),
+            choose: vec![],
+            message: None,
+        }
+        .render()
+        .unwrap()
+    }
+
+    #[test]
+    fn connected_is_a_status_card_and_the_guide_is_gone() {
+        let html = page(true, None, Some("home"));
+        assert!(
+            html.contains("Connected") && html.contains("example.net") && html.contains("home")
+        );
+        assert!(
+            html.contains(r#"<details class="manage">"#),
+            "replace + disconnect sit behind Manage token"
+        );
+        assert!(!html.contains("How do I get a token") && !html.contains("Connect your domain"));
+    }
+
+    #[test]
+    fn not_connected_or_rejected_shows_the_form_and_the_guide() {
+        for html in [page(false, None, None), page(true, Some("rejected"), None)] {
+            assert!(html.contains("Connect your domain") && html.contains("How do I get a token"));
+            assert!(!html.contains(r#"class="manage""#));
+        }
+        assert!(page(true, Some("rejected"), None).contains("Cloudflare rejected the saved token"));
+    }
+}

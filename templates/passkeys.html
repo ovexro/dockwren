@@ -1,5 +1,5 @@
 <div id="passkeys">
-  <span id="b-passkeys" class="h-badge" hx-swap-oob="true">{% if !list.is_empty() %}<span class="badge" data-state="running">On</span>{% else %}<span class="badge" data-state="exited">Off</span>{% endif %}</span>
+  <span id="b-passkeys" class="h-badge" hx-swap-oob="true">{% if !list.is_empty() %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %}</span>
   {% if !available %}
   <p class="muted">Passkeys need the panel's data directory.</p>
   {% else %}

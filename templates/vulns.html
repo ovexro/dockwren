@@ -12,7 +12,7 @@
     <tbody>
     {% for d in details %}
     <tr>
-      <td><span class="badge" data-state="{% if d.critical %}exited{% else %}restarting{% endif %}">{{ d.severity() }}</span></td>
+      <td><span class="st" data-state="{% if d.critical %}dead{% else %}restarting{% endif %}">{{ d.severity() }}</span></td>
       <td>{% if let Some(u) = d.url() %}<a href="{{ u }}" target="_blank" rel="noopener">{{ d.id }}</a>{% else %}{{ d.id }}{% endif %}</td>
       <td><code>{{ d.pkg }}</code></td>
       <td>{{ d.installed }}</td>

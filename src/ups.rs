@@ -341,7 +341,7 @@ fn badge(list: &[Ups]) -> (&'static str, &'static str) {
         .iter()
         .any(|u| u.has("FSD") || (u.has("OB") && u.has("LB")))
     {
-        ("exited", "Battery low")
+        ("dead", "Battery low")
     } else if list.iter().any(|u| u.has("OB")) {
         ("paused", "On battery")
     } else if list.iter().any(|u| u.has("RB")) {
@@ -565,7 +565,7 @@ mod tests {
             ("connected", "running", "Connected")
         );
         assert_eq!(badge(&[ups("OB DISCHRG")]), ("paused", "On battery"));
-        assert_eq!(badge(&[ups("OB DISCHRG LB")]), ("exited", "Battery low"));
+        assert_eq!(badge(&[ups("OB DISCHRG LB")]), ("dead", "Battery low"));
         assert_eq!(badge(&[ups("OL RB")]), ("paused", "Replace battery"));
         let html = view(Some("x"), Ok(vec![ups("OL")]), vec![])
             .render()

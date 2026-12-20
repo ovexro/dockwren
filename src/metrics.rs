@@ -1006,7 +1006,9 @@ pub struct OverviewTemplate {
 const PROC_ROWS: usize = 10;
 
 pub struct ProcRow {
+    /// Full container name (tooltip) and the short name shown (see `docker::short_label`).
     pub name: String,
+    pub label: String,
     pub cpu: String,
     pub cpu_width: f64,
     pub cpu_level: &'static str,
@@ -1043,7 +1045,8 @@ fn proc_rows(m: &Metrics, sort: &str) -> (Vec<ProcRow>, usize) {
     let mut list: Vec<&ContainerUsage> = m.containers.iter().collect();
     match sort {
         "mem" => list.sort_by_key(|c| std::cmp::Reverse(c.mem_bytes)),
-        "name" => list.sort_by(|a, b| a.name.cmp(&b.name)),
+        // by what the table shows, not by the long container name behind it
+        "name" => list.sort_by_key(|c| c.label()),
         _ => list.sort_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct)),
     }
     let more = list.len().saturating_sub(PROC_ROWS);
@@ -1054,6 +1057,7 @@ fn proc_rows(m: &Metrics, sort: &str) -> (Vec<ProcRow>, usize) {
             let mem_pct = c.mem_bytes as f64 / m.mem_total.max(1) as f64 * 100.0;
             ProcRow {
                 name: c.name.clone(),
+                label: c.label(),
                 cpu: if c.cpu_pct < 10.0 {
                     format!("{:.1}%", c.cpu_pct)
                 } else {
@@ -1433,6 +1437,7 @@ mod page_tests {
                 name: n.into(),
                 cpu_pct: cpu,
                 mem_bytes: mem,
+                ..Default::default()
             });
         }
         let names = |s: &str| {
@@ -1473,6 +1478,7 @@ mod page_tests {
             name: "web".into(),
             cpu_pct: 1.0,
             mem_bytes: 1 << 20,
+            ..Default::default()
         });
         let alert = |severity, title: &str| crate::notify::Alert {
             severity,
@@ -1550,6 +1556,7 @@ mod page_tests {
             name: "web<1>".into(),
             cpu_pct: 1.5,
             mem_bytes: 50 << 20,
+            ..Default::default()
         });
         let html = build(&m, 1000, "1h", false).render().unwrap();
         assert!(html.contains("<polyline points=\"") && html.contains("30%"));
@@ -1611,6 +1618,7 @@ mod page_tests {
             name: name.into(),
             cpu_pct: cpu,
             mem_bytes: mem,
+            ..Default::default()
         };
         let mut m = Metrics::default();
         let t0 = 100 * 86400;
@@ -1640,6 +1648,7 @@ mod page_tests {
             name: "web".into(),
             cpu_pct: 2.0,
             mem_bytes: 10 << 20,
+            ..Default::default()
         });
         m.per
             .entry("web".into())
@@ -1658,5 +1667,27 @@ mod page_tests {
         let a = [sample(10, 10.0), sample(30, 30.0), sample(20, 20.0)];
         let avg = average(a.iter());
         assert_eq!((avg.t, avg.cpu, avg.rx), (30, 20.0, 2000.0));
+    }
+
+    #[test]
+    fn name_sort_follows_the_short_label_shown() {
+        let u = |name: &str, group: &str, service: &str| ContainerUsage {
+            name: name.into(),
+            group: group.into(),
+            service: service.into(),
+            ..Default::default()
+        };
+        let mut m = Metrics::default();
+        // sorted by long name, "wp · db" would come before "wp"; the table shows labels
+        m.containers.push(u("zz-plain", "", "zz-plain"));
+        m.containers.push(u("dockwren-wp-db-1", "wp", "db"));
+        m.containers.push(u("dockwren-wp-wp-1", "wp", "wp"));
+        m.containers.push(u("dockwren-aa-x-1", "aa", "x"));
+        let shown: Vec<String> = proc_rows(&m, "name")
+            .0
+            .into_iter()
+            .map(|r| r.label)
+            .collect();
+        assert_eq!(shown, ["aa · x", "wp", "wp · db", "zz-plain"]);
     }
 }
