@@ -70,6 +70,16 @@ fn zone_candidates(host: &str) -> Vec<String> {
         .collect()
 }
 
+/// Cloudflare API tokens are letters, digits, `-` and `_`. The token goes inside a quoted line of a
+/// curl config, where `"` ends the string and `\n` or `\r` become line breaks, so anything else
+/// is refused rather than escaped.
+pub fn valid_token(t: &str) -> bool {
+    !t.is_empty()
+        && t.len() <= 200
+        && t.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 /// Names of the domains the token can see (read-only).
 pub async fn zone_names(s: &Settings) -> Result<Vec<String>, String> {
     let api = Api {
@@ -139,6 +149,9 @@ impl Api {
     /// One Cloudflare API call through curl. The token goes in on stdin as a curl
     /// config, so it never shows up in the process list.
     async fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, String> {
+        if !valid_token(&self.token) {
+            return Err("the Cloudflare token has characters a token never has".into());
+        }
         let mut cmd = tokio::process::Command::new("curl");
         cmd.args([
             "-sS",
@@ -682,6 +695,15 @@ pub async fn unexpose(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_token_cannot_break_out_of_the_curl_config_line() {
+        assert!(valid_token("AbC-123_xyz"));
+        for bad in ["", "a b", "a\"b", "a\\nb", "a\nb", "a\rb", "a;b", "a=b"] {
+            assert!(!valid_token(bad), "{bad:?}");
+        }
+        assert!(!valid_token(&"a".repeat(201)));
+    }
 
     #[test]
     fn hostnames() {

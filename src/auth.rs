@@ -486,13 +486,37 @@ pub struct LoginForm {
     code: String,
 }
 
-/// The peer address, plus a proxy header if one is present (a hint only: clients can set it).
-fn source(info: Option<Extension<ConnectInfo<SocketAddr>>>, headers: &header::HeaderMap) -> String {
-    let peer = info.map_or_else(|| "unknown".to_string(), |c| c.0.0.ip().to_string());
-    let fwd = ["cf-connecting-ip", "x-forwarded-for"]
+/// Is a connection from this peer one a proxy of ours could make (Caddy or `cloudflared` on this
+/// machine or its Docker network)? Only then is `Cf-Connecting-Ip` / `X-Forwarded-For` believed:
+/// a client that reaches the panel directly could write anything in them, for instance an address
+/// already known, so that a sign-in from somewhere new raises no alert.
+fn proxy_peer(ip: std::net::IpAddr) -> bool {
+    match ip.to_canonical() {
+        std::net::IpAddr::V4(a) => a.is_loopback() || a.is_private() || a.is_link_local(),
+        std::net::IpAddr::V6(a) => a.is_loopback() || a.is_unique_local(),
+    }
+}
+
+/// What the proxy says the client's address is, when the peer may be a proxy.
+fn proxy_claim<'a>(
+    info: &Option<Extension<ConnectInfo<SocketAddr>>>,
+    headers: &'a header::HeaderMap,
+) -> Option<&'a str> {
+    let peer = info.as_ref()?.0.0.ip();
+    if !proxy_peer(peer) {
+        return None;
+    }
+    ["cf-connecting-ip", "x-forwarded-for"]
         .iter()
-        .find_map(|h| headers.get(*h).and_then(|v| v.to_str().ok()));
-    match fwd {
+        .find_map(|h| headers.get(*h).and_then(|v| v.to_str().ok()))
+}
+
+/// The peer address, plus the proxy's claim about the client when the peer is a proxy of ours.
+fn source(info: Option<Extension<ConnectInfo<SocketAddr>>>, headers: &header::HeaderMap) -> String {
+    let peer = info
+        .as_ref()
+        .map_or_else(|| "unknown".to_string(), |c| c.0.0.ip().to_string());
+    match proxy_claim(&info, headers) {
         Some(f) => format!(
             "from {peer} (proxy says {})",
             f.chars().take(60).collect::<String>()
@@ -501,15 +525,13 @@ fn source(info: Option<Extension<ConnectInfo<SocketAddr>>>, headers: &header::He
     }
 }
 
-/// Short address hint stored with a session: the proxy's client address when a proxy header
-/// is present (a hint only), otherwise the peer address.
+/// Short address hint stored with a session: the proxy's client address when the peer is a proxy
+/// of ours, otherwise the peer address.
 fn client_hint(
     info: &Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: &header::HeaderMap,
 ) -> String {
-    ["cf-connecting-ip", "x-forwarded-for"]
-        .iter()
-        .find_map(|h| headers.get(*h).and_then(|v| v.to_str().ok()))
+    proxy_claim(info, headers)
         .map(String::from)
         .or_else(|| info.as_ref().map(|c| c.0.0.ip().to_string()))
         .unwrap_or_default()
@@ -627,6 +649,39 @@ mod tests {
 
     fn temp_dir() -> PathBuf {
         std::env::temp_dir().join(format!("dockwren-auth-{}", generate_password()))
+    }
+
+    #[test]
+    fn a_proxy_header_is_believed_only_from_a_proxy_peer() {
+        let conn = |ip: &str| {
+            Some(Extension(ConnectInfo(SocketAddr::new(
+                ip.parse().unwrap(),
+                4000,
+            ))))
+        };
+        let mut h = header::HeaderMap::new();
+        h.insert("cf-connecting-ip", "203.0.113.7".parse().unwrap());
+        for proxy in [
+            "127.0.0.1",
+            "172.18.0.4",
+            "10.0.0.2",
+            "192.168.1.5",
+            "::1",
+            "fd00::2",
+            "::ffff:172.18.0.4",
+        ] {
+            assert_eq!(
+                source(conn(proxy), &h),
+                format!("from {proxy} (proxy says 203.0.113.7)")
+            );
+            assert_eq!(client_hint(&conn(proxy), &h), "203.0.113.7");
+        }
+        for direct in ["198.51.100.9", "100.64.0.3", "2001:db8::1"] {
+            assert_eq!(source(conn(direct), &h), format!("from {direct}"));
+            assert_eq!(client_hint(&conn(direct), &h), direct);
+        }
+        // No peer address at all: the claim cannot be checked, so it is not used.
+        assert_eq!(source(None, &h), "from unknown");
     }
 
     #[test]

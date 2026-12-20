@@ -24,8 +24,11 @@ Permissions-Policy on every response, plus HSTS when it is reached over HTTPS th
 Dependencies are audited with `cargo audit` on every change and weekly.
 
 Sessions last 12 hours and are stored hashed (never the raw cookie). Settings → Security lists the live
-sessions with the client address as the proxy reports it (a hint, not proof) and can end all but the
-current one; changing the password ends all of them.
+sessions with the client address as the proxy reports it (a hint, not proof: `Cf-Connecting-Ip` and
+`X-Forwarded-For` are believed only when the connection comes from this machine or a private network,
+where Caddy or `cloudflared` run; from any other address the real peer is shown, so a direct client
+cannot pass itself off as an address that is already known) and can end all but the current one;
+changing the password ends all of them.
 
 ## Updating the panel from Settings
 
@@ -136,4 +139,4 @@ The restore test (`dockwren restore-test`, or weekly when switched on) starts a 
 
 ## Third-party templates
 
-Templates from a git URL are pinned to one full commit hash, fetched without hooks, submodules or a checkout (only `manifest.toml`, `compose.yaml` and `icon.svg` are read), and shown for approval before they are stored. The same checks run from Settings and from the command line, on the text and on the file as Docker Compose resolves it. A stored copy that was edited, or that passed older rules, is checked again at the next start and left out of the catalog if it fails. They may not run commands in containers, reuse a built-in id, or use devices, extra privileges or long-form mounts. The checks are not a sandbox: an approved app still runs whatever its container images do, so only add sources you have read. Backups and restores run `tar` from the app's own image as root in a container without network that sees only the app's data folders, never its Compose file. For a host folder of an adopted stack it sees that folder alone, never its parent.
+Templates from a git URL are pinned to one full commit hash, fetched without hooks, submodules or a checkout (only `manifest.toml`, `compose.yaml` and `icon.svg` are read), and shown for approval before they are stored. The same checks run from Settings and from the command line, on the text and on the file as Docker Compose resolves it. A stored copy that was edited, or that passed older rules, is checked again at the next start and left out of the catalog if it fails. They may not run commands in containers, reuse a built-in id, or use devices, extra privileges or long-form mounts. The checks are not a sandbox: an approved app still runs whatever its container images do, so only add sources you have read. Backups and restores run `tar` from the app's own image as root in a container without network that sees only the app's data folders, never its Compose file, and with every Linux capability dropped except those needed to read and write files and keep their owner and mode (so a crafted archive cannot create a device node). For a host folder of an adopted stack it sees that folder alone, never its parent.

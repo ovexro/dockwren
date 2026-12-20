@@ -215,10 +215,7 @@ pub async fn cloudflare_connect(
             false,
             "Cloudflare is configured by the server environment; change it there.".to_string(),
         )
-    } else if token.is_empty()
-        || token.len() > 200
-        || token.chars().any(|c| c.is_whitespace() || c.is_control())
-    {
+    } else if !crate::public::valid_token(token) {
         (
             false,
             "That does not look like a token: paste only the token text, no spaces.".to_string(),
