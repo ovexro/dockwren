@@ -653,32 +653,38 @@ mod tests {
 
     #[test]
     fn a_proxy_header_is_believed_only_from_a_proxy_peer() {
-        let conn = |ip: &str| {
-            Some(Extension(ConnectInfo(SocketAddr::new(
-                ip.parse().unwrap(),
-                4000,
-            ))))
-        };
+        use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+        let conn = |ip: IpAddr| Some(Extension(ConnectInfo(SocketAddr::new(ip, 4000))));
+        let v4 = |o: [u8; 4]| IpAddr::V4(Ipv4Addr::from(o));
+        let v6 = |s: [u16; 8]| IpAddr::V6(Ipv6Addr::from(s));
         let mut h = header::HeaderMap::new();
         h.insert("cf-connecting-ip", "203.0.113.7".parse().unwrap());
-        for proxy in [
-            "127.0.0.1",
-            "172.18.0.4",
-            "10.0.0.2",
-            "192.168.1.5",
-            "::1",
-            "fd00::2",
-            "::ffff:172.18.0.4",
-        ] {
+        let proxies = [
+            v4([127, 0, 0, 1]),
+            v4([172, 18, 0, 4]),
+            v4([10, 0, 0, 2]),
+            v4([192, 168, 1, 5]),
+            v6([0, 0, 0, 0, 0, 0, 0, 1]),
+            v6([0xfd00, 0, 0, 0, 0, 0, 0, 2]),
+            // an IPv4 peer that arrives as an IPv4-mapped IPv6 address
+            v6([0, 0, 0, 0, 0, 0xffff, 0xac12, 4]),
+        ];
+        for proxy in proxies {
             assert_eq!(
                 source(conn(proxy), &h),
                 format!("from {proxy} (proxy says 203.0.113.7)")
             );
             assert_eq!(client_hint(&conn(proxy), &h), "203.0.113.7");
         }
-        for direct in ["198.51.100.9", "100.64.0.3", "2001:db8::1"] {
-            assert_eq!(source(conn(direct), &h), format!("from {direct}"));
-            assert_eq!(client_hint(&conn(direct), &h), direct);
+        // Public addresses, and the shared range Tailscale uses, are clients, not proxies.
+        let direct = [
+            v4([198, 51, 100, 9]),
+            v4([100, 64, 0, 3]),
+            v6([0x2001, 0xdb8, 0, 0, 0, 0, 0, 1]),
+        ];
+        for d in direct {
+            assert_eq!(source(conn(d), &h), format!("from {d}"));
+            assert_eq!(client_hint(&conn(d), &h), d.to_string());
         }
         // No peer address at all: the claim cannot be checked, so it is not used.
         assert_eq!(source(None, &h), "from unknown");
