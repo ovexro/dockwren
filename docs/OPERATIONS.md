@@ -64,6 +64,7 @@ Access to the Docker socket is equivalent to root on the host. Treat the panel a
 - Behind HTTPS, set `DOCKWREN_SECURE_COOKIE=1`.
 - An extra identity layer in front (for example Cloudflare Access or your proxy's auth) is
   recommended for anything reachable from the internet.
+- App names: the names `caddy` and anything starting with `rt-` are reserved for new apps. They would share a Compose project with the Direct HTTPS proxy (`dockwren-caddy`) or with the throwaway copy of the weekly restore test (`dockwren-rt-<app>`), whose clean-up removes a project's containers. An app that already has such a name keeps working; the restore test skips the app whose test copy would collide.
 - Wrong passwords and codes are limited per address (an IPv6 address as its /64), and from a signed-in session per session: 5 attempts in 5 minutes lock that address or session for 60 seconds, each next lock twice as long (up to an hour), forgotten after a day without one. Addresses that never signed in successfully also share one bucket (5 attempts in 5 minutes for all of them together, locks up to 10 minutes), so guessing from many addresses is no faster, while an address that has signed in before is not held up by strangers. The count is by the address the proxy reports only when the connection comes from this machine or a private network (see SECURITY.md). An open session, or `dockwren` on the server, still works during a lock.
 - State files in `DOCKWREN_DATA` are private (0600); sessions are stored as SHA-256 hashes.
 

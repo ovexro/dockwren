@@ -27,6 +27,21 @@ pub fn valid_name(n: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// Names that begin with this are the throwaway copies of the restore test (`rt-<app>`, Compose
+/// project `dockwren-rt-<app>`); a real app with such a name would share its project and lose
+/// containers and volumes to the test's clean-up.
+pub const TEST_PREFIX: &str = "rt-";
+
+/// Compose project of the Direct HTTPS proxy is `dockwren-caddy`; an app of that name would share it.
+const CADDY_NAME: &str = "caddy";
+
+/// A name a NEW app may take: [`valid_name`], and not one reserved for restore-test copies or for
+/// the Direct HTTPS proxy (an app with such a name would share its Compose project, and the
+/// other's `down` or `up` would reach the app's containers).
+pub fn valid_new_name(n: &str) -> bool {
+    valid_name(n) && !n.starts_with(TEST_PREFIX) && n != CADDY_NAME
+}
+
 /// File in an adopted instance's directory holding the Compose project name the containers
 /// already run under. It is not part of `state.toml` on purpose: clones and restore tests
 /// copy that file, and a copy must never drive the original's containers.
@@ -146,8 +161,10 @@ pub fn prepare_with(
         .get("INSTANCE_NAME")
         .ok_or("INSTANCE_NAME missing")?
         .clone();
-    if !valid_name(&name) {
-        return Err(format!("invalid instance name {name:?}"));
+    if !valid_new_name(&name) {
+        return Err(format!(
+            "invalid instance name {name:?} (rt- names and caddy are reserved)"
+        ));
     }
     let dir = root.join(&name);
     std::fs::create_dir_all(root).map_err(|e| format!("{}: {e}", root.display()))?;

@@ -19,8 +19,8 @@ pub async fn run(
     snap: Option<&str>,
     log: &mut (dyn FnMut(&str) + Send),
 ) -> Result<String, String> {
-    if !runner::valid_name(new_name) {
-        return Err("the new name must be 2 to 31 characters: lower-case letters, digits and hyphens, starting with a letter".into());
+    if !runner::valid_new_name(new_name) {
+        return Err("the new name must be 2 to 31 characters: lower-case letters, digits and hyphens, starting with a letter, and not rt-... or caddy (reserved)".into());
     }
     let instances = data_dir.join("instances");
     let dir = instances.join(new_name);

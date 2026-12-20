@@ -117,6 +117,19 @@ pub async fn run(
     t: &Template,
     log: &mut (dyn FnMut(&str) + Send),
 ) -> Result<Option<String>, String> {
+    // The copy is named `rt-<app>`, so its Compose project is `dockwren-rt-<app>`. A real app of that
+    // name would share the project, and the clean-up (`down -v`) would reach its containers.
+    if data_dir
+        .join("instances")
+        .join(test_name(&live.name))
+        .exists()
+    {
+        log(&format!(
+            "skipped: an app named {} exists; rt- names are reserved for restore tests, rename it",
+            test_name(&live.name)
+        ));
+        return Ok(None);
+    }
     if !t.manifest.lan_ports.is_empty() {
         log("skipped: this app uses fixed network ports that a second copy would clash with");
         return Ok(None);
@@ -252,6 +265,50 @@ mod tests {
             assert!(runner::valid_name(&t), "{t}");
             assert_ne!(t, n);
         }
+    }
+
+    /// A real app called `rt-foo` must never be touched by the restore test of `foo`: its Compose
+    /// project would be the same, and the clean-up removes a project's containers and volumes.
+    #[tokio::test]
+    async fn a_real_app_named_like_the_test_copy_is_left_alone() {
+        let d =
+            std::env::temp_dir().join(format!("dockwren-rt-{}", crate::auth::generate_password()));
+        std::fs::create_dir_all(d.join("instances/rt-foo")).unwrap();
+        std::fs::write(d.join("instances/rt-foo/keep"), "mine").unwrap();
+        let t = crate::template::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/custom"))
+            .unwrap();
+        let live = Instance {
+            name: "foo".into(),
+            dir: d.join("instances/foo"),
+        };
+        let mut lines = Vec::new();
+        let r = run(&d, &live, &t, &mut |l: &str| lines.push(l.to_string())).await;
+        assert_eq!(r, Ok(None));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("rt-foo") && l.contains("reserved"))
+        );
+        assert_eq!(
+            std::fs::read_to_string(d.join("instances/rt-foo/keep")).unwrap(),
+            "mine"
+        );
+        assert!(!root(&d).join("rt-foo").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn new_apps_cannot_take_the_names_of_test_copies() {
+        for ok in ["foo", "rtfoo", "a-rt-b", "rt"] {
+            assert!(runner::valid_new_name(ok), "{ok}");
+        }
+        for bad in ["rt-foo", "rt-", "Rt-foo", "", "a", "caddy"] {
+            assert!(!runner::valid_new_name(bad), "{bad}");
+        }
+        // Every name the test itself uses is a valid existing name but never a valid new one.
+        assert!(
+            runner::valid_name(&test_name("foo")) && !runner::valid_new_name(&test_name("foo"))
+        );
     }
 
     #[test]

@@ -196,8 +196,8 @@ pub async fn adopt(
     name: &str,
 ) -> Result<crate::runner::Instance, String> {
     use crate::runner;
-    if !runner::valid_name(name) {
-        return Err("Name: lower-case letters, digits and hyphens, starting with a letter".into());
+    if !runner::valid_new_name(name) {
+        return Err("Name: lower-case letters, digits and hyphens, starting with a letter, and not rt-... or caddy (reserved)".into());
     }
     if !runner::valid_project(project) {
         return Err("unusable project name".into());
