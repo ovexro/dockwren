@@ -17,7 +17,7 @@
   <form id="channels-form" hx-post="/settings/channels" hx-target="#channels" hx-swap="outerHTML" autocomplete="off">
     <div class="card-grid">
     <div class="card">
-      <h4>ntfy {% if has_ntfy %}<span class="st" data-state="running">on</span>{% else %}<span class="st" data-state="exited">off</span>{% endif %}</h4>
+      <h4>ntfy <span class="h-badge">{% if has_ntfy %}<span class="st" data-state="running">on</span>{% else %}<span class="st" data-state="exited">off</span>{% endif %}</span></h4>
     <p><label>ntfy server
       <input type="text" name="ntfy_server" value="{{ ntfy_server }}" placeholder="https://ntfy.sh" spellcheck="false"></label></p>
     <p><label>ntfy topic
@@ -28,7 +28,7 @@
       {% if has_ntfy %}<button type="button" hx-post="/settings/channels/ntfy/remove" hx-params="none" hx-target="#channels" hx-swap="outerHTML" hx-confirm="Stop sending to ntfy and forget its settings?">Remove ntfy</button>{% endif %}
     </div>
     <div class="card">
-      <h4>Telegram {% if has_telegram %}<span class="st" data-state="running">on</span>{% else %}<span class="st" data-state="exited">off</span>{% endif %}</h4>
+      <h4>Telegram <span class="h-badge">{% if has_telegram %}<span class="st" data-state="running">on</span>{% else %}<span class="st" data-state="exited">off</span>{% endif %}</span></h4>
     <p><label>Telegram bot token
       <input type="password" name="telegram_token" autocomplete="off" spellcheck="false" placeholder="{% if has_telegram %}saved, leave empty to keep{% else %}123456789:ABC-def…  (from @BotFather){% endif %}"></label></p>
     <p><label>Telegram chat id or @channel
@@ -37,7 +37,7 @@
       {% if has_telegram %}<button type="button" hx-post="/settings/channels/telegram/remove" hx-params="none" hx-target="#channels" hx-swap="outerHTML" hx-confirm="Stop sending to Telegram and forget the bot token?">Remove Telegram</button>{% endif %}
     </div>
     <div class="card">
-      <h4>Webhook {% if has_webhook %}<span class="st" data-state="running">on</span>{% else %}<span class="st" data-state="exited">off</span>{% endif %}</h4>
+      <h4>Webhook <span class="h-badge">{% if has_webhook %}<span class="st" data-state="running">on</span>{% else %}<span class="st" data-state="exited">off</span>{% endif %}</span></h4>
     <p><label>Webhook address
       <input type="password" name="webhook_url" autocomplete="off" spellcheck="false" placeholder="{% if has_webhook %}saved ({{ webhook_host }}), leave empty to keep{% else %}https://…{% endif %}"></label>
       <small>Dockwren sends a JSON POST with <code>title</code>, <code>body</code>, <code>severity</code>, <code>kind</code>, <code>link</code>, <code>ts</code>, <code>state</code> (alert, cleared or missed), <code>since</code>, <code>cleared_at</code>, plus <code>text</code> and <code>content</code> (what Slack and Discord read).</small></p>

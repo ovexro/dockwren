@@ -75,9 +75,10 @@ td button + button, li button + button { margin-left: .35rem; }
 
 /* Forms */
 label { display: block; font-weight: 600; font-size: var(--fs-md); }
-input, select, textarea { display: block; width: 100%; max-width: 28rem; margin-top: .25rem; padding: .5rem .7rem; font: inherit;
+input, select, textarea { display: block; width: 100%; max-width: 28rem; margin-top: .25rem; padding: .5rem .7rem; font: inherit; font-size: var(--fs-md);
   font-weight: 400; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+select { min-height: 2.525rem; }  /* as tall as a text field (40.4px), so a select beside an input lines up */
 input[type=radio] { display: inline-block; width: auto; margin: 0 .5rem 0 0; }
 #restore label { font-weight: 400; margin: .45rem 0; }
 #restore form button { margin-top: .75rem; }
@@ -151,7 +152,7 @@ details.more > summary::after { content: " \25BE"; }
 .row input[type=checkbox], .row input[type=radio] { width: auto; }
 fieldset.row { display: flex; }
 
-h2:has(> .h-badge) { display: flex; align-items: center; gap: .5rem; }
+:is(h2, h3, h4):has(> .h-badge) { display: flex; align-items: center; gap: .5rem; }
 .h-badge { display: inline-flex; align-items: center; font-size: var(--fs-md); font-weight: 400; color: var(--muted); }  /* a status next to a title, not a second title */
 
 /* Helpers that replaced inline styles (the CSP and one place to look) */
@@ -191,7 +192,12 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .tile strong { font-size: 1.6rem; font-weight: 600; }
 .tile small { overflow-wrap: anywhere; }
 .tile.warn { border-color: var(--bad); }
-.warnings { list-style: none; margin: .75rem 0; padding: .6rem .9rem; border: 1px solid var(--bad); border-radius: var(--r); color: var(--bad); }
+/* One look for messages: alerts red, status notes neutral, both in a box; empty ones take no room */
+.warnings, :is(p, div)[role=alert]:not(:empty), :is(p, div)[role=status]:not(:empty, .muted) { padding: .6rem .9rem; border: 1px solid var(--border); border-radius: var(--r); }
+.warnings, :is(p, div)[role=alert]:not(:empty) { border-color: var(--bad); color: var(--bad); }
+:is(p, div)[role=status]:not(:empty, .muted) { background: var(--surface); }
+.warnings { list-style: none; margin: .75rem 0; }
+.warnings li + li { margin-top: .3rem; }
 /* Containers: one card per app, rows inside it are flat and open on click */
 .clist { display: grid; }
 .cgroup { margin-bottom: .75rem; }

@@ -26,8 +26,10 @@ main { max-width: 64rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 h1 { font-size: 1.75rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
 h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; padding-bottom: .4rem; border-bottom: 1px solid var(--border); }
 h3 { font-size: 1rem; margin: 0 0 .75rem; }
+h4 { font-size: var(--fs-lg); margin: 1rem 0 .5rem; }  /* h2 1.1rem > h3 1rem > h4 .95rem: a visible order, and no browser-default margins */
 p { margin: .5rem 0; }
 small, .muted { color: var(--muted); }
+small { font-size: var(--fs-sm); }  /* one size for small text (was the browser's 13.3px here and .8rem in forms) */
 code, pre { font-family: var(--mono); font-size: var(--fs-md); }
 code { background: var(--code-bg); padding: .1em .35em; border-radius: var(--r-xs); }
 pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--r); padding: var(--pad-card);
