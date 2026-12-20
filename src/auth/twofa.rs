@@ -180,6 +180,13 @@ pub struct CodeForm {
     code: String,
 }
 
+#[cfg(test)]
+impl CodeForm {
+    pub(super) fn new(code: String) -> Self {
+        Self { code }
+    }
+}
+
 pub async fn enable(State(auth): State<SharedAuth>, Form(f): Form<CodeForm>) -> Html<String> {
     let Some(secret) = auth.pending.lock().unwrap().clone() else {
         return render(&auth, None, Vec::new(), Some("Start the setup again."));
@@ -212,11 +219,20 @@ pub async fn turn_off(State(auth): State<SharedAuth>, Form(f): Form<CodeForm>) -
     if !auth.totp_enabled() {
         return render(&auth, None, Vec::new(), None);
     }
-    // Needs a current code or a recovery code, so a stolen session alone cannot remove it.
+    // Needs a current code or a recovery code, so a stolen session alone cannot remove it. The
+    // guess shares the sign-in limit; without it a 6-digit code could be tried until it fits.
+    if !auth.begin_attempt() {
+        return render(
+            &auth,
+            None,
+            Vec::new(),
+            Some("Too many attempts. Try again in a minute."),
+        );
+    }
     if !auth.second_factor_ok(&f.code) {
-        auth.record_failure();
         return render(&auth, None, Vec::new(), Some("That code is not right."));
     }
+    auth.record_success();
     if let Some(path) = auth.file(SECRET_FILE) {
         let _ = fs::remove_file(path);
     }

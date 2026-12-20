@@ -259,29 +259,39 @@ impl Auth {
             .is_ok()
     }
 
-    /// Returns true if logins are currently locked out.
-    fn locked(&self) -> bool {
-        let limiter = self.limiter.lock().unwrap();
-        limiter.locked_until.is_some_and(|t| Instant::now() < t)
-    }
-
-    fn record_failure(&self) {
+    /// Counts one sign-in or second-factor attempt BEFORE it is checked, and says whether it may go
+    /// ahead. Counting after the (slow) check would let any number of parallel requests pass the
+    /// limit before the first failure was written down. The sixth attempt in a window is refused and
+    /// starts the lockout; `record_success` clears the count, `refund_attempt` takes one back.
+    fn begin_attempt(&self) -> bool {
         let now = Instant::now();
         let mut l = self.limiter.lock().unwrap();
+        if l.locked_until.is_some_and(|t| now < t) {
+            return false;
+        }
         if l.window_start
             .is_none_or(|s| now.duration_since(s) > FAILURE_WINDOW)
         {
             l.window_start = Some(now);
             l.failures = 0;
         }
-        l.failures += 1;
         if l.failures >= MAX_FAILURES {
             l.locked_until = Some(now + LOCKOUT);
             l.failures = 0;
             l.window_start = None;
             drop(l);
             crate::signin::lockout();
+            return false;
         }
+        l.failures += 1;
+        true
+    }
+
+    /// Takes back an attempt that turned out to be a step of a sign-in that is still going (the
+    /// right password, waiting for the passkey), not a failure.
+    fn refund_attempt(&self) {
+        let mut l = self.limiter.lock().unwrap();
+        l.failures = l.failures.saturating_sub(1);
     }
 
     fn record_success(&self) {
@@ -376,7 +386,7 @@ impl Auth {
     /// Password (and TOTP/recovery code when 2FA is on) check for sensitive actions,
     /// sharing the login rate limit.
     pub async fn reauth(self: &Arc<Self>, password: String, code: &str) -> bool {
-        if self.locked() {
+        if !self.begin_attempt() {
             return false;
         }
         let me = Arc::clone(self);
@@ -387,7 +397,6 @@ impl Auth {
             self.record_success();
             true
         } else {
-            self.record_failure();
             false
         }
     }
@@ -522,7 +531,7 @@ pub async fn login_submit(
 ) -> Response {
     let hint = client_hint(&info, &headers);
     let src = source(info, &headers);
-    if auth.locked() {
+    if !auth.begin_attempt() {
         crate::audit::record("login.locked", &src);
         return login_page(
             StatusCode::TOO_MANY_REQUESTS,
@@ -548,11 +557,11 @@ pub async fn login_submit(
             &format!("{src} (right password, passkey not confirmed yet)"),
         );
         let (pending, _) = auth.login_challenge(&rp);
+        auth.refund_attempt();
         return passkey::passkey_login_page(&auth, &pending, None);
     }
     // One message for a wrong password and a wrong code, so it does not say which one it was.
     if !ok || !auth.second_factor_ok(&code) {
-        auth.record_failure();
         crate::audit::record("login.failed", &src);
         return login_page(StatusCode::UNAUTHORIZED, Some("Wrong password or code."));
     }
@@ -748,6 +757,57 @@ mod tests {
         assert!(!auth.second_factor_ok("000000") || code == "000000");
         assert!(auth.second_factor_ok(&code));
         assert!(!auth.second_factor_ok(&code), "same code twice");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Turning 2FA off asks for a code so a stolen session alone cannot do it; that guess must
+    /// share the sign-in lockout, or a 6-digit code can simply be tried until it fits.
+    #[tokio::test]
+    async fn turning_two_factor_off_obeys_the_lockout() {
+        let (auth, secret, _, dir) = auth_with_2fa();
+        let off = |code: String| {
+            let a = Arc::clone(&auth);
+            async move { twofa::turn_off(State(a), Form(twofa::CodeForm::new(code))).await }
+        };
+        for _ in 0..MAX_FAILURES {
+            let _ = off("abcdef".into()).await;
+        }
+        // A right code right after the lockout began must not count.
+        let _ = off(crate::totp::code_at(&secret, now_unix())).await;
+        assert!(auth.totp_enabled(), "a locked-out guess switched 2FA off");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Many requests sent at once must not all get past the lockout before the first failure is
+    /// counted: the attempt is counted before the slow password check, not after it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn parallel_wrong_passwords_are_cut_off_at_the_limit() {
+        let dir = temp_dir();
+        load_or_create(&dir).unwrap();
+        let auth = Arc::new(Auth::open(&dir, false).unwrap());
+        let mut tasks = Vec::new();
+        for _ in 0..40 {
+            let a = Arc::clone(&auth);
+            tasks.push(tokio::spawn(async move {
+                let form = LoginForm {
+                    password: "not the password".into(),
+                    code: String::new(),
+                };
+                login_submit(State(a), None, header::HeaderMap::new(), Form(form))
+                    .await
+                    .status()
+            }));
+        }
+        let mut checked = 0;
+        for t in tasks {
+            if t.await.unwrap() == StatusCode::UNAUTHORIZED {
+                checked += 1;
+            }
+        }
+        assert_eq!(
+            checked, MAX_FAILURES as usize,
+            "only the first {MAX_FAILURES} guesses may be checked"
+        );
         let _ = fs::remove_dir_all(dir);
     }
 

@@ -438,7 +438,7 @@ pub async fn login_passkey(
     let fail = |status: StatusCode, msg: &str| {
         (status, Json(json!({"ok": false, "error": msg}))).into_response()
     };
-    if auth.locked() {
+    if !auth.begin_attempt() {
         crate::audit::record("login.locked", &src);
         return fail(
             StatusCode::TOO_MANY_REQUESTS,
@@ -446,13 +446,13 @@ pub async fn login_passkey(
         );
     }
     let Some((_, host_port)) = host_of(&headers) else {
+        auth.refund_attempt();
         return fail(
             StatusCode::BAD_REQUEST,
             "Open the panel through its hostname.",
         );
     };
     if let Err(msg) = auth.verify_login_assertion(&a, &host_port) {
-        auth.record_failure();
         crate::audit::record("login.failed", &format!("{src} (passkey)"));
         return fail(StatusCode::UNAUTHORIZED, msg);
     }
@@ -481,7 +481,7 @@ pub async fn login_code(
 ) -> Response {
     let hint = client_hint(&info, &headers);
     let src = source(info, &headers);
-    if auth.locked() {
+    if !auth.begin_attempt() {
         crate::audit::record("login.locked", &src);
         return login_page(
             StatusCode::TOO_MANY_REQUESTS,
@@ -489,10 +489,10 @@ pub async fn login_code(
         );
     }
     if !auth.login_pending_ok(&f.pending) {
+        auth.refund_attempt();
         return Redirect::to("/login").into_response();
     }
     if f.code.trim().is_empty() || !auth.second_factor_ok(&f.code) {
-        auth.record_failure();
         crate::audit::record("login.failed", &src);
         return passkey_login_page(&auth, &f.pending, Some("That code is not right."));
     }
@@ -649,6 +649,7 @@ pub async fn register(
             .into_response()
     };
     let Some((_, host_port)) = host_of(&headers) else {
+        auth.refund_attempt();
         return fail("Open the panel through its hostname.");
     };
     let Some(p) = auth.pending(&r.pending, Kind::Register) else {
@@ -712,9 +713,17 @@ pub async fn remove(
     headers: header::HeaderMap,
     Form(f): Form<Remove>,
 ) -> Html<String> {
-    // Needs a current code or a recovery code, so a stolen session alone cannot remove it.
+    // Needs a current code or a recovery code, so a stolen session alone cannot remove it. The
+    // guess shares the sign-in limit; without it a code could be tried until it fits.
+    if !auth.begin_attempt() {
+        return Html(render(
+            &auth,
+            &headers,
+            Vec::new(),
+            Some("Too many attempts. Try again in a minute."),
+        ));
+    }
     if !auth.second_factor_ok(&f.code) {
-        auth.record_failure();
         return Html(render(
             &auth,
             &headers,
@@ -722,6 +731,7 @@ pub async fn remove(
             Some("That code is not right."),
         ));
     }
+    auth.record_success();
     let mut list = auth.all_passkeys();
     let before = list.len();
     list.retain(|k| k.id != f.id);
