@@ -115,7 +115,8 @@ pub async fn verify(
         log(&format!("reading {file} end to end"));
         let archive = std::fs::File::open(snap.join(&file)).map_err(|e| format!("{file}: {e}"))?;
         let image = helper_image(inst).await?;
-        let out = docker_cmd(inst)
+        // Streamed and counted line by line: a volume with millions of files must not be held in memory.
+        let mut child = docker_cmd(inst)
             .args([
                 "run",
                 "--rm",
@@ -131,15 +132,27 @@ pub async fn verify(
             .stdin(std::process::Stdio::from(archive))
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
-            .output()
-            .await
+            .spawn()
             .map_err(|e| format!("cannot run docker: {e}"))?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
+        let mut lines = tokio::io::BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
+        let mut count = 0u64;
+        while lines
+            .next_line()
+            .await
+            .map_err(|e| format!("tar: {e}"))?
+            .is_some()
+        {
+            count += 1;
+        }
+        let mut err = String::new();
+        if let Some(mut e) = child.stderr.take() {
+            let _ = e.read_to_string(&mut err).await;
+        }
+        let status = child.wait().await.map_err(|e| format!("docker: {e}"))?;
+        if !status.success() {
             let tail: Vec<&str> = err.lines().take(3).collect();
             return Err(format!("{file} is damaged: {}", tail.join("; ")));
         }
-        let count = out.stdout.iter().filter(|&&b| b == b'\n').count();
         log(&format!("{file} ok ({count} entries)"));
     }
     let now = std::time::SystemTime::now()
