@@ -156,15 +156,18 @@ pub fn lint_model_with(
                 ));
             }
         }
-        if svc
-            .get("image")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .is_empty()
-        {
+        let image = svc.get("image").and_then(Value::as_str).unwrap_or("");
+        if image.is_empty() {
             return Err(format!(
                 "service {name}: needs an image (build is not supported)"
             ));
+        }
+        // Compose 2.26 accepts `image: --privileged` and prints it as an image name. Dockwren's
+        // helpers pass image names to `docker run` and `docker image inspect` as arguments, so a
+        // name that starts with a dash would be read as a flag (today every helper's next
+        // argument makes Docker refuse it; a name like that is never a real image).
+        if image.starts_with('-') || image.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(format!("service {name}: \"{image}\" is not an image name"));
         }
         for p in svc
             .get("ports")
@@ -627,6 +630,20 @@ mod tests {
         let mut m = svc(json!({}));
         m["networks"]["m"] = json!({"name": "m", "driver": "macvlan"});
         assert!(lint(m).is_err());
+    }
+
+    #[test]
+    fn image_names_cannot_pose_as_docker_flags() {
+        for bad in ["--privileged", "-v", "--volume=/:/h", "nginx 1", "a\tb"] {
+            let mut m = svc(json!({}));
+            m["services"]["web"]["image"] = json!(bad);
+            assert!(lint(m).unwrap_err().contains("not an image name"), "{bad}");
+        }
+        for ok in ["nginx:1", "ghcr.io/a/b:v1", "a/b@sha256:abc"] {
+            let mut m = svc(json!({}));
+            m["services"]["web"]["image"] = json!(ok);
+            assert_eq!(lint(m), Ok(()), "{ok}");
+        }
     }
 
     #[test]
