@@ -132,6 +132,13 @@ pub async fn restore(
     }
     if !paths.is_empty() {
         log("extracting files");
+        // The helper sees only these folders, so they must exist first; tar sets owner and mode.
+        for top in paths.iter().filter_map(|p| p.split('/').next()) {
+            if let Err(e) = std::fs::create_dir_all(dir.join(top)) {
+                undo(&moved);
+                return Err(format!("cannot create {top}: {e}"));
+            }
+        }
         let archive = std::fs::File::open(snap.join("files.tar.gz"))
             .map_err(|e| format!("files.tar.gz: {e}"))?;
         let out = docker_cmd(inst)
@@ -146,8 +153,7 @@ pub async fn restore(
                 "--entrypoint",
                 "tar",
             ])
-            .arg("-v")
-            .arg(format!("{}:/dst", dir.display()))
+            .args(data_mounts(&dir, &paths, "/dst", false))
             .args([image.as_str(), "--numeric-owner", "-xzf", "-", "-C", "/dst"])
             .stdin(std::process::Stdio::from(archive))
             .stdout(std::process::Stdio::null())

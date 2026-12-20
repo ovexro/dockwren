@@ -822,6 +822,10 @@ pub fn validate(m: &Manifest, compose: &str) -> Result<(), String> {
                 "backup path {p:?} must be relative and inside the instance"
             ));
         }
+        // The path becomes part of a `docker run -v` argument.
+        if p.chars().any(|c| c == ':' || c.is_control()) {
+            return Err(format!("backup path {p:?} has a character it cannot use"));
+        }
     }
 
     // Variable references in post_start commands and health tests.
@@ -1336,8 +1340,10 @@ mod tests {
 
     #[test]
     fn rejects_bad_backup_paths_and_short_secrets() {
-        let m = manifest("[backup]\npaths=[\"../etc\"]\n");
-        assert!(validate(&m, OK).is_err());
+        for bad in ["../etc", "data:/x"] {
+            let m = manifest(&format!("[backup]\npaths=[{bad:?}]\n"));
+            assert!(validate(&m, OK).is_err(), "{bad}");
+        }
         let m = manifest("[[secrets]]\nkey=\"S\"\nkind=\"password\"\nlength=8\n");
         assert!(validate(&m, OK).is_err());
     }

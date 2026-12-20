@@ -31,6 +31,9 @@ pub async fn snapshot_keep(
                 inst.dir.display()
             ));
         }
+        if !inst.dir.join(p).is_dir() {
+            return Err(format!("backup path {p} is not a folder"));
+        }
     }
     let parent = backups_root.join(&inst.name);
     std::fs::DirBuilder::new()
@@ -130,8 +133,7 @@ pub async fn snapshot_keep(
                 "--entrypoint",
                 "tar",
             ])
-            .arg("-v")
-            .arg(format!("{}:/src:ro", dir.display()))
+            .args(data_mounts(&dir, &paths, "/src", true))
             .args(["-w", "/src", &image, "--numeric-owner", "-czf", "-", "--"])
             .args(&paths)
             .stdout(std::process::Stdio::from(archive))
@@ -198,30 +200,9 @@ async fn prune_as_root(backups_root: &Path, inst: &Instance, keep: usize) -> Res
         let Some(n) = p.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        let out = docker_cmd(inst)
-            .args([
-                "run",
-                "--rm",
-                "--network",
-                "none",
-                "--user",
-                "0",
-                "--entrypoint",
-                "rm",
-            ])
-            .arg("-v")
-            .arg(format!("{}:/w", dir.display()))
-            .args([image.as_str(), "-rf", "--"])
-            .arg(format!("/w/{n}"))
-            .output()
+        remove_as_root(inst, &image, &dir.join(n))
             .await
-            .map_err(|e| format!("cannot run docker: {e}"))?;
-        if !out.status.success() {
-            return Err(format!(
-                "removing snapshot {n}: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
+            .map_err(|e| format!("removing snapshot {n}: {e}"))?;
     }
     Ok(())
 }

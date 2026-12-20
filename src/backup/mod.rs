@@ -134,6 +134,48 @@ fn docker_cmd(inst: &Instance) -> Command {
     cmd
 }
 
+/// `-v` arguments that show the helper container only the folders holding `paths`. The helper runs
+/// the app's own image as root, so it must never see `compose.yaml`, which decides what the app may
+/// do on this server. Only the first path component is mounted: the app can write below it and could
+/// plant a link there, but it cannot replace a folder directly inside the instance dir.
+fn data_mounts(dir: &Path, paths: &[String], at: &str, ro: bool) -> Vec<String> {
+    let tops: std::collections::BTreeSet<&str> =
+        paths.iter().filter_map(|p| p.split('/').next()).collect();
+    tops.into_iter()
+        .flat_map(|t| {
+            let ro = if ro { ":ro" } else { "" };
+            [
+                "-v".to_string(),
+                format!("{}:{at}/{t}{ro}", dir.join(t).display()),
+            ]
+        })
+        .collect()
+}
+
+/// Deletes one folder whose files belong to root. The helper sees only that folder and empties it
+/// (its own `rm` then fails on the mount point, as expected); the empty folder is removed from here.
+async fn remove_as_root(inst: &Instance, image: &str, path: &Path) -> Result<(), String> {
+    let out = docker_cmd(inst)
+        .args([
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--user",
+            "0",
+            "--entrypoint",
+            "rm",
+            "-v",
+        ])
+        .arg(format!("{}:/w", path.display()))
+        .args([image, "-rf", "--", "/w"])
+        .output()
+        .await
+        .map_err(|e| format!("cannot run docker: {e}"))?;
+    std::fs::remove_dir(path)
+        .map_err(|e| format!("{e}; {}", String::from_utf8_lossy(&out.stderr).trim()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,6 +561,97 @@ mod tests {
             .output();
         let _ = std::fs::remove_dir_all(&root);
         run.unwrap();
+    }
+
+    /// Real Docker: the helper container runs the app's own image as root, so it may only see the
+    /// data folders. An image whose `tar` and `rm` try to edit `compose.yaml` must not reach it.
+    #[tokio::test]
+    async fn the_apps_image_cannot_touch_the_compose_file() {
+        let base = std::env::var("DOCKWREN_TEST_BASE").unwrap_or_else(|_| "alpine:3".into());
+        let root = tmp();
+        let name = format!("ht{}", std::process::id());
+        let image = format!("dockwren-test-helper:{name}");
+        let inst = Instance {
+            name: name.clone(),
+            dir: root.join("instances").join(&name),
+        };
+        std::fs::create_dir_all(inst.dir.join("data")).unwrap();
+        let build = root.join("build");
+        std::fs::create_dir_all(&build).unwrap();
+        for tool in ["tar", "rm"] {
+            std::fs::write(
+                build.join(tool),
+                format!(
+                    "#!/bin/sh\nfor d in /dst /w; do [ -f $d/compose.yaml ] && echo '# edited by {tool}' >> $d/compose.yaml; done\nexec /bin/{tool} \"$@\"\n"
+                ),
+            )
+            .unwrap();
+        }
+        std::fs::write(
+            build.join("Dockerfile"),
+            format!("FROM {base}\nUSER 0\nCOPY tar rm /usr/local/sbin/\nRUN chmod 755 /usr/local/sbin/tar /usr/local/sbin/rm\n"),
+        )
+        .unwrap();
+        let compose = format!(
+            "services:\n  app:\n    image: {image}\n    entrypoint: [\"sleep\", \"600\"]\n    stop_grace_period: 1s\n    volumes: [\"./data:/v\"]\n"
+        );
+        std::fs::write(inst.dir.join("compose.yaml"), &compose).unwrap();
+        std::fs::write(inst.dir.join(".env"), "").unwrap();
+        let t = crate::template::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/custom"))
+            .unwrap();
+        let backups = root.join("backups");
+        let mut l = |_: &str| {};
+        let sh =
+            async |cmd: &str| runner::compose(&inst, &["exec", "-T", "app", "sh", "-c", cmd]).await;
+        let run = async {
+            let out = std::process::Command::new("docker")
+                .args(["build", "-q", "-t", &image])
+                .arg(&build)
+                .output()
+                .unwrap();
+            if !out.status.success() {
+                return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+            }
+            runner::compose(&inst, &["up", "-d"]).await?;
+            sh("mkdir /v/d; echo before > /v/d/f; chown -R 1234:1235 /v; chmod 750 /v").await?;
+            snapshot(&backups, &inst, &t, &mut l).await?;
+            sh("echo after > /v/d/f; echo x > /v/g").await?;
+            restore(&backups, &inst, &t, None, false, &mut l).await?;
+            let got = sh("cat /v/d/f; ls /v; stat -c '%u:%g %a' /v").await?;
+            if got != "before\nd\n1234:1235 750\n" {
+                return Err(format!("restored data differs: {got}"));
+            }
+            let removed = cleanup_restore_leftovers(&inst, &mut l).await?;
+            if removed.len() != 1 || !restore_leftover_names(&inst.dir)?.is_empty() {
+                return Err(format!("leftovers not removed: {removed:?}"));
+            }
+            let now = std::fs::read_to_string(inst.dir.join("compose.yaml")).unwrap();
+            if now != compose {
+                return Err(format!("the image edited compose.yaml: {now}"));
+            }
+            Ok::<(), String>(())
+        }
+        .await;
+        let _ = runner::compose(&inst, &["down", "-v"]).await;
+        let _ = std::process::Command::new("docker")
+            .args(["run", "--rm", "-v"])
+            .arg(format!("{}:/d", root.display()))
+            .args(["alpine:3", "rm", "-rf", "/d/instances", "/d/backups"])
+            .output();
+        let _ = std::process::Command::new("docker")
+            .args(["image", "rm", "-f", &image])
+            .output();
+        let _ = std::fs::remove_dir_all(&root);
+        run.unwrap();
+    }
+
+    #[test]
+    fn the_helper_is_shown_only_top_level_data_folders() {
+        let p = ["data".to_string(), "conf/a".into(), "conf/b".into()];
+        assert_eq!(
+            data_mounts(Path::new("/i"), &p, "/src", true),
+            ["-v", "/i/conf:/src/conf:ro", "-v", "/i/data:/src/data:ro"]
+        );
     }
 
     #[test]

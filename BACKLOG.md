@@ -4,7 +4,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Internal security audit FIRST PASS done 2026-12-20 (Opus): areas sign-in/2FA/passkeys, terminal, restore/import, self-update+installer+unit, offsite, stack/third-party model-gate, adopt, public/CF/direct, status API, routing. No high/critical. Sensitive machinery (ed25519 self-update, config-export AEAD, model_gate, WebAuthn checks, constant-time token) held up. Every mutating route merged outside require_session (osupdate/selfupdate/terminal) self-checks session+origin+reauth; updatepolicy is read-only. Both minor findings closed. NOT exhaustive: deeper import/restore fuzzing + metrics/alerts + CF/direct paths still worth a second pass. (2026-12-20)
+- Internal security audit: first pass done 2026-12-20, second pass started the same day (restore/snapshot/cleanup, config import, direct, Cloudflare, alerts, status API read; fixes are in git log). Still to read: the rest of `metrics.rs`, `offsite.rs` restore side, `public_ui.rs`, adopted stacks' host-folder restore (`restore_bind` shows the helper the parent folder; narrow it). (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP without `unsafe-inline`): when upstream releases its own fix (xtermjs/xterm.js issue 4445, PR 6417), upgrade and drop the patch. (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). Roadmap: memory `hardening-roadmap`. (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)

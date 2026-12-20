@@ -39,30 +39,9 @@ pub async fn cleanup_restore_leftovers(
     let image = helper_image(inst).await?;
     for n in &names {
         log(&format!("removing {n}"));
-        let out = docker_cmd(inst)
-            .args([
-                "run",
-                "--rm",
-                "--network",
-                "none",
-                "--user",
-                "0",
-                "--entrypoint",
-                "rm",
-            ])
-            .arg("-v")
-            .arg(format!("{}:/w", dir.display()))
-            .args([image.as_str(), "-rf", "--"])
-            .arg(format!("/w/{n}"))
-            .output()
+        remove_as_root(inst, &image, &dir.join(n))
             .await
-            .map_err(|e| format!("cannot run docker: {e}"))?;
-        if !out.status.success() {
-            return Err(format!(
-                "removing {n}: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
+            .map_err(|e| format!("removing {n}: {e}"))?;
     }
     Ok(names)
 }
