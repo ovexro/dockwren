@@ -205,6 +205,7 @@ pub(super) fn app(
         .route("/static/passkey.js", get(passkey_js))
         .route("/static/confirm.js", get(confirm_js))
         .route("/static/follow.js", get(follow_js))
+        .route("/static/bulk.js", get(bulk_js))
         .merge(protected)
         .with_state(AppState {
             auth,

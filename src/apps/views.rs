@@ -155,6 +155,40 @@ pub(super) struct InstanceView {
     pub(super) uncapped: bool,
 }
 
+impl InstanceView {
+    /// Colour of the status dot, see `status_state`.
+    fn state(&self) -> &'static str {
+        status_state(&self.status)
+    }
+}
+
+/// Colour class of an app's status text: healthy, still starting, a problem, or just not running.
+fn status_state(status: &str) -> &'static str {
+    if status == "healthy" {
+        "running"
+    } else if status.starts_with("starting") {
+        "restarting"
+    } else if status.starts_with("problem") {
+        "dead"
+    } else {
+        "stopped"
+    }
+}
+
+#[cfg(test)]
+mod status_state_tests {
+    use super::status_state;
+
+    #[test]
+    fn dot_colour_follows_the_status_text() {
+        assert_eq!(status_state("healthy"), "running");
+        assert_eq!(status_state("starting: db not ready"), "restarting");
+        assert_eq!(status_state("problem: web is unhealthy"), "dead");
+        assert_eq!(status_state("stopped"), "stopped");
+        assert_eq!(status_state("unknown"), "stopped");
+    }
+}
+
 #[derive(Template)]
 #[template(path = "instances.html")]
 pub(super) struct InstancesPage {
