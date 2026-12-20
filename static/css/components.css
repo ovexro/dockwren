@@ -93,7 +93,7 @@ main details ul { list-style: disc; padding-left: 1.25rem; margin: .35rem 0; }
 main details li { display: list-item; padding: .2rem 0; margin: 0; border: 0; background: none; }
 main details { margin-top: 1.25rem; }
 /* Every disclosure that is not a row (Show the list, Earlier versions, field groups, Recently closed): the chevron of the rows, not the browser triangle */
-details:not(.crow) > summary { cursor: pointer; list-style: none; }
+details:not(.crow) > summary { cursor: pointer; list-style: none; font-weight: 600; }  /* same weight as a row title (.cname) */
 details:not(.crow) > summary::-webkit-details-marker { display: none; }
 details:not(.crow) > summary::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .6rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(-45deg); transition: transform .12s; }
 details[open]:not(.crow) > summary::before { transform: translateY(-.2rem) rotate(45deg); }
