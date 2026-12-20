@@ -1,0 +1,15 @@
+services:
+  nocodb:
+    image: nocodb/nocodb:2026.12.0
+    restart: unless-stopped
+    environment:
+      NC_PUBLIC_URL: ${PUBLIC_URL}
+      NC_ADMIN_EMAIL: ${ADMIN_EMAIL}
+      NC_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      NC_AUTH_JWT_SECRET: ${JWT_SECRET}
+      NC_DISABLE_TELE: "true"
+      NC_INVITE_ONLY_SIGNUP: "true"
+    volumes:
+      - ./data:/usr/app/data
+    ports:
+      - "127.0.0.1:${WEB_PORT}:8080"

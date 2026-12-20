@@ -494,6 +494,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/linkwarden/icon.svg"),
     ),
     (
+        include_str!("../apps/nocodb/manifest.toml"),
+        include_str!("../apps/nocodb/compose.yaml"),
+        include_str!("../apps/nocodb/icon.svg"),
+    ),
+    (
         include_str!("../apps/planka/manifest.toml"),
         include_str!("../apps/planka/compose.yaml"),
         include_str!("../apps/planka/icon.svg"),
@@ -1041,6 +1046,7 @@ mod tests {
                 "n8n",
                 "navidrome",
                 "nextcloud",
+                "nocodb",
                 "ntfy",
                 "open-webui",
                 "paperless-ai",
@@ -1066,7 +1072,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 54);
+        assert_eq!(c.len(), 55);
     }
 
     #[test]
@@ -1140,6 +1146,7 @@ mod tests {
                 "n8n",
                 "navidrome",
                 "nextcloud",
+                "nocodb",
                 "ntfy",
                 "open-webui",
                 "paperless-ai",

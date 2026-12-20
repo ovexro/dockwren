@@ -1,0 +1,60 @@
+[app]
+id = "nocodb"
+name = "NocoDB"
+description = "Turn a database into a spreadsheet-style app with forms, galleries and an API"
+changelog = "https://github.com/nocodb/nocodb/releases"
+version = 1
+note = "Your tables, views and forms, stored in the app's own SQLite file. Sign in with the admin e-mail and the generated password (shown once). Sign-up is by invitation only."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "nocodb"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}"
+help = "The address people use to reach this app. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "Your e-mail address: you sign in with it, together with the generated password."
+
+[[secrets]]
+key = "JWT_SECRET"
+kind = "password"
+length = 48
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "nocodb"
+main = true
+health = { source = "panel", test = ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/health"], interval = "15s", start_period = "60s" }
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["nocodb/nocodb"]
+pre_update = ["backup"]
