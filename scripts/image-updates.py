@@ -9,6 +9,8 @@ Read-only and advisory (always exits 0 unless a registry cannot be read for ALL 
   scripts/image-updates.py --all      also show images that are up to date
   scripts/image-updates.py --majors   also list images whose only news is a higher major (databases, caches)
   scripts/image-updates.py -v         under each SECURITY? hit, the matching line of the release notes
+  scripts/image-updates.py --digests  also compare, for each pinned image pulled on THIS host, the registry digest of
+                                      the same tag with the local one: a rebuild under the same tag shows as REBUILT
 
 How "newer" is decided: the pin is split into prefix + dotted number + suffix (v0.107.0 -> "v", 0.107.0, "";
 7.1.5-php8.3-apache -> "", 7.1.5, "-php8.3-apache"). Only tags with the SAME prefix, suffix and number of
@@ -94,6 +96,59 @@ def list_tags(host, repo):
     return tags
 
 
+MANIFEST_ACCEPT = ", ".join([
+    "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"])
+
+
+def registry_digest(host, repo, tag):
+    """Digest the registry serves for repo:tag right now (the index digest, the one `docker pull` records in RepoDigests)."""
+    url = f"https://{host}/v2/{repo}/manifests/{tag}"
+    headers = {"Accept": MANIFEST_ACCEPT}
+    for _ in range(2):
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA, **headers})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.headers["Docker-Content-Digest"]
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and "Authorization" not in headers:
+                headers["Authorization"] = "Bearer " + bearer_token(e.headers.get("WWW-Authenticate", ""), repo)
+                continue
+            raise
+    raise RuntimeError("registry kept answering 401")
+
+
+def local_digests(ref):
+    """Digests this host recorded when it pulled ref, or None when the image is not here."""
+    out = subprocess.run(["docker", "image", "inspect", ref, "--format", "{{json .RepoDigests}}"], capture_output=True, text=True)
+    if out.returncode != 0:
+        return None
+    return {d.rpartition("@")[2] for d in json.loads(out.stdout) or []}
+
+
+def digest_report(refs):
+    """Lines for pinned images pulled here whose tag now points at another digest (a rebuild under the same tag)."""
+    def one(ref):
+        local = local_digests(ref)
+        if local is None:
+            return ref, None, "not pulled on this host"
+        if not local:
+            return ref, None, "pulled without a registry digest (built or loaded locally)"
+        host, repo, tag = split_ref(ref)
+        try:
+            return ref, (registry_digest(host, repo, tag), local), None
+        except Exception as e:
+            return ref, None, f"{type(e).__name__}: {e}"
+
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        results = list(ex.map(one, refs))
+    rebuilt = [f"{ref}  registry {new[:19]}...  here {sorted(local)[0][:19]}..." for ref, (new, local), _ in
+               ((r, v, e) for r, v, e in results if v) if new not in local]
+    same = sum(1 for _, v, _ in results if v and v[0] in v[1])
+    skipped = [(r, e) for r, v, e in results if not v]
+    return rebuilt, same, skipped
+
+
 def candidates(tags, pin):
     m = PIN_RE.match(pin)
     if not m:
@@ -170,6 +225,7 @@ def main():
     args = sys.argv[1:]
     show_all = "--all" in args
     show_majors = "--majors" in args
+    show_digests = "--digests" in args
     verbose = "-v" in args
     only = next((a for a in args if not a.startswith("-")), "")
     rows = read_templates(only)
@@ -239,7 +295,18 @@ def main():
         print("\n".join(lines_ok))
     else:
         print(f"\n{current} image(s) up to date (--all lists them)")
-    print("\nNot covered: base-image issues (mariadb gosu / Go, nextcloud PHP), digest rebuilds of rolling tags.")
+    if show_digests:
+        rebuilt, same, skipped = digest_report(refs)
+        print(f"\n== same tag, different digest on the registry ({len(rebuilt)}; {same} pulled image(s) match, "
+              f"{len(skipped)} not compared)")
+        print("\n".join("REBUILT " + r for r in rebuilt) or "(none)")
+        for ref, why in skipped:
+            if not why.startswith("not pulled"):
+                print(f"could not compare {ref}: {why}")
+        print("A REBUILT tag may only carry base-image fixes; `docker pull` it on a test host, not blindly in production.")
+    else:
+        print("\n--digests also compares tags pulled on this host with the registry (same-tag rebuilds).")
+    print("\nNot covered: base-image issues (mariadb gosu / Go, nextcloud PHP).")
     if refs and all(errors[r] for r in refs):
         sys.exit(1)
 
