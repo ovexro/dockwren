@@ -8,7 +8,7 @@
 <p class="muted">No app matches &ldquo;{{ q }}&rdquo;. Clear the search, or add your own from a Compose file with the button above.</p>
 {% else %}
 {% if !q.is_empty() %}<p class="muted count-line">{{ apps.len() }} of {{ total }} apps</p>{% endif %}
-<ul class="cards app-list">
+<ul class="cards card-grid app-list">
 {% for a in apps %}
   <li><img class="app-icon" src="/apps/{{ a.id }}/icon.svg" alt="" width="32" height="32">
     <div class="app-text"><strong>{{ a.name }}</strong><span class="app-desc">{{ a.description }}</span>

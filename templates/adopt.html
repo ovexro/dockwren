@@ -3,7 +3,7 @@
 {% if let Some(msg) = error %}<p role="alert">{{ msg }}</p>{% endif %}
 {% if let Some(msg) = note %}<p role="status">{{ msg }}</p>{% endif %}
 {% if items.is_empty() && error.is_none() %}<p>No other Compose projects found.</p>{% endif %}
-<ul class="cards">
+<ul class="cards card-grid">
 {% for c in items %}
   <li><strong>{{ c.project }}</strong> <small>{{ c.working_dir }}</small><br>
     <small>{% for s in c.containers %}{{ s }}{% if !loop.last %}, {% endif %}{% endfor %}</small><br>
