@@ -259,15 +259,34 @@ pub fn collect(data_dir: &Path) -> Result<usize, String> {
 }
 
 fn write_report(data_dir: &Path, r: &Report) -> Result<(), String> {
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    use std::io::Write;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let body = serde_json::to_vec_pretty(r).map_err(|e| e.to_string())?;
     let tmp = data_dir.join(format!(".{FILE}.tmp"));
-    std::fs::write(&tmp, body).map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
+    // This runs as root inside a folder the unprivileged panel owns, so the temporary name is
+    // not to be trusted: `fs::write`, `chown` and `set_permissions` all follow a symlink the
+    // panel (or anything running as it) planted there and would rewrite or hand over whatever it
+    // points to. Unlinking does not follow a link, `create_new` (O_EXCL) never opens one, and
+    // `fchown` works on the file just created.
+    match std::fs::remove_file(&tmp) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("cannot clear {}: {e}", tmp.display()));
+        }
+        _ => {}
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o640)
+        .open(&tmp)
+        .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
+    f.write_all(&body)
+        .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
     // Root writes it; the panel user (owner of the data folder) must be able to read it.
     if let Ok(m) = std::fs::metadata(data_dir) {
-        let _ = std::os::unix::fs::chown(&tmp, Some(m.uid()), Some(m.gid()));
+        let _ = std::os::unix::fs::fchown(&f, Some(m.uid()), Some(m.gid()));
     }
-    let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o640));
+    drop(f);
     std::fs::rename(&tmp, data_dir.join(FILE)).map_err(|e| format!("cannot replace {FILE}: {e}"))
 }
 
@@ -415,6 +434,29 @@ pub fn spawn_checker(shared: Shared, data_dir: PathBuf) {
 
 #[cfg(test)]
 mod tests {
+    /// The collector runs as root in the panel's folder: a symlink planted at its temporary name
+    /// must not make it overwrite (or take over) the file the link points to.
+    #[test]
+    fn the_report_never_follows_a_planted_link() {
+        let d = std::env::temp_dir().join(format!("dw-smart-link-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        let victim = d.join("victim");
+        std::fs::write(&victim, "keep me").unwrap();
+        std::os::unix::fs::symlink(&victim, d.join(format!(".{FILE}.tmp"))).unwrap();
+        let r = Report {
+            updated: 7,
+            disks: vec![],
+        };
+        write_report(&d, &r).unwrap();
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+        assert_eq!(read(&d).unwrap().updated, 7);
+        // Run again over a leftover plain temporary file.
+        std::fs::write(d.join(format!(".{FILE}.tmp")), "old").unwrap();
+        write_report(&d, &r).unwrap();
+        assert_eq!(read(&d).unwrap().updated, 7);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     use super::*;
     use serde_json::json;
     use std::sync::{Arc, Mutex};
