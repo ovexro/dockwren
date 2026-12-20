@@ -251,6 +251,7 @@ pub fn lint_model_with(
                 ));
             }
         }
+        own_name(model, "volume", name, vol, host_folders)?;
     }
     for (name, net) in top
         .get("networks")
@@ -271,8 +272,32 @@ pub fn lint_model_with(
                 ));
             }
         }
+        own_name(model, "network", name, net, host_folders)?;
     }
     Ok(())
+}
+
+/// A volume or network may only carry the name Compose gives it (`<project>_<key>`). A chosen
+/// `name:` can spell another app's volume or private network: Compose only warns when a name
+/// belongs to another project, then mounts or joins it all the same (checked with Compose 2.26),
+/// so a pasted file could read and write that app's data. Adopted stacks keep their own names.
+fn own_name(
+    model: &Value,
+    what: &str,
+    key: &str,
+    def: &serde_json::Map<String, Value>,
+    host_folders: bool,
+) -> Result<(), String> {
+    let Some(chosen) = def.get("name").and_then(Value::as_str) else {
+        return Ok(());
+    };
+    let project = model.get("name").and_then(Value::as_str).unwrap_or("");
+    if host_folders || (!project.is_empty() && chosen == format!("{project}_{key}")) {
+        return Ok(());
+    }
+    Err(format!(
+        "{what} {key}: remove its \"name:\" line (a chosen name can point at another app's data; Compose names it for this app by itself)"
+    ))
 }
 
 fn display_source(source: &str, project_dir: &Path) -> String {
@@ -592,6 +617,15 @@ mod tests {
         m["volumes"] = json!({"v": {"name": "x_v"}});
         assert_eq!(lint(m), Ok(()));
         let mut m = svc(json!({}));
+        m["volumes"] = json!({"v": {"name": "dockwren-other_db"}});
+        assert!(lint(m).unwrap_err().contains("remove its \"name:\""));
+        let mut m = svc(json!({}));
+        m["networks"]["default"] = json!({"name": "dockwren-other_priv", "ipam": {}});
+        assert!(lint(m).unwrap_err().contains("network default"));
+        let mut m = svc(json!({}));
+        m["volumes"] = json!({"v": {"name": "dockwren-other_db"}});
+        assert_eq!(lint_model_opts(&m, Path::new(DIR), true), Ok(()));
+        let mut m = svc(json!({}));
         m["networks"]["host"] = json!({"name": "host", "external": true});
         assert!(lint(m).is_err());
         let mut m = svc(json!({}));
@@ -683,6 +717,14 @@ mod tests {
             (
                 "services:\n  a:\n    image: x:1\n    network_mode: host\n",
                 "network_mode",
+            ),
+            (
+                "services:\n  a:\n    image: x:1\n    volumes: [\"db:/d\"]\nvolumes:\n  db:\n    name: dockwren-other_db\n",
+                "remove its",
+            ),
+            (
+                "services:\n  a:\n    image: x:1\n    networks: [priv]\nnetworks:\n  priv:\n    name: dockwren-other_priv\n",
+                "remove its",
             ),
             (
                 "services:\n  a:\n    image: x:1\n    command: [\"${NOPE:?need NOPE}\"]\n",

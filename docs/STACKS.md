@@ -21,7 +21,8 @@ Rules that trip people up:
 - **Ports must bind `127.0.0.1`**: write `"127.0.0.1:8080:80"`, not `"8080:80"`. Reach the app from
   outside through a public hostname (Cloudflare Tunnel), not an open port.
 - **Bind mounts only under `./data`** (for example `./data/db:/var/lib/postgresql/data`). Named volumes
-  are fine. `/`, `/etc`, the Docker socket and the stack's own `.env` and `compose.yaml` are refused.
+  are fine, but leave out a volume's or network's own `name:` line: a chosen name can point at another
+  app's data, so Compose must name it. `/`, `/etc`, the Docker socket and the stack's own `.env` and `compose.yaml` are refused.
 - **Every service needs an `image`**: `build:` is refused. For a private image, first add a login under Settings → System → Registry logins.
 - **Not supported**: `privileged`, `cap_add`, `devices`, `security_opt`, `sysctls`, `network_mode`, `pid`,
   `ipc`, `volumes_from`, `include`, `extends`, `env_file`, `secrets`, `configs`, external volumes or
