@@ -1,0 +1,90 @@
+[app]
+id = "kimai"
+name = "Kimai"
+description = "Time tracking for freelancers and teams, with customers, projects and invoices"
+homepage = "https://www.kimai.org"
+changelog = "https://github.com/kimai/kimai/releases"
+version = 1
+note = "Track your working hours per customer and project, then export or invoice them. Sign in with your e-mail and the generated password shown once after the install."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "kimai"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}"
+help = "The address people use to reach this app. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "The e-mail address you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[fields]]
+key = "TIME_ZONE"
+editable = true
+label = "Time zone"
+type = "string"
+default = "UTC"
+pattern = "^[A-Za-z][A-Za-z0-9_/+-]{1,40}$"
+help = "Your region, so the container clock is right. For example Europe/Bucharest."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[secrets]]
+key = "APP_SECRET"
+kind = "hex"
+length = 32
+
+[[secrets]]
+key = "DB_PASSWORD"
+kind = "password"
+length = 32
+
+[[secrets]]
+key = "DB_ROOT_PASSWORD"
+kind = "password"
+length = 32
+
+[[services]]
+name = "db"
+health = { source = "image" }
+
+[[services]]
+name = "kimai"
+main = true
+health = { source = "panel", test = ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8001/en/login"], interval = "30s", start_period = "2m" }
+
+[backup]
+paths = ["data", "plugins"]
+[[backup.dumps]]
+service = "db"
+run = ["sh", "-c", "mariadb-dump --single-transaction --add-drop-table -u root -p\"$MARIADB_ROOT_PASSWORD\" kimai"]
+restore = ["sh", "-c", "mariadb -u root -p\"$MARIADB_ROOT_PASSWORD\" kimai"]
+output = "db.sql"
+
+[update]
+image_pins = ["kimai/kimai2", "mariadb"]
+pre_update = ["backup"]
+pinned_major = ["mariadb"]
