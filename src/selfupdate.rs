@@ -136,8 +136,35 @@ async fn download_verified(tag: &str) -> Result<Vec<u8>, String> {
     Ok(bin)
 }
 
-/// Put `bin` at `target` atomically, keeping the old one as `<target>.prev`.
-fn install_binary(target: &Path, bin: &[u8]) -> Result<(), String> {
+/// Refuses a validly signed binary that is not the release it was published under. The signature
+/// covers SHA256SUMS but no version, so a replayed older release (signed, vulnerable) published
+/// under a new tag would otherwise install. Executing it is no new trust: it is signed and hashed,
+/// and is about to become the root service anyway.
+fn check_version(bin: &Path, tag: &str) -> Result<(), String> {
+    let out = std::process::Command::new(bin)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run the download to check its version: {e}"))?;
+    let said = String::from_utf8_lossy(&out.stdout);
+    let want = format!("dockwren {}", tag.trim_start_matches('v'));
+    if out.status.success() && said.trim() == want {
+        Ok(())
+    } else {
+        Err(format!(
+            "the download says it is `{}` but the release is {tag}: an older signed release was published under a new tag, nothing was installed",
+            said.trim()
+        ))
+    }
+}
+
+/// Put `bin` at `target` atomically, keeping the old one as `<target>.prev`. `check` sees the
+/// staged file first; when it refuses, nothing is installed.
+fn install_binary(
+    target: &Path,
+    bin: &[u8],
+    check: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let new = target.with_extension("new");
     let prev = target.with_extension("prev");
     let io = |e: std::io::Error| e.to_string();
@@ -152,6 +179,10 @@ fn install_binary(target: &Path, bin: &[u8]) -> Result<(), String> {
             .map_err(io)?;
         f.write_all(bin).map_err(io)?;
         f.sync_all().map_err(io)?;
+    }
+    if let Err(e) = check(&new) {
+        let _ = std::fs::remove_file(&new);
+        return Err(e);
     }
     let _ = std::fs::remove_file(&prev);
     if target.exists() {
@@ -190,7 +221,7 @@ pub async fn root_update(target: &Path) -> Result<Outcome, String> {
         return Ok(Outcome::UpToDate);
     }
     let bin = download_verified(&tag).await?;
-    install_binary(target, &bin)?;
+    install_binary(target, &bin, &|f| check_version(f, &tag))?;
     Ok(Outcome::Updated(tag))
 }
 
@@ -549,12 +580,34 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let t = d.join("dockwren");
         std::fs::write(&t, b"old").unwrap();
-        install_binary(&t, b"new!").unwrap();
+        install_binary(&t, b"new!", &|_| Ok(())).unwrap();
         assert_eq!(std::fs::read(&t).unwrap(), b"new!");
         assert_eq!(std::fs::read(t.with_extension("prev")).unwrap(), b"old");
         assert!(!t.with_extension("new").exists());
-        install_binary(&t, b"newer").unwrap();
+        install_binary(&t, b"newer", &|_| Ok(())).unwrap();
         assert_eq!(std::fs::read(t.with_extension("prev")).unwrap(), b"new!");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A signed older release published under a newer tag must not be installed.
+    #[test]
+    fn a_replayed_older_release_is_refused() {
+        let d = std::env::temp_dir().join(format!("dw-su3-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let t = d.join("dockwren");
+        std::fs::write(&t, b"running").unwrap();
+        // Stands in for the old signed binary: prints its own version like the real one.
+        let old = b"#!/bin/sh\necho dockwren 0.1.2\n";
+        let e = install_binary(&t, old, &|f| check_version(f, "v0.1.9")).unwrap_err();
+        assert!(e.contains("0.1.2") && e.contains("v0.1.9"), "{e}");
+        assert_eq!(std::fs::read(&t).unwrap(), b"running");
+        assert!(!t.with_extension("new").exists());
+        install_binary(&t, old, &|f| check_version(f, "v0.1.2")).unwrap();
+        assert_eq!(std::fs::read(&t).unwrap(), old);
+        let liar = b"#!/bin/sh\necho dockwren 0.1.2 and more\n";
+        assert!(install_binary(&t, liar, &|f| check_version(f, "v0.1.2")).is_err());
+        let broken = b"#!/bin/sh\nexit 3\n";
+        assert!(install_binary(&t, broken, &|f| check_version(f, "v0.1.2")).is_err());
         std::fs::remove_dir_all(&d).unwrap();
     }
 

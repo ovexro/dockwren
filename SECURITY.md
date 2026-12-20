@@ -40,7 +40,10 @@ and off the build machines (passphrase-protected); the release workflow only cre
 `scripts/sign-release.sh` signs and publishes it, so a compromised GitHub account or workflow cannot
 publish a binary that installs. Limitations: the key is not rotatable without a new release of the
 installer and binary (a lost or leaked key means telling users to reinstall), and a signature does not
-bind a version, so self-update also refuses anything not newer than the running version. The previous binary is kept as `dockwren.prev`.
+bind a version, so self-update refuses anything not newer than the running version, and both it and the installer
+run the verified binary with `--version` and refuse it unless it names the release it was published under (an
+older signed release replayed under a new tag does not install). A compromised GitHub account can still hold
+back a new release, so users stay on an old one. The previous binary is kept as `dockwren.prev`.
 
 ## Installing OS updates from the panel
 

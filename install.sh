@@ -177,7 +177,7 @@ copy_local() {
 }
 
 verify_binary() {
-  local want="" name="dockwren-${ARCH}-linux" base="https://github.com/ovexro/dockwren/releases/latest/download"
+  local want="" tag="" name="dockwren-${ARCH}-linux" base="https://github.com/ovexro/dockwren/releases/latest/download"
   if [ -n "$BINARY" ]; then
     echo "local binary supplied with --binary: not checked against a release"
   elif [ -n "${DOCKWREN_SHA256:-}" ]; then
@@ -199,6 +199,10 @@ PUBKEY
       || die "bad signature on SHA256SUMS: the release was not signed by the Dockwren key"
     want="$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1 }' "$TMP/SHA256SUMS")"
     [ -n "$want" ] || die "$name is not listed in the release SHA256SUMS"
+    # The signature covers SHA256SUMS but no version: an older signed release published under a new
+    # tag would pass it. The binary must say it is the release the page names (checked below).
+    tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/ovexro/dockwren/releases/latest" | sed -n 's|.*/releases/tag/v\([0-9][0-9.]*\)$|\1|p')"
+    [ -n "$tag" ] || die "could not read the latest release tag"
   else
     echo "WARNING: DOCKWREN_NO_VERIFY=1, binary is NOT verified"
   fi
@@ -207,6 +211,9 @@ PUBKEY
   fi
   chmod 755 "$TMP/dockwren"
   if "$TMP/dockwren" nosuchcommand >/dev/null 2>&1; then die "binary did not behave like dockwren"; fi
+  if [ -n "$tag" ] && [ "$("$TMP/dockwren" --version 2>/dev/null)" != "dockwren $tag" ]; then
+    die "the signed binary is not release v$tag (an older signed release under a new tag, or a release published just now: run the installer again)"
+  fi
 }
 
 setup_service() {
