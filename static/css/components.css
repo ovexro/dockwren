@@ -8,7 +8,7 @@ th, .server dt, .core-name, .sev { text-transform: uppercase; letter-spacing: .0
 
 /* Lists of apps */
 main ul:where(.cards) { list-style: none; margin: 0; padding: 0; }
-main ul:where(.cards) > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; margin-bottom: .5rem; }
+main ul:where(.cards) > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: var(--pad-card); margin-bottom: .5rem; }
 main ul:where(.cards) > li button { margin-left: auto; }
 main ul:where(.cards) > li em { color: var(--muted); font-style: normal; font-size: var(--fs-md); }
 
@@ -175,7 +175,7 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .ranges a:hover { color: var(--text); background: var(--bg); }
 .ranges [aria-current] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
-.chart { margin: 0; padding: .75rem 1rem; display: flex; flex-direction: column; min-width: 0; }
+.chart { margin: 0; padding: var(--pad-card); display: flex; flex-direction: column; min-width: 0; }
 .chart figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; font-size: var(--fs-md); min-width: 0; }
 .chart figcaption strong, .chart figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chart figcaption span { grid-column: 1 / -1; color: var(--muted); font-family: var(--mono); font-size: var(--fs-sm); }
@@ -186,7 +186,7 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .chart .axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .chart.warn { border-color: var(--bad); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
-.tile { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: .75rem 1rem; color: var(--text); text-decoration: none; }
+.tile { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: var(--pad-card); color: var(--text); text-decoration: none; }
 .tile:hover { border-color: var(--accent); }
 .tile strong { font-size: 1.6rem; font-weight: 600; }
 .tile small { overflow-wrap: anywhere; }
@@ -209,7 +209,7 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .crow .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .5rem 0 0; }
 @media (max-width: 40rem) { .crow .charts { grid-template-columns: minmax(0, 1fr); } }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
-.card { min-width: 0; padding: .75rem; }
+.card { min-width: 0; padding: var(--pad-card); }
 .card h4 { margin: 0; font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .5rem 0 0; }
 .card .chart { padding: .5rem .75rem; background: transparent; }
