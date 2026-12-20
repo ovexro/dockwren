@@ -12,7 +12,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Security recheck at each release: `scripts/image-updates.py -v`; ghcr sometimes answers 429 for immich in a full run: check it alone (`image-updates.py --majors immich`). Not covered: mariadb `gosu` (Go 1.24.6), nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (vikunja needs ADMIN_EMAIL), remove pulled images by name. (2026-12-20)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, untested `dockwren setup-ups` on fresh/Ubuntu/older NUT. (2026-11-20)
 - Adopt containers/Compose (v0.1.80): open: ports claimed in .env, ProtectHome files, restore test/clone for host folders. (2026-11-18)
-- Non-code: list Dockwren in awesome-selfhosted + public announcement (outward: ask the user first).
+- Non-code: awesome-selfhosted listing is NOT possible before 2027-03-13 (first release v0.1.0 was 2026-11-13; their rule: first release more than 4 months old). Their CONTRIBUTING forbids an agent to write the entry or open the PR: the USER writes `software/dockwren.yml` (template `.github/ISSUE_TEMPLATE/addition.md` in awesome-selfhosted-data) and submits it; I may only review it and check the criteria. Fit: tag `Self-hosting Solutions` (Cosmos and Cloudron are listed there); risk: their "generic container tool belongs to awesome-sysadmin" rule. Public announcement: outward, ask the user first. (2026-12-20)
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on. (2026-11-17)
 
 ## Decisions (do not re-propose)
