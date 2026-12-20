@@ -1,6 +1,6 @@
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:v3.4.3
+    image: ghcr.io/immich-app/immich-server:v4.0.0
     restart: unless-stopped
     depends_on:
       - redis
@@ -13,10 +13,11 @@ services:
       REDIS_HOSTNAME: redis
     volumes:
       - ${LIBRARY_PATH}:/data
+      - ./cache:/cache
     ports:
       - "127.0.0.1:${WEB_PORT}:2283"
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.3
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0
     restart: unless-stopped
     environment:
       MACHINE_LEARNING_MODEL_REVISION: v2
