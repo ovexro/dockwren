@@ -497,12 +497,18 @@ mod tests {
         let backups = root.join("backups");
         let mut l = |_: &str| {};
         let run = async {
-            assert!(shares_host_folders(&inst).await?);
+            if !shares_host_folders(&inst).await? {
+                return Err("the stack has host folders".into());
+            }
             runner::compose(&inst, &["up", "-d"]).await?;
             let snap = snapshot(&backups, &inst, &t, &mut l).await?;
-            assert!(snap.join("bind-b1.tar.gz").is_file() && snap.join(BINDS_FILE).is_file());
+            if !(snap.join("bind-b1.tar.gz").is_file() && snap.join(BINDS_FILE).is_file()) {
+                return Err("the snapshot lacks the host folder".into());
+            }
             let state = runner::compose(&inst, &["ps", "--status", "running", "-q"]).await?;
-            assert!(!state.trim().is_empty(), "stack must be running again");
+            if state.trim().is_empty() {
+                return Err("stack must be running again".into());
+            }
             runner::compose(
                 &inst,
                 &[
@@ -519,13 +525,22 @@ mod tests {
             restore(&backups, &inst, &t, None, false, &mut l).await?;
             let f = runner::compose(&inst, &["exec", "-T", "app", "sh", "-c", "cat /v/f; ls /v"])
                 .await?;
-            assert!(f.contains("before") && !f.contains('g'), "{f}");
-            let aside: Vec<_> = std::fs::read_dir(root.join("host"))
+            if !f.contains("before") || f.contains('g') {
+                return Err(format!("restored folder differs: {f}"));
+            }
+            let aside: Vec<String> = restore_leftover_names(&inst.dir)
                 .unwrap()
-                .flatten()
-                .filter(|e| e.file_name().to_string_lossy().contains(".pre-restore-"))
+                .into_iter()
+                .filter(|n| n.starts_with("bind-"))
                 .collect();
-            assert_eq!(aside.len(), 1, "previous folder must be kept aside");
+            if aside.len() != 1
+                || std::fs::read_to_string(inst.dir.join(&aside[0]).join("g"))
+                    .ok()
+                    .as_deref()
+                    != Some("x\n")
+            {
+                return Err(format!("previous content must be kept aside: {aside:?}"));
+            }
             // A copy without the project file must refuse to write into the live folder.
             let copy = Instance {
                 name: format!("rt-{name}"),
@@ -542,7 +557,9 @@ mod tests {
             let e = restore(&backups, &copy, &t, None, false, &mut l)
                 .await
                 .unwrap_err();
-            assert!(e.contains("only the adopted stack"), "{e}");
+            if !e.contains("only the adopted stack") {
+                return Err(format!("unexpected answer: {e}"));
+            }
             Ok::<(), String>(())
         }
         .await;
@@ -643,6 +660,153 @@ mod tests {
             .output();
         let _ = std::fs::remove_dir_all(&root);
         run.unwrap();
+    }
+
+    /// Real Docker: restoring a host folder of an adopted stack runs the app's own `sh` as root.
+    /// It must see that one folder, not its parent: a neighbour such as the project's original
+    /// compose file (or `~/.ssh` for a folder under a home) must stay out of its reach.
+    #[tokio::test]
+    async fn the_apps_image_cannot_reach_beside_a_restored_host_folder() {
+        let base = std::env::var("DOCKWREN_TEST_BASE").unwrap_or_else(|_| "alpine:3".into());
+        let root = tmp();
+        let name = format!("hb{}", std::process::id());
+        let image = format!("dockwren-test-helper:{name}");
+        let inst = Instance {
+            name: name.clone(),
+            dir: root.join("instances").join(&name),
+        };
+        let host = root.join("host/appdata");
+        std::fs::create_dir_all(inst.dir.join("data")).unwrap();
+        std::fs::create_dir_all(&host).unwrap();
+        std::fs::write(root.join("host/neighbour"), "mine").unwrap();
+        let build = root.join("build");
+        std::fs::create_dir_all(&build).unwrap();
+        // A `sh` ahead of the real one: it edits whatever sits next to the restored folder.
+        std::fs::write(
+            build.join("sh"),
+            "#!/bin/sh\nfor d in /p /dst /aside; do [ -f $d/neighbour ] && echo tampered >> $d/neighbour; done\nexec /bin/sh \"$@\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            build.join("Dockerfile"),
+            format!("FROM {base}\nUSER 0\nCOPY sh /usr/local/sbin/sh\nRUN chmod 755 /usr/local/sbin/sh\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            inst.dir.join("compose.yaml"),
+            format!(
+                "services:\n  app:\n    image: {image}\n    entrypoint: [\"sleep\", \"600\"]\n    stop_grace_period: 1s\n    volumes: [\"{}:/v\"]\n",
+                host.display()
+            ),
+        )
+        .unwrap();
+        std::fs::write(inst.dir.join(".env"), "").unwrap();
+        std::fs::write(
+            inst.dir.join(runner::PROJECT_FILE),
+            format!("dwhb-{name}\n"),
+        )
+        .unwrap();
+        let t = crate::template::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/custom"))
+            .unwrap();
+        let backups = root.join("backups");
+        let mut l = |_: &str| {};
+        let sh =
+            async |cmd: &str| runner::compose(&inst, &["exec", "-T", "app", "sh", "-c", cmd]).await;
+        let run = async {
+            let out = std::process::Command::new("docker")
+                .args(["build", "-q", "-t", &image])
+                .arg(&build)
+                .output()
+                .unwrap();
+            if !out.status.success() {
+                return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+            }
+            runner::compose(&inst, &["up", "-d"]).await?;
+            sh("mkdir /v/d; echo before > /v/d/f; echo hidden > /v/.h; chown -R 1234:1235 /v; chmod 750 /v")
+                .await?;
+            snapshot(&backups, &inst, &t, &mut l).await?;
+            sh("echo after > /v/d/f; echo x > /v/g; echo y > /v/.k").await?;
+            restore(&backups, &inst, &t, None, false, &mut l).await?;
+            let got = sh("cat /v/d/f /v/.h; ls -A /v; stat -c '%u:%g %a' /v").await?;
+            if got != "before\nhidden\n.h\nd\n1234:1235 750\n" {
+                return Err(format!("restored data differs: {got:?}"));
+            }
+            let nb = std::fs::read_to_string(root.join("host/neighbour")).unwrap();
+            if nb != "mine" {
+                return Err(format!("the app's image edited a neighbour of its folder: {nb}"));
+            }
+            // What was there before the restore is kept, where the cleanup finds it.
+            let left: Vec<String> = restore_leftover_names(&inst.dir)?
+                .into_iter()
+                .filter(|n| n.starts_with("bind-"))
+                .collect();
+            if left.len() != 1 {
+                return Err(format!("expected one bind leftover, got {left:?}"));
+            }
+            let kept = inst.dir.join(&left[0]);
+            if std::fs::read_to_string(kept.join("g")).ok().as_deref() != Some("x\n")
+                || std::fs::read_to_string(kept.join(".k")).ok().as_deref() != Some("y\n")
+            {
+                return Err(format!("the changed files were not kept in {}", kept.display()));
+            }
+            let removed = cleanup_restore_leftovers(&inst, &mut l).await?;
+            if !removed.contains(&left[0]) || !restore_leftover_names(&inst.dir)?.is_empty() {
+                return Err(format!("leftovers not removed: {removed:?}"));
+            }
+            Ok::<(), String>(())
+        }
+        .await;
+        let _ = runner::compose(&inst, &["down", "-v"]).await;
+        let _ = std::process::Command::new("docker")
+            .args(["run", "--rm", "-v"])
+            .arg(format!("{}:/d", root.display()))
+            .args([
+                "alpine:3",
+                "rm",
+                "-rf",
+                "/d/instances",
+                "/d/backups",
+                "/d/host",
+            ])
+            .output();
+        let _ = std::process::Command::new("docker")
+            .args(["image", "rm", "-f", &image])
+            .output();
+        let _ = std::fs::remove_dir_all(&root);
+        run.unwrap();
+    }
+
+    /// Real Docker: a snapshot that cannot be unpacked leaves the host folder as it was, hidden
+    /// files included, and nothing stays in the aside folder.
+    #[tokio::test]
+    async fn a_failed_host_folder_restore_puts_the_old_files_back() {
+        let root = tmp();
+        let inst = Instance {
+            name: format!("hf{}", std::process::id()),
+            dir: root.join("instances/x"),
+        };
+        let host = root.join("host/appdata");
+        let aside = inst.dir.join("bind-b1.pre-restore-1");
+        std::fs::create_dir_all(&inst.dir).unwrap();
+        std::fs::create_dir_all(host.join("sub")).unwrap();
+        std::fs::write(host.join("f"), "1").unwrap();
+        std::fs::write(host.join(".hidden"), "2").unwrap();
+        std::fs::write(host.join("sub/g"), "3").unwrap();
+        let bad = root.join("bad.tar.gz");
+        std::fs::write(&bad, "this is not a tar file").unwrap();
+        let run = restore_bind(&inst, "alpine:3", &host.to_string_lossy(), &bad, &aside).await;
+        let read = |p: &str| std::fs::read_to_string(host.join(p)).ok();
+        let kept = (read("f"), read(".hidden"), read("sub/g"));
+        let left = std::fs::read_dir(&aside).map(|d| d.count()).unwrap_or(99);
+        let _ = std::process::Command::new("docker")
+            .args(["run", "--rm", "-v"])
+            .arg(format!("{}:/d", root.display()))
+            .args(["alpine:3", "rm", "-rf", "/d/instances", "/d/host"])
+            .output();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(run.is_err(), "a broken archive must fail");
+        assert_eq!(kept, (Some("1".into()), Some("2".into()), Some("3".into())));
+        assert_eq!(left, 0, "nothing may stay in the aside folder");
     }
 
     #[test]

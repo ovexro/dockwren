@@ -392,29 +392,38 @@ pub(super) async fn restore_volume(
     Ok(())
 }
 
-/// Puts a host folder back from `archive`. The current folder is moved to
-/// `<folder>.pre-restore-<stamp>` (nothing is deleted); if unpacking fails it is moved back.
-/// Runs as root in a throwaway container that mounts only the folder's parent.
+/// Puts a host folder back from `archive`. What the folder holds now is moved into `aside` (a
+/// new folder of the instance, `bind-<key>.pre-restore-<stamp>`, which `cleanup` finds); nothing
+/// is deleted, and if unpacking fails the old files are moved back.
+/// Runs as root in a throwaway container from the app's own image that sees only the folder and
+/// `aside`, never the folder's parent (a project folder, or a home).
 pub(super) async fn restore_bind(
     inst: &Instance,
     image: &str,
     src: &str,
     archive: &Path,
-    stamp: u64,
+    aside: &Path,
 ) -> Result<(), String> {
     bind_source_ok(src)?;
-    let p = Path::new(src);
-    let (parent, leaf) = match (p.parent(), p.file_name().and_then(|n| n.to_str())) {
-        (Some(a), Some(b)) => (a.to_string_lossy().into_owned(), b.to_string()),
-        _ => return Err(format!("cannot restore {src}")),
-    };
     let file = std::fs::File::open(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
-    const SCRIPT: &str = r#"n=$1; s=$2
-if [ -e "/p/$n" ]; then mv "/p/$n" "/p/$n.pre-restore-$s" || exit 1; fi
-mkdir "/p/$n" || exit 1
-if tar --numeric-owner -xzf - -C "/p/$n"; then exit 0; fi
-mv "/p/$n" "/p/$n.failed-restore-$s"
-if [ -e "/p/$n.pre-restore-$s" ]; then mv "/p/$n.pre-restore-$s" "/p/$n"; fi
+    // The path goes into `--mount`, where a comma would start another option.
+    if aside.to_string_lossy().contains([',', '\n']) {
+        return Err(format!(
+            "{} has a comma or a newline in it",
+            aside.display()
+        ));
+    }
+    std::fs::create_dir(aside).map_err(|e| format!("{}: {e}", aside.display()))?;
+    // `mv` and `rm` cannot take the mount points themselves, so they work on what is inside.
+    const SCRIPT: &str = r#"each() { op=$1; from=$2; to=$3
+for f in "$from"/* "$from"/.[!.]* "$from"/..?*; do
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    if [ "$op" = mv ]; then mv "$f" "$to"/ || return 1; else rm -rf -- "$f" || return 1; fi
+  fi
+done; }
+each mv /dst /aside || { each mv /aside /dst; exit 1; }
+if tar --numeric-owner -xzf - -C /dst; then exit 0; fi
+each rm /dst && each mv /aside /dst
 exit 1"#;
     let out = docker_cmd(inst)
         .args([
@@ -428,8 +437,14 @@ exit 1"#;
             "--entrypoint",
             "sh",
         ])
-        .args(source_mount(&parent, true, "/p", false))
-        .args([image, "-c", SCRIPT, "sh", &leaf, &stamp.to_string()])
+        .args(source_mount(src, true, "/dst", false))
+        .args(source_mount(
+            &aside.to_string_lossy(),
+            true,
+            "/aside",
+            false,
+        ))
+        .args([image, "-c", SCRIPT])
         .stdin(std::process::Stdio::from(file))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())

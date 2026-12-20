@@ -188,17 +188,19 @@ pub async fn restore(
     }
     for (key, src) in &binds {
         log(&format!("restoring host folder {src}"));
+        let aside = dir.join(format!("{BIND_PREFIX}{key}.pre-restore-{stamp}"));
         restore_bind(
             inst,
             &image,
             src,
             &snap.join(format!("{BIND_PREFIX}{key}{VOL_SUFFIX}")),
-            stamp,
+            &aside,
         )
         .await
         .inspect_err(|_| undo(&moved))?;
         log(&format!(
-            "the previous content is in {src}.pre-restore-{stamp}"
+            "the previous content of {src} is in {}",
+            aside.display()
         ));
     }
     // Database dumps go in BEFORE the app starts: an app that reads its database at start-up
