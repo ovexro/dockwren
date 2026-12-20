@@ -4,6 +4,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
+- NEXT: release v0.1.153 (user, 2026-12-20). Main has local commits on purpose: push main only after the release is signed and verified. (2026-12-20)
 - Internal security audit: first pass done 2026-12-20, second pass started the same day (restore/snapshot/cleanup, config import, direct, Cloudflare, alerts, status API read; fixes are in git log). Still to read: the rest of `metrics.rs`, `offsite.rs` restore side, `public_ui.rs`, adopted stacks' host-folder restore (`restore_bind` shows the helper the parent folder; narrow it). (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP without `unsafe-inline`): when upstream releases its own fix (xtermjs/xterm.js issue 4445, PR 6417), upgrade and drop the patch. (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). Roadmap: memory `hardening-roadmap`. (2026-11-21)
