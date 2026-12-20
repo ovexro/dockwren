@@ -4,6 +4,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
+- Internal security audit on Opus 5.5 (proposed 2026-12-20, user has not confirmed yet), own session: sign-in + passkeys, terminal, restore/import, self-update, publishing, third-party templates. Each finding = one line here with the fix and its test; Sonnet 5.5 implements, Opus 5.5 checks the sensitive diffs. Why: the CLI template gap (beee9c4) sat in an area marked done. Socket proxy design comes after it. (2026-12-20)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP without `unsafe-inline`): when upstream releases its own fix (xtermjs/xterm.js issue 4445, PR 6417), upgrade and drop the patch. (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). Roadmap: memory `hardening-roadmap`. (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
