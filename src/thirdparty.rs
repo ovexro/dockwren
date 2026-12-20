@@ -5,7 +5,9 @@
 //! checkout: only `manifest.toml`, `compose.yaml` and `icon.svg` are read from the commit),
 //! runs the normal template checks, refuses anything that runs commands inside containers
 //! (`post_start`, `migrations`) or reuses a bundled id, and shows the files for approval.
-//! The approved copy is stored under `<data>/templates/` and re-checked at every start.
+//! The approved copy is stored under `<data>/templates/` with a mark of the rules and files that
+//! passed (`Source::checked`). Only a copy whose mark still fits is loaded; at every start the
+//! others go through the full check again (`recheck`).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -28,6 +30,22 @@ pub struct Source {
     pub id: String,
     pub url: String,
     pub sha: String,
+    /// `check_mark` of the stored files when they last passed `check`; empty in older files.
+    #[serde(default)]
+    pub checked: String,
+}
+
+/// Raise this when `review` or `model_gate` gets stricter: stored templates are then checked again.
+const RULES: u32 = 1;
+
+/// Ties a passed check to the rules and to the exact files.
+fn check_mark(f: &Fetched) -> String {
+    crate::auth::sha_hex(&format!(
+        "{RULES}\n{}\n{}{}",
+        f.manifest.len(),
+        f.manifest,
+        f.compose
+    ))
 }
 
 impl Source {
@@ -197,7 +215,7 @@ async fn fetch_into(tmp: &Path, url: &str, sha: &str) -> Result<Fetched, String>
 }
 
 /// Parse with the normal checks, then apply the extra third-party rules.
-pub fn review(f: &Fetched, source: Option<String>) -> Result<Template, String> {
+fn review(f: &Fetched, source: Option<String>) -> Result<Template, String> {
     let mut t = template::parse(&f.manifest, &f.compose)?;
     let id = t.manifest.app.id.clone();
     let bundled = template::catalog(None)?;
@@ -215,12 +233,19 @@ pub fn review(f: &Fetched, source: Option<String>) -> Result<Template, String> {
     Ok(t)
 }
 
+/// Every check a third-party template must pass before it is stored or loaded.
+pub async fn check(data: &Path, f: &Fetched) -> Result<Template, String> {
+    let t = review(f, None)?;
+    model_gate(data, &t).await?;
+    Ok(t)
+}
+
 /// The line scans above can be spelled around in valid YAML (`"privileged": true`,
 /// `pid: "host"`, `key : value`). So the compose file is also resolved by Docker, with a
 /// placeholder for every variable, and the resulting model goes through the allow-list used for
 /// pasted stacks (host folders only inside the instance folder, host ports only on loopback or
 /// as declared in the manifest). Nothing is started.
-pub async fn model_gate(data: &Path, t: &Template) -> Result<(), String> {
+async fn model_gate(data: &Path, t: &Template) -> Result<(), String> {
     let compose = &t.compose;
     let names: std::collections::BTreeSet<&str> = template::var_refs(compose)
         .into_iter()
@@ -355,13 +380,21 @@ pub fn list(data: &Path) -> Vec<Source> {
     read_sources(data)
 }
 
-/// Store an approved template (replacing an older pin of the same id).
-pub fn add(data: &Path, url: &str, sha: &str, f: &Fetched) -> Result<Source, String> {
+/// Check an approved template and store it (replacing an older pin of the same id). The check is
+/// in here so that no caller can leave it out.
+pub async fn add(data: &Path, url: &str, sha: &str, f: &Fetched) -> Result<Source, String> {
+    check(data, f).await?;
+    store(data, url, sha, f)
+}
+
+/// Only for files that passed `check`.
+fn store(data: &Path, url: &str, sha: &str, f: &Fetched) -> Result<Source, String> {
     let sha = check_sha(sha)?;
     let mut src = Source {
         id: String::new(),
         url: url.to_string(),
         sha,
+        checked: check_mark(f),
     };
     let t = review(f, Some(src.label()))?;
     src.id = t.manifest.app.id.clone();
@@ -402,24 +435,59 @@ pub fn remove(data: &Path, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Stored third-party templates, re-checked now. A bad one is skipped with a warning so it
-/// can never stop the panel from starting.
+fn read_stored(data: &Path, id: &str) -> Option<Fetched> {
+    let d = dir(data).join(id);
+    let read = |n: &str| std::fs::read_to_string(d.join(n)).ok();
+    Some(Fetched {
+        manifest: read("manifest.toml")?,
+        compose: read("compose.yaml")?,
+        icon: read("icon.svg"),
+    })
+}
+
+/// Run the full check again on stored templates whose mark does not fit: stored before the mark
+/// existed, checked by older rules, or edited on disk. Those that pass get a new mark; the others
+/// stay stored but `load_all` leaves them out. Run before the catalog is built.
+pub async fn recheck(data: &Path) {
+    let mut all = read_sources(data);
+    let mut changed = false;
+    for s in &mut all {
+        let Some(f) = read_stored(data, &s.id) else {
+            continue; // load_all reports it
+        };
+        let mark = check_mark(&f);
+        if s.checked == mark {
+            continue;
+        }
+        match check(data, &f).await {
+            Ok(_) => {
+                s.checked = mark;
+                changed = true;
+            }
+            Err(e) => eprintln!("third-party template {}: {e}", s.id),
+        }
+    }
+    if changed && let Err(e) = write_sources(data, &all) {
+        eprintln!("third-party templates: cannot save the check result: {e}");
+    }
+}
+
+/// Stored third-party templates that passed the full check. A bad one is skipped with a warning
+/// so it can never stop the panel from starting.
 pub fn load_all(data: &Path) -> Vec<Template> {
     let mut out = Vec::new();
     for s in read_sources(data) {
-        let d = dir(data).join(&s.id);
-        let read = |n: &str| std::fs::read_to_string(d.join(n));
-        let f = match (read("manifest.toml"), read("compose.yaml")) {
-            (Ok(manifest), Ok(compose)) => Fetched {
-                manifest,
-                compose,
-                icon: read("icon.svg").ok(),
-            },
-            _ => {
-                eprintln!("third-party template {}: stored files are missing", s.id);
-                continue;
-            }
+        let Some(f) = read_stored(data, &s.id) else {
+            eprintln!("third-party template {}: stored files are missing", s.id);
+            continue;
         };
+        if s.checked != check_mark(&f) {
+            eprintln!(
+                "third-party template {}: not checked by the current rules, skipped",
+                s.id
+            );
+            continue;
+        }
         match review(&f, Some(s.label())) {
             Ok(t) if t.manifest.app.id == s.id => out.push(t),
             Ok(_) => eprintln!("third-party template {}: id changed, skipped", s.id),
@@ -505,8 +573,7 @@ pub async fn review_submit(
     let (url, sha) = (f.url.trim().to_string(), f.sha.trim().to_ascii_lowercase());
     let result = async {
         let fetched = fetch(&data, &url, &sha).await?;
-        let t = review(&fetched, None)?;
-        model_gate(&data, &t).await?;
+        let t = check(&data, &fetched).await?;
         Ok::<_, String>((fetched, t))
     }
     .await;
@@ -556,9 +623,7 @@ pub async fn add_submit(
     let (url, sha) = (f.url.trim().to_string(), f.sha.trim().to_ascii_lowercase());
     let result = async {
         let fetched = fetch(&data, &url, &sha).await?;
-        let t = review(&fetched, None)?;
-        model_gate(&data, &t).await?;
-        add(&data, &url, &sha, &fetched)
+        add(&data, &url, &sha, &fetched).await
     }
     .await;
     Ok(match result {
@@ -721,7 +786,7 @@ mod tests {
         let m = MANIFEST.replace("id = \"ghost\"", "id = \"ghost-x\"");
         let f = fetched(&m);
         let sha = "a".repeat(40);
-        let s = add(&data, "https://example.com/r", &sha, &f).unwrap();
+        let s = store(&data, "https://example.com/r", &sha, &f).unwrap();
         assert_eq!(s.id, "ghost-x");
         assert_eq!(list(&data), vec![s.clone()]);
         let t = load_all(&data);
@@ -731,7 +796,7 @@ mod tests {
             Some("https://example.com/r@aaaaaaa")
         );
         // Same id again replaces, not duplicates.
-        add(&data, "https://example.com/r", &"b".repeat(40), &f).unwrap();
+        store(&data, "https://example.com/r", &"b".repeat(40), &f).unwrap();
         assert_eq!(list(&data).len(), 1);
         remove(&data, "ghost-x").unwrap();
         assert!(list(&data).is_empty() && load_all(&data).is_empty());
@@ -754,7 +819,7 @@ mod tests {
         };
         assert!(!has(&apps));
         let m = MANIFEST.replace("id = \"ghost\"", "id = \"ghost-live\"");
-        add(
+        store(
             &data,
             "https://example.com/r",
             &"a".repeat(40),
@@ -796,6 +861,66 @@ mod tests {
             let t = review(&f, None).unwrap();
             assert!(model_gate(&data, &t).await.is_err(), "{name}");
         }
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// Real Docker. The command line and the page both store through `add`, so it must refuse what
+    /// only Docker's view of the file shows.
+    #[tokio::test]
+    async fn add_runs_the_model_gate() {
+        let data = std::env::temp_dir().join(format!("dw-tp-add-{}", std::process::id()));
+        std::fs::create_dir_all(&data).unwrap();
+        let mut f = fetched(&MANIFEST.replace("id = \"ghost\"", "id = \"ghost-x\""));
+        let (url, sha) = ("https://example.com/r", "a".repeat(40));
+        add(&data, url, &sha, &f).await.unwrap();
+        assert_eq!(load_all(&data).len(), 1);
+        remove(&data, "ghost-x").unwrap();
+        f.compose = COMPOSE.replacen("    image:", "    \"privileged\": true\n    image:", 1);
+        assert!(review(&f, None).is_ok(), "the line scan misses this");
+        assert!(add(&data, url, &sha, &f).await.is_err());
+        assert!(list(&data).is_empty());
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// Real Docker. Copies stored by older versions, or edited on disk, load only after the check.
+    #[tokio::test]
+    async fn stored_templates_without_a_fitting_mark_are_checked_again() {
+        let data = std::env::temp_dir().join(format!("dw-tp-re-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        let sha = "a".repeat(40);
+        for id in ["ghost-good", "ghost-bad"] {
+            let mut f = fetched(&MANIFEST.replace("id = \"ghost\"", &format!("id = \"{id}\"")));
+            if id == "ghost-bad" {
+                f.compose =
+                    COMPOSE.replacen("    image:", "    \"privileged\": true\n    image:", 1);
+            }
+            store(&data, "https://example.com/r", &sha, &f).unwrap();
+        }
+        // The format before the mark existed.
+        let file = dir(&data).join("sources.toml");
+        let old: String = std::fs::read_to_string(&file)
+            .unwrap()
+            .lines()
+            .filter(|l| !l.starts_with("checked"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        std::fs::write(&file, old).unwrap();
+        let ids = || -> Vec<String> {
+            load_all(&data)
+                .iter()
+                .map(|t| t.manifest.app.id.clone())
+                .collect()
+        };
+        assert!(ids().is_empty(), "nothing loads unchecked");
+        recheck(&data).await;
+        assert_eq!(ids(), ["ghost-good"]);
+        assert_eq!(list(&data).len(), 2, "a refused one stays listed");
+        // An edit on disk takes the mark away; a harmless one passes again at the next start.
+        let c = dir(&data).join("ghost-good/compose.yaml");
+        std::fs::write(&c, format!("{COMPOSE}\n# note\n")).unwrap();
+        assert!(ids().is_empty());
+        recheck(&data).await;
+        assert_eq!(ids(), ["ghost-good"]);
         let _ = std::fs::remove_dir_all(&data);
     }
 

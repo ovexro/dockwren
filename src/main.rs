@@ -570,7 +570,7 @@ async fn main() {
                             std::process::exit(1);
                         }
                     };
-                    let t = match thirdparty::review(&fetched, None) {
+                    let t = match thirdparty::check(&cfg.data_dir, &fetched).await {
                         Ok(t) => t,
                         Err(e) => {
                             eprintln!("refused: {e}");
@@ -595,7 +595,7 @@ async fn main() {
                             return;
                         }
                     }
-                    match thirdparty::add(&cfg.data_dir, url, sha, &fetched) {
+                    match thirdparty::add(&cfg.data_dir, url, sha, &fetched).await {
                         Ok(s) => println!("added {}; restart dockwren to load it", s.id),
                         Err(e) => {
                             eprintln!("cannot add: {e}");
@@ -687,6 +687,7 @@ async fn main() {
         .unwrap_or_else(|e| panic!("cannot bind {}: {e}", cfg.bind));
     println!("dockwren listening on http://{}", cfg.bind);
     watchdog::spawn(&cfg.bind);
+    thirdparty::recheck(&cfg.data_dir).await;
     let templates = apps::catalog(&cfg).unwrap_or_else(|e| panic!("bad template: {e}"));
     audit::init(&cfg.data_dir);
     let notify = notify::shared(&cfg.data_dir);
