@@ -50,8 +50,8 @@
 {% endfor %}
 </div></section>
 <div class="actions bulk-bar">
-  <button hx-post="/instances-bulk/backup" hx-include=".bulk-pick" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Back up the ticked apps, one after the other?">Back up ticked</button>
-  <button hx-post="/instances-bulk/update" hx-include=".bulk-pick" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Update the ticked apps that have an update, one after the other? Each update takes a snapshot first and rolls back on failure. Skipped versions and unhealthy apps are left alone.">Update ticked</button>
+  <button hx-post="/instances-bulk/backup" hx-include="#instances" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Back up the ticked apps, one after the other?">Back up ticked</button>
+  <button hx-post="/instances-bulk/update" hx-include="#instances" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Update the ticked apps that have an update, one after the other? Each update takes a snapshot first and rolls back on failure. Skipped versions and unhealthy apps are left alone.">Update ticked</button>
 </div>
 <p><small><strong>Update</strong> takes a snapshot first and goes back to the old version if the update fails. <strong>Restore</strong> returns the app to an earlier snapshot. <strong>Stop &amp; remove containers</strong> keeps your data.</small></p>
 {% endif %}

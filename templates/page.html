@@ -39,7 +39,7 @@
     <div id="catalog" hx-get="/catalog" hx-trigger="load" hx-swap="innerHTML">Loading…</div>
     <section id="install"></section>
     {% else %}
-    <div id="instances" hx-get="/instances/list" hx-trigger="load, every 10s" hx-include=".bulk-pick" hx-swap="innerHTML">Loading…</div>
+    <div id="instances" hx-get="/instances/list" hx-trigger="load, every 10s" hx-include="#instances" hx-swap="innerHTML">Loading…</div>
     <section id="install"></section>
     {% endif %}
     {% else if active == "containers" %}
