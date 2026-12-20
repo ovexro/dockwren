@@ -1,10 +1,10 @@
 /* Reusable pieces: cards, tables, badges, buttons, forms, charts, dialog, menus, helpers. */
 /* One look for every card-like box: surface, hairline border, rounded. Rules below only add layout. */
-main ul:where(.cards) > li, table, #install:not(:empty), #logs:not(:empty), .chart, .tile, .card, .event, .alerts li,
+main ul:where(.cards) > li, table, #install:not(:empty), #logs:not(:empty), .chart, .tile, .card,
 .cpucard, .server, pre.codes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
 .panel, dialog.confirm, body > main > form[action="/login"] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 /* Small uppercase labels */
-th, .server dt, .core-name, .sev { text-transform: uppercase; letter-spacing: .04em; }
+th, .server dt, .core-name { text-transform: uppercase; letter-spacing: .04em; }
 
 /* Lists of apps */
 main ul:where(.cards) { list-style: none; margin: 0; padding: 0; }
@@ -21,8 +21,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .st { display: inline-flex; align-items: baseline; }
 .st::before { content: ""; flex: none; display: inline-block; width: .55rem; height: .55rem; margin-right: .45rem; border-radius: 50%; background: var(--dot, var(--muted)); }
 .st[data-state="running"] { --dot: var(--ok); }
-.st[data-state="restarting"], .st[data-state="paused"], .st[data-state="created"] { --dot: var(--warn); }
-.st[data-state="dead"] { --dot: var(--bad); }
+.st[data-state="restarting"], .st[data-state="paused"], .st[data-state="created"], .st[data-state="warning"] { --dot: var(--warn); }
+.st[data-state="dead"], .st[data-state="critical"] { --dot: var(--bad); }
 #instances .bulk-bar { display: none; }
 #instances:has(.bulk-pick:checked) .bulk-bar { display: flex; }
 /* Cells are left-aligned; .r right-aligns (action buttons, sizes) */
@@ -38,8 +38,6 @@ td.r { text-align: right; white-space: nowrap; }
 .panel table { border: 0; border-radius: 0; background: none; }
 .panel th:first-child, .panel td:first-child { padding-left: 0; }
 .panel th:last-child, .panel td:last-child { padding-right: 0; }
-.panel .alerts.flat { margin: 0; gap: 0; }
-.panel .alerts.flat li { background: none; border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-radius: 0; }
 .panel > h2.sect-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
 .sect-links { font-size: var(--fs-md); font-weight: 400; }
 .count-note { font-size: var(--fs-md); font-weight: 400; margin-left: .4rem; }
