@@ -2,7 +2,7 @@
   <h3>Restore {{ instance }}</h3>
   <p><small>Pick a snapshot to go back to. Dockwren first takes a safety snapshot of the current state and keeps the current data aside instead of deleting it, so a restore can itself be undone.</small></p>
   {% if snapshots.is_empty() %}
-  <p>No snapshots yet.</p>
+  <p class="muted">No snapshots yet.</p>
   {% else %}
   <form hx-post="/instances/{{ instance }}/restore" hx-target="#install" hx-swap="innerHTML show:#install:top"
         hx-confirm="Restore {{ instance }} from the chosen snapshot? A safety snapshot of the current state is taken first and current data is kept aside, not deleted.">

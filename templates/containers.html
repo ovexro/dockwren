@@ -1,7 +1,7 @@
 {% if let Some(msg) = error %}
 <p role="alert">{{ msg }}</p>
 {% else if groups.is_empty() %}
-<p>No containers yet.</p>
+<p class="muted">No containers yet.</p>
 {% else %}
 <p class="muted"><small>Every Docker container on this server, including those Dockwren did not install, grouped by app. Click a row for actions and graphs.</small></p>
 {% for g in groups %}
