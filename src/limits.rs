@@ -30,13 +30,18 @@ impl Limits {
         let memory = memory.trim().to_ascii_lowercase();
         let cpus = cpus.trim().to_string();
         if !memory.is_empty() {
-            let (num, unit) = memory.split_at(memory.len() - 1);
+            // The last CHARACTER, not byte: `split_at(len - 1)` panics on text ending in "é".
+            let (num, unit) = memory
+                .char_indices()
+                .last()
+                .map(|(i, c)| (&memory[..i], c))
+                .unwrap_or_default();
             let n: u64 = num
                 .parse()
                 .map_err(|_| "Memory must look like 512m or 2g.".to_string())?;
             let mb = match unit {
-                "m" => n,
-                "g" => n.saturating_mul(1024),
+                'm' => n,
+                'g' => n.saturating_mul(1024),
                 _ => return Err("Memory must look like 512m or 2g.".into()),
             };
             if !(64..=1_048_576).contains(&mb) {
@@ -131,7 +136,19 @@ mod tests {
         assert_eq!(Limits::parse(" 512M ", "1.5").unwrap().memory, "512m");
         assert!(Limits::parse("", "").unwrap().is_empty());
         assert!(Limits::parse("2g", "").is_ok());
-        for bad in ["63m", "12", "m", "1.5g", "-1g", "2gb", "9999999g"] {
+        // Text ending in a multi-byte character used to panic the request.
+        for bad in [
+            "63m",
+            "12",
+            "m",
+            "1.5g",
+            "-1g",
+            "2gb",
+            "9999999g",
+            "é",
+            "5é",
+            "5\u{1F600}",
+        ] {
             assert!(Limits::parse(bad, "").is_err(), "{bad}");
         }
         for bad in ["0", "0.05", "65", "1e1", "1..2", "-1", "abc"] {
