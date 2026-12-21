@@ -1,0 +1,43 @@
+[app]
+id = "privatebin"
+name = "PrivateBin"
+description = "Encrypted pastebin: the server never sees what you paste"
+category = "web"
+changelog = "https://github.com/PrivateBin/PrivateBin/releases"
+version = 1
+note = "Share text and code with a link. The browser encrypts every paste before it is sent, and the key stays in the link after the # sign, so this server cannot read it. There is no account: anyone who can open the page can create a paste. It needs HTTPS (publish it with a hostname) when used from other devices, because the browser only allows encryption on https or on this server itself. Pastes expire after a week by default; pick another time in the page."
+needs_public_https = true
+accepts_public_host = true
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "privatebin"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[services]]
+name = "privatebin"
+main = true
+health = { source = "panel", test = ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/"], interval = "15s", start_period = "20s" }
+
+[[post_start]]
+name = "make the data folder writable"
+service = "privatebin"
+user = "root"
+run = ["chown", "65534:82", "/srv/data"]
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["privatebin/nginx-fpm-alpine"]
+pre_update = ["backup"]

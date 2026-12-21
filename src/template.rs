@@ -522,6 +522,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/planka/icon.svg"),
     ),
     (
+        include_str!("../apps/privatebin/manifest.toml"),
+        include_str!("../apps/privatebin/compose.yaml"),
+        include_str!("../apps/privatebin/icon.svg"),
+    ),
+    (
         include_str!("../apps/metabase/manifest.toml"),
         include_str!("../apps/metabase/compose.yaml"),
         include_str!("../apps/metabase/icon.svg"),
@@ -1108,6 +1113,7 @@ mod tests {
                 "paperless-ngx",
                 "pi-hole",
                 "planka",
+                "privatebin",
                 "radicale",
                 "readeck",
                 "roundcube",
@@ -1128,7 +1134,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 59);
+        assert_eq!(c.len(), 60);
     }
 
     #[test]
@@ -1245,6 +1251,7 @@ mod tests {
                 "paperless-ngx",
                 "pi-hole",
                 "planka",
+                "privatebin",
                 "radicale",
                 "readeck",
                 "roundcube",
