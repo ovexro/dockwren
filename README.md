@@ -91,7 +91,7 @@ Light and dark follow your GitHub theme. Click an image for full size.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/apps-dark.png">
-  <img src="docs/screenshots/apps-light.png" alt="App catalog with icons and an Install button for each app" width="100%">
+  <img src="docs/screenshots/apps-light.png" alt="App catalog with search, category chips, icons and an Install button for each app" width="100%">
 </picture>
 </details>
 
