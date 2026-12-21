@@ -527,6 +527,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/metabase/icon.svg"),
     ),
     (
+        include_str!("../apps/etherpad/manifest.toml"),
+        include_str!("../apps/etherpad/compose.yaml"),
+        include_str!("../apps/etherpad/icon.svg"),
+    ),
+    (
         include_str!("../apps/umami/manifest.toml"),
         include_str!("../apps/umami/compose.yaml"),
         include_str!("../apps/umami/icon.svg"),
@@ -1068,6 +1073,7 @@ mod tests {
                 "custom",
                 "dashy",
                 "docmost",
+                "etherpad",
                 "firefly-iii",
                 "forgejo",
                 "freshrss",
@@ -1122,7 +1128,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 58);
+        assert_eq!(c.len(), 59);
     }
 
     #[test]
@@ -1204,6 +1210,7 @@ mod tests {
                 "custom",
                 "dashy",
                 "docmost",
+                "etherpad",
                 "firefly-iii",
                 "forgejo",
                 "freshrss",

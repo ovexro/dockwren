@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: etherpad
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: etherpad
+    volumes:
+      - ./db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U etherpad -d etherpad"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  etherpad:
+    image: etherpad/etherpad:3.3.30
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: etherpad
+      DB_USER: etherpad
+      DB_PASS: ${DB_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_SECRET: ${SSO_ADMIN_SECRET}
+      USER_SECRET: ${SSO_USER_SECRET}
+      TRUST_PROXY: "true"
+      DISABLE_IP_LOGGING: "true"
+    ports:
+      - "127.0.0.1:${WEB_PORT}:9001"

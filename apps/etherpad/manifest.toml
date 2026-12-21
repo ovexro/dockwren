@@ -1,0 +1,69 @@
+[app]
+id = "etherpad"
+name = "Etherpad"
+description = "Real-time collaborative text editing: share a link and write together"
+category = "notes"
+homepage = "https://etherpad.org"
+changelog = "https://github.com/ether/etherpad/releases"
+version = 1
+note = "Anyone who has a pad's address can read and edit it, and anyone who reaches the site can create new pads: keep it private or behind a login such as Cloudflare Access. The admin page is at /admin; sign in as admin with the generated password (shown once after the install)."
+needs_public_https = false
+accepts_public_host = true
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "etherpad"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[secrets]]
+key = "DB_PASSWORD"
+kind = "password"
+length = 32
+
+[[secrets]]
+key = "SSO_ADMIN_SECRET"
+kind = "hex"
+length = 32
+
+[[secrets]]
+key = "SSO_USER_SECRET"
+kind = "hex"
+length = 32
+
+[[services]]
+name = "db"
+health = { source = "image" }
+
+[[services]]
+name = "etherpad"
+main = true
+health = { source = "image" }
+
+[backup]
+paths = []
+[[backup.dumps]]
+service = "db"
+run = ["pg_dump", "--clean", "--if-exists", "-U", "etherpad", "etherpad"]
+restore = ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "etherpad", "etherpad"]
+output = "db.sql"
+
+[update]
+image_pins = ["etherpad/etherpad", "postgres"]
+pre_update = ["backup"]
+pinned_major = ["postgres"]
