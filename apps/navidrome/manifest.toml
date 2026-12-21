@@ -2,6 +2,7 @@
 id = "navidrome"
 name = "Navidrome"
 description = "Stream your own music collection, with Subsonic app support"
+category = "media"
 homepage = "https://www.navidrome.org/"
 changelog = "https://github.com/navidrome/navidrome/releases"
 version = 2

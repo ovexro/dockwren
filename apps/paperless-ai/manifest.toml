@@ -2,6 +2,7 @@
 id = "paperless-ai"
 name = "Paperless-AI"
 description = "AI tagging and titles for your Paperless-ngx documents"
+category = "files"
 homepage = "https://github.com/clusterzx/paperless-ai"
 changelog = "https://github.com/clusterzx/paperless-ai/releases"
 version = 4

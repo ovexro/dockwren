@@ -6,6 +6,9 @@ use super::*;
 pub struct CatalogQuery {
     #[serde(default)]
     q: String,
+    /// Category slug from `template::CATEGORIES`; empty or unknown = all.
+    #[serde(default)]
+    cat: String,
 }
 
 /// Every word of the search text must appear in the app's id, name or description (case ignored).
@@ -25,9 +28,29 @@ pub async fn list(State(apps): State<Apps>, Query(query): Query<CatalogQuery>) -
         .filter(|t| t.manifest.app.id != CUSTOM_ID)
         .collect();
     let total = all.len();
-    let shown: Vec<AppView> = all
+    let cat = crate::template::CATEGORIES
+        .iter()
+        .find(|(slug, _)| *slug == query.cat)
+        .map_or("", |(slug, _)| *slug);
+    let found: Vec<&AppTemplate> = all
         .into_iter()
         .filter(|t| matches_search(t, &words))
+        .collect();
+    // Chip counts follow the search text, so a chip never promises apps the search hides.
+    let chips = crate::template::CATEGORIES
+        .iter()
+        .map(|(slug, label)| {
+            let n = found
+                .iter()
+                .filter(|t| t.manifest.app.category.as_deref() == Some(*slug))
+                .count();
+            (*slug, *label, n)
+        })
+        .filter(|(slug, _, n)| *n > 0 || *slug == cat)
+        .collect();
+    let shown: Vec<AppView> = found
+        .into_iter()
+        .filter(|t| cat.is_empty() || t.manifest.app.category.as_deref() == Some(cat))
         .map(|t| AppView {
             id: t.manifest.app.id.clone(),
             name: t.manifest.app.name.clone(),
@@ -40,6 +63,8 @@ pub async fn list(State(apps): State<Apps>, Query(query): Query<CatalogQuery>) -
         apps: shown,
         q,
         total,
+        cat: cat.to_string(),
+        chips,
     })
 }
 

@@ -2,6 +2,7 @@
 id = "roundcube"
 name = "Roundcube"
 description = "A classic webmail client for your own mailbox (IMAP/SMTP)"
+category = "work"
 homepage = "https://roundcube.net/"
 changelog = "https://github.com/roundcube/roundcubemail/releases"
 version = 2

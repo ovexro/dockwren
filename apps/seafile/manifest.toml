@@ -2,6 +2,7 @@
 id = "seafile"
 name = "Seafile"
 description = "Fast file sync and sharing with desktop and phone apps, libraries and camera upload"
+category = "files"
 homepage = "https://www.seafile.com/"
 changelog = "https://manual.seafile.com/13.0/changelog/server-changelog/"
 version = 4

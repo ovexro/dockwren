@@ -2,6 +2,7 @@
 id = "nextcloud"
 name = "Nextcloud"
 description = "Your own cloud: files, calendar, contacts and more"
+category = "files"
 homepage = "https://nextcloud.com/"
 changelog = "https://github.com/nextcloud/server/releases"
 version = 2

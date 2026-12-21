@@ -2,6 +2,7 @@
 id = "healthchecks"
 name = "Healthchecks"
 description = "Cron job and backup monitoring: get an alert when a job stops pinging"
+category = "monitoring"
 changelog = "https://github.com/healthchecks/healthchecks/releases"
 version = 2
 note = "Each job calls a ping URL when it runs; if a ping is missing you are alerted (ntfy, Telegram, webhook and many more). Sign-up is closed: only the admin account exists. E-mail alerts and reports need an SMTP server: fill in the E-mail section, now or later in Settings."

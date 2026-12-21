@@ -2,6 +2,7 @@
 id = "nocodb"
 name = "NocoDB"
 description = "Turn a database into a spreadsheet-style app with forms, galleries and an API"
+category = "web"
 changelog = "https://github.com/nocodb/nocodb/releases"
 version = 1
 note = "Your tables, views and forms, stored in the app's own SQLite file. Sign in with the admin e-mail and the generated password (shown once). Sign-up is by invitation only."

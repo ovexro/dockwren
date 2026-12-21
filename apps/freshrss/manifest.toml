@@ -2,6 +2,7 @@
 id = "freshrss"
 name = "FreshRSS"
 description = "Self-hosted RSS and Atom feed reader"
+category = "reading"
 homepage = "https://github.com/FreshRSS/FreshRSS"
 changelog = "https://github.com/FreshRSS/FreshRSS/releases"
 version = 2

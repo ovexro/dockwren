@@ -10,6 +10,20 @@ use serde::Deserialize;
 
 const RESERVED_VARS: &[&str] = &["INSTANCE_NAME"];
 
+/// Catalog categories as `(slug, label)`, in the order the filter chips appear.
+pub const CATEGORIES: &[(&str, &str)] = &[
+    ("files", "Files & documents"),
+    ("notes", "Notes & wikis"),
+    ("reading", "Reading & bookmarks"),
+    ("media", "Photos & media"),
+    ("work", "Work & mail"),
+    ("home", "Home & money"),
+    ("monitoring", "Monitoring & alerts"),
+    ("network", "Network & security"),
+    ("dashboards", "Start pages"),
+    ("web", "Web & dev"),
+];
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -58,6 +72,10 @@ pub struct App {
     pub name: String,
     #[serde(default)]
     pub description: String,
+    /// Slug from `CATEGORIES`; the Add an app page offers it as a filter chip. Optional for
+    /// third-party templates (they then show only under "All").
+    #[serde(default)]
+    pub category: Option<String>,
     pub version: u32,
     #[serde(default)]
     pub homepage: Option<String>,
@@ -652,6 +670,16 @@ pub fn validate(m: &Manifest, compose: &str) -> Result<(), String> {
         return Err(format!("app.id {id:?} must match [a-z0-9-]+"));
     }
 
+    if let Some(c) = &m.app.category
+        && !CATEGORIES.iter().any(|(slug, _)| slug == c)
+    {
+        let known: Vec<&str> = CATEGORIES.iter().map(|(slug, _)| *slug).collect();
+        return Err(format!(
+            "app.category {c:?} must be one of: {}",
+            known.join(", ")
+        ));
+    }
+
     if let Some(u) = &m.app.changelog
         && (!u.starts_with("https://")
             || u.len() > 200
@@ -1106,6 +1134,39 @@ mod tests {
         t.manifest.app.changelog = Some("https://example.org/x\" onclick=\"y".into());
         assert!(validate(&t.manifest, &t.compose).is_err());
         t.manifest.app.changelog = Some("https://example.org/releases".into());
+        assert!(validate(&t.manifest, &t.compose).is_ok());
+    }
+
+    #[test]
+    fn every_bundled_template_has_a_known_category() {
+        for t in catalog(None).unwrap() {
+            let id = &t.manifest.app.id;
+            if id == "custom" {
+                continue;
+            }
+            let c = t.manifest.app.category.as_deref();
+            assert!(
+                CATEGORIES.iter().any(|(slug, _)| Some(*slug) == c),
+                "{id} has category {c:?}"
+            );
+        }
+        // Every chip must hold at least one bundled app, else it is a dead filter.
+        let all = catalog(None).unwrap();
+        for (slug, _) in CATEGORIES {
+            assert!(
+                all.iter()
+                    .any(|t| t.manifest.app.category.as_deref() == Some(*slug)),
+                "no app in category {slug}"
+            );
+        }
+        let mut t = all.into_iter().nth(2).unwrap();
+        t.manifest.app.category = Some("nonsense".into());
+        assert!(
+            validate(&t.manifest, &t.compose)
+                .unwrap_err()
+                .contains("app.category")
+        );
+        t.manifest.app.category = None;
         assert!(validate(&t.manifest, &t.compose).is_ok());
     }
 

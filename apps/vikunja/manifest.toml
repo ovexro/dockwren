@@ -2,6 +2,7 @@
 id = "vikunja"
 name = "Vikunja"
 description = "Self-hosted to-do and project manager: lists, kanban, gantt, reminders"
+category = "work"
 changelog = "https://github.com/go-vikunja/vikunja/releases"
 version = 2
 note = "Tasks, projects, kanban boards and reminders with its own database. Sign-up is closed: only the admin account exists. The admin password is generated and shown once. E-mail reminders and password resets need an SMTP server: fill in the E-mail section, now or later in Settings."

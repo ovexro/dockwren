@@ -2,6 +2,7 @@
 id = "mealie"
 name = "Mealie"
 description = "Recipe manager and meal planner for the whole household"
+category = "home"
 changelog = "https://github.com/mealie-recipes/mealie/releases"
 version = 2
 note = "Your recipes and meal plans. Sign in as changeme@example.com with the generated password (shown once after the install), then change the e-mail in your profile."

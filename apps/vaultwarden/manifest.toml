@@ -2,6 +2,7 @@
 id = "vaultwarden"
 name = "Vaultwarden"
 description = "Self-hosted password manager (Bitwarden compatible)"
+category = "network"
 changelog = "https://github.com/dani-garcia/vaultwarden/releases"
 version = 2
 note = "Password manager (Bitwarden compatible). Browsers need HTTPS to use it away from this server, so give it a public hostname."

@@ -2,6 +2,7 @@
 id = "snappymail"
 name = "SnappyMail"
 description = "A light, fast webmail client for your own mailbox (IMAP/SMTP)"
+category = "work"
 homepage = "https://snappymail.eu/"
 changelog = "https://github.com/the-djmaze/snappymail/releases"
 version = 3

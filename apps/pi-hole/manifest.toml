@@ -2,6 +2,7 @@
 id = "pi-hole"
 name = "Pi-hole"
 description = "Network-wide ad and tracker blocking: a DNS server for your whole home network"
+category = "network"
 homepage = "https://pi-hole.net/"
 changelog = "https://github.com/pi-hole/docker-pi-hole/releases"
 version = 2

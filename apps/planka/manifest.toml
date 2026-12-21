@@ -2,6 +2,7 @@
 id = "planka"
 name = "Planka"
 description = "Kanban boards for projects and teams, with cards, labels and file attachments"
+category = "work"
 changelog = "https://github.com/plankanban/planka/releases"
 version = 1
 note = "Your boards and cards, with their own database. Sign in with the admin e-mail and the generated password (shown once). Public sign-up is off; add people from the admin settings."

@@ -2,6 +2,7 @@
 id = "lubelogger"
 name = "LubeLogger"
 description = "Vehicle maintenance log: services, repairs, fuel, taxes and reminders for every car"
+category = "home"
 changelog = "https://github.com/hargata/lubelog/releases"
 version = 1
 note = "Your vehicle maintenance log. Sign-in is on: on first visit register your account, the first one is the admin."

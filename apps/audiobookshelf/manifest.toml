@@ -2,6 +2,7 @@
 id = "audiobookshelf"
 name = "Audiobookshelf"
 description = "Audiobook and podcast server with apps for phones"
+category = "media"
 changelog = "https://github.com/advplyr/audiobookshelf/releases"
 version = 2
 note = "Your audiobooks and podcasts. On first visit create the admin account, then add the folders /audiobooks and /podcasts as libraries."

@@ -2,6 +2,7 @@
 id = "wallabag"
 name = "Wallabag"
 description = "Read-it-later: save web pages, read them clean and offline, with apps and a browser extension"
+category = "reading"
 homepage = "https://wallabag.org"
 changelog = "https://github.com/wallabag/wallabag/releases"
 version = 1

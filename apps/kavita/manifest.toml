@@ -2,6 +2,7 @@
 id = "kavita"
 name = "Kavita"
 description = "Reading server for comics, manga and ebooks"
+category = "media"
 changelog = "https://github.com/Kareadita/Kavita/releases"
 version = 2
 note = "Your comics, manga and ebooks. On first visit create the admin account, then add the folder /library as a library."

@@ -2,6 +2,7 @@
 id = "umami"
 name = "Umami"
 description = "Simple, privacy-friendly web analytics for your websites, no cookies"
+category = "monitoring"
 changelog = "https://github.com/umami-software/umami/releases"
 version = 2
 note = "Website statistics with their own database. Sign in as admin with the generated password (shown once after the install). Add a website under Settings, then paste its tracking snippet into your pages."

@@ -2,6 +2,7 @@
 id = "homepage"
 name = "Homepage"
 description = "A fast start page with links and status widgets for your services"
+category = "dashboards"
 homepage = "https://gethomepage.dev/"
 changelog = "https://github.com/gethomepage/homepage/releases"
 version = 2

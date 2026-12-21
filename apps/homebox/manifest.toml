@@ -2,6 +2,7 @@
 id = "homebox"
 name = "Homebox"
 description = "Home inventory: what you own, where it is, with photos and warranties"
+category = "home"
 changelog = "https://github.com/sysadminsmedia/homebox/releases"
 version = 1
 note = "Your home inventory. On first visit register your account; the first one is the owner. Then set sign-ups to false in the app's Settings."

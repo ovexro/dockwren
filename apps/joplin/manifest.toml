@@ -2,6 +2,7 @@
 id = "joplin"
 name = "Joplin Server"
 description = "Sync server for the Joplin note apps (notes, notebooks, attachments)"
+category = "notes"
 changelog = "https://github.com/laurent22/joplin/releases"
 version = 1
 note = "Sync target for the Joplin desktop and mobile apps: in the app choose Joplin Server as the sync target and enter this server's address with the admin e-mail and password. Only the admin exists; Joplin Server has no public sign-up, more users are added by the admin. The admin password is generated and shown once. Notes live in the database, so a backup is a database dump."

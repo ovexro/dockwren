@@ -2,6 +2,7 @@
 id = "forgejo"
 name = "Forgejo"
 description = "Self-hosted Git service"
+category = "web"
 changelog = "https://codeberg.org/forgejo/forgejo/releases"
 version = 3
 note = "Git hosting with issues and pull requests. Data and database are backed up together."

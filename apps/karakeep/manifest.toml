@@ -2,6 +2,7 @@
 id = "karakeep"
 name = "Karakeep"
 description = "Bookmark everything: links, notes and images, with page archives and full-text search"
+category = "reading"
 changelog = "https://github.com/karakeep-app/karakeep/releases"
 version = 1
 note = "Your bookmarks, notes and page archives, with a headless browser to archive pages and a search index. Sign in with the admin e-mail and the generated password (shown once after the install). Once your own account exists, set \"Close sign-ups\" to true in this app's settings here so nobody else can register; add people from the admin settings."

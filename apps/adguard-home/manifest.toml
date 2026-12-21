@@ -2,6 +2,7 @@
 id = "adguard-home"
 name = "AdGuard Home"
 description = "Network-wide ad and tracker blocking: a DNS server for your whole home network"
+category = "network"
 homepage = "https://adguard.com/adguard-home/overview.html"
 changelog = "https://github.com/AdguardTeam/AdGuardHome/releases"
 version = 2

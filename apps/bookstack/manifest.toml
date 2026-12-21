@@ -2,6 +2,7 @@
 id = "bookstack"
 name = "BookStack"
 description = "Self-hosted wiki organised in shelves, books and pages"
+category = "notes"
 homepage = "https://www.bookstackapp.com"
 changelog = "https://github.com/BookStackApp/BookStack/releases"
 version = 4

@@ -2,6 +2,7 @@
 id = "readeck"
 name = "Readeck"
 description = "Read-it-later: save web pages as clean, searchable articles with highlights"
+category = "reading"
 changelog = "https://codeberg.org/readeck/readeck/releases"
 version = 1
 note = "Your saved articles, highlights and collections. Sign in with the admin user and the generated password (shown once after the install). Add the browser extension or mobile app from the Readeck profile page to save pages with one tap."

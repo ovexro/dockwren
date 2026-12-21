@@ -2,6 +2,7 @@
 id = "miniflux"
 name = "Miniflux"
 description = "Minimalist self-hosted RSS reader"
+category = "reading"
 changelog = "https://github.com/miniflux/v2/releases"
 version = 2
 note = "Feed reader with its own database. The admin password is generated and shown once."

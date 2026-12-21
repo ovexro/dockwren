@@ -2,6 +2,7 @@
 id = "linkding"
 name = "Linkding"
 description = "Self-hosted bookmark manager, fast and minimal"
+category = "reading"
 changelog = "https://github.com/sissbruecker/linkding/releases"
 version = 1
 note = "Your bookmarks, with tags and search. The admin password is generated and shown once."

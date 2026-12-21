@@ -2,6 +2,7 @@
 id = "jellyfin"
 name = "Jellyfin"
 description = "Media server for your movies, shows, music and photos"
+category = "media"
 homepage = "https://jellyfin.org/"
 changelog = "https://github.com/jellyfin/jellyfin/releases"
 version = 1

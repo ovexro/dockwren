@@ -2,6 +2,7 @@
 id = "immich"
 name = "Immich"
 description = "Self-hosted photo and video library with face and object search, a Google Photos alternative"
+category = "media"
 homepage = "https://immich.app/"
 changelog = "https://github.com/immich-app/immich/releases"
 version = 5

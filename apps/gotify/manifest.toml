@@ -2,6 +2,7 @@
 id = "gotify"
 name = "Gotify"
 description = "Self-hosted push notification server with a web UI and an Android app"
+category = "monitoring"
 changelog = "https://github.com/gotify/server/releases"
 version = 1
 note = "Send push messages to your phone with a simple HTTP call. Sign-up is closed: only the admin account exists, with a generated password shown once after the install. Create apps and clients (tokens) in its web UI; the Android app connects with the server address and a client login."

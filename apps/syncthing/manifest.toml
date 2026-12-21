@@ -2,6 +2,7 @@
 id = "syncthing"
 name = "Syncthing"
 description = "Continuous file synchronisation between your own devices, no cloud"
+category = "files"
 homepage = "https://syncthing.net/"
 changelog = "https://github.com/syncthing/syncthing/releases"
 version = 2

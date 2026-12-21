@@ -2,6 +2,7 @@
 id = "wordpress"
 name = "WordPress"
 description = "Website and blog platform"
+category = "web"
 homepage = "https://wordpress.org/"
 changelog = "https://wordpress.org/news/category/releases/"
 version = 4

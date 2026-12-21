@@ -32,6 +32,9 @@ pub(super) struct AppsPage {
     /// The search text (already trimmed) and how many apps exist without a filter.
     pub(super) q: String,
     pub(super) total: usize,
+    /// Active category slug ("" = all) and the chips: (slug, label, apps matching the search).
+    pub(super) cat: String,
+    pub(super) chips: Vec<(&'static str, &'static str, usize)>,
 }
 
 pub(super) struct FieldView {

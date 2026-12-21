@@ -2,6 +2,7 @@
 id = "wikijs"
 name = "Wiki.js"
 description = "Modern wiki with Markdown and a visual editor"
+category = "notes"
 homepage = "https://js.wiki/"
 changelog = "https://github.com/requarks/wiki/releases"
 version = 5

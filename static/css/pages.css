@@ -15,6 +15,11 @@ form[action="/logout"] { margin-top: .75rem; }
 .app-list > li button { margin-left: 0; }
 .catalog-search { margin: .25rem 0 .75rem; }
 .count-line { margin: 0 0 .25rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .75rem; }
+.chip { margin: 0; padding: .2rem .7rem; border-radius: var(--r-pill); font-size: var(--fs-md); background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.chip:hover { border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.chip-n { opacity: .7; font-size: var(--fs-xs); margin-left: .15rem; }
 
 .login-brand { display: flex; align-items: center; gap: .65rem; }
 .login-brand img { border-radius: 25%; }

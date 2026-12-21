@@ -2,6 +2,7 @@
 id = "firefly-iii"
 name = "Firefly III"
 description = "Personal finance manager: accounts, budgets, bills and reports"
+category = "home"
 changelog = "https://github.com/firefly-iii/firefly-iii/releases"
 version = 3
 note = "Your accounts, budgets and bills, with their own database. Open the app and register: the first account becomes the owner, and registration closes by itself after that. A small helper container triggers recurring transactions every hour."

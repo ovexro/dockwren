@@ -2,6 +2,7 @@
 id = "trilium"
 name = "Trilium Notes"
 description = "Hierarchical note-taking app for large personal knowledge bases"
+category = "notes"
 homepage = "https://github.com/TriliumNext/Trilium"
 changelog = "https://github.com/TriliumNext/Trilium/releases"
 version = 2

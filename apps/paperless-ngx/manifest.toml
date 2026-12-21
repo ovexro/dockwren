@@ -2,6 +2,7 @@
 id = "paperless-ngx"
 name = "Paperless-ngx"
 description = "Document archive with OCR and full-text search"
+category = "files"
 homepage = "https://docs.paperless-ngx.com/"
 changelog = "https://github.com/paperless-ngx/paperless-ngx/releases"
 version = 3

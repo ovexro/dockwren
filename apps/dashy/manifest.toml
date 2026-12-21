@@ -2,6 +2,7 @@
 id = "dashy"
 name = "Dashy"
 description = "A start page for your services: sections, links, icons and status checks, all from one YAML file"
+category = "dashboards"
 homepage = "https://dashy.to/"
 changelog = "https://github.com/Lissy93/dashy/releases"
 version = 3

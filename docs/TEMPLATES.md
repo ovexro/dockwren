@@ -28,6 +28,8 @@ and runs `docker compose --env-file .env`, so `compose.yaml` is copied verbatim 
 id = "hello"                      # [a-z0-9-]+
 name = "Hello"
 description = "Tiny static web server"
+category = "web"                   # optional: files, notes, reading, media, work, home, monitoring,
+                                   # network, dashboards or web; the Add an app filter chip it lands in
 version = 1                        # bump when compose, images or migrations change
 needs_public_https = false         # true = unusable remotely without HTTPS (shows a note)
 public_url_field = "PUBLIC_URL"    # optional: field holding the app's address; the install form's
