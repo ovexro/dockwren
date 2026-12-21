@@ -19,7 +19,7 @@ Everything Dockwren does today, in detail. The short version is in the [README](
 - Updates with automatic rollback when the new version is not healthy, and optional migration
   steps per template.
 - Backups (files plus database dumps) and restore, from the UI or the CLI; a safety snapshot is
-  taken before a restore.
+  taken before a restore (skipped when the data folder is already gone: there is nothing to keep).
   Database dumps are loaded before the app starts. A data folder that is a symlink to another disk is
   not archived (the backup says so and keeps the databases only): back that disk up separately.
 - Resource alerts: notifications (bell, ntfy, Telegram, webhook) when a disk passes 85 % (critical at 95 %) or, from the last week's trend, will be full within 14 days (the Overview disk tile shows "full in ~N days" when it is under 60), memory stays at 90 % or more for 5 minutes, CPU for 15 minutes, a disk runs low on inodes (85 %), the 15-minute load stays at twice the core count (the Overview shows a Load tile), or a container crashes, restarts in a loop or fails its health check, or publishes a port on every network interface (Docker bypasses ufw for those; the Health check lists them too). Fixed thresholds, one switch per kind in Settings → Notifications.
