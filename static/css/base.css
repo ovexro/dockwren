@@ -6,6 +6,7 @@
   --ok: #276843; --warn: #8f5d10; --bad: #a82d2d;
   --code-bg: #f0f0ec; --term-bg: #ffffff;
   --fs-xs: .75rem; --fs-sm: .8rem; --fs-md: .875rem; --fs-lg: .95rem;
+  --btn-y: .35rem; --btn-y-compact: .2rem; --btn-y-field: .5rem;  /* button heights: normal 35.6px; compact inside a table/list row 30.8px; as tall as a field it sits beside 40.4px */
   --check: 1.15rem;  /* checkbox and radio size (the browser default is 13px, too small to tap) */
   --pad-card: .75rem 1rem; --pad-compact: .5rem 1rem;  /* card boxes; compact rows (closed notifications, alerts) */
   --r-xs: 4px; --r-sm: 6px; --r: 8px; --r-lg: 10px; --r-pill: 999px;

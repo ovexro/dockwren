@@ -51,7 +51,7 @@ a.cn:hover { text-decoration: underline; }
 
 /* Buttons */
 button { font: inherit; cursor: pointer; }
-button, a.btn { font-size: var(--fs-md); padding: .35rem .8rem; border-radius: var(--r-sm);
+button, a.btn { font-size: var(--fs-md); padding: var(--btn-y) .8rem; border-radius: var(--r-sm);
   background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 a.btn { text-decoration: none; }
 button:hover, a.btn:hover { border-color: var(--muted); }
@@ -125,7 +125,6 @@ dialog.confirm { max-width: min(26rem, calc(100vw - 2rem)); padding: 1.25rem 1.4
 dialog.confirm::backdrop { background: rgba(0,0,0,.5); }
 dialog.confirm p { margin: 0 0 1.1rem; overflow-wrap: anywhere; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; }
-.confirm-actions button { padding: .45rem 1rem; }
 .confirm-actions button.danger { background: var(--bad); color: var(--surface); border-color: var(--bad); font-weight: 600; }
 
 
@@ -137,7 +136,7 @@ dialog.confirm p { margin: 0 0 1.1rem; overflow-wrap: anywhere; }
 .row > label:has(+ button) { padding-bottom: 0; }
 .row input { width: 100%; max-width: none; }
 .row input[type=hidden] { display: none; }
-.row button { flex: none; margin: 0; padding-block: .5rem; } /* same line-height + padding + border as an input, so they match without a fixed height */
+.row button { flex: none; margin: 0; padding-block: var(--btn-y-field); } /* same line-height + padding + border as an input, so they match without a fixed height */
 /* Longer forms (Backups, Off-host, Cloudflare...): same class. Hints, notes and fieldsets take a full line; checkboxes and text areas too. */
 .row > p, .row > fieldset, .row > .full, .row > label:has(textarea), .row > label:has(input[type=checkbox]) { flex: 1 1 100%; margin: 0; }
 .row select, .row textarea { width: 100%; max-width: none; }
@@ -242,7 +241,7 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .check-all input, .irow summary input[type=checkbox] { width: var(--check); height: var(--check); margin: 0; flex: none; }
 .irow summary .app-icon { flex: none; }
 @media (min-width: 40.01rem) { .irow .cstatus { min-width: 17rem; text-align: right; } }  /* the status text keeps one column, so update buttons line up row to row */
-.irow summary button { flex: none; margin: 0; padding-block: .2rem; }
+.irow summary button { flex: none; margin: 0; padding-block: var(--btn-y-compact); }
 .irow .cimg > * + *::before { content: "\00a0\00b7\00a0"; }
 .flag { flex: none; color: var(--warn); font-weight: 600; font-size: var(--fs-sm); }
 .inotes { display: grid; gap: .15rem; margin: 0 0 .6rem; }

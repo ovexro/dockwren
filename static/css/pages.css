@@ -16,7 +16,7 @@ form[action="/logout"] { margin-top: .75rem; }
 .catalog-search { margin: .25rem 0 .75rem; }
 .count-line { margin: 0 0 .25rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .75rem; }
-.chip { margin: 0; padding: .2rem .7rem; border-radius: var(--r-pill); font-size: var(--fs-md); background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.chip { margin: 0; padding: var(--btn-y-compact) .7rem; border-radius: var(--r-pill); font-size: var(--fs-md); background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .chip:hover { border-color: var(--muted); }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 @media (max-width: 40rem) {  /* a phone: one scrolling row of categories instead of three wrapped rows above the list */
@@ -39,7 +39,7 @@ form[action="/logout"] { margin-top: .75rem; }
 .nmain p { margin: .15rem 0 .25rem; }
 .nmain small { display: block; }
 .nrow .nact { align-self: start; }
-.nrow button { padding-block: .2rem; }
+.nrow button { padding-block: var(--btn-y-compact); }
 .nlist.closed .nrow { padding-block: .45rem; }
 .nlist.closed .ntitle { font-weight: 400; }
 .nlist.closed > details[open] > summary { margin-bottom: .25rem; }
