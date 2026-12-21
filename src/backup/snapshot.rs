@@ -20,11 +20,37 @@ pub async fn snapshot_keep(
     log: &mut (dyn FnMut(&str) + Send),
     keep: usize,
 ) -> Result<PathBuf, String> {
+    snapshot_with(backups_root, inst, t, log, keep, &[]).await
+}
+
+/// `snapshot_keep`, where the folders in `new_paths` may be missing: a template update that adds a
+/// backup folder takes its snapshot before the new folder exists, and there is nothing in it to keep.
+/// Any other missing folder is still an error.
+pub async fn snapshot_with(
+    backups_root: &Path,
+    inst: &Instance,
+    t: &Template,
+    log: &mut (dyn FnMut(&str) + Send),
+    keep: usize,
+    new_paths: &[String],
+) -> Result<PathBuf, String> {
     let b = &t.manifest.backup;
     if b.paths.is_empty() && b.dumps.is_empty() {
         return Err("this app declares nothing to back up".into());
     }
+    let mut wanted: Vec<String> = Vec::new();
+    let mut not_yet: Vec<String> = Vec::new();
     for p in &b.paths {
+        if new_paths.contains(p) && !inst.dir.join(p).exists() {
+            log(&format!(
+                "{p} is new in this version and does not exist yet: not in the snapshot"
+            ));
+            not_yet.push(p.clone());
+            continue;
+        }
+        wanted.push(p.clone());
+    }
+    for p in &wanted {
         if !inst.dir.join(p).exists() {
             return Err(format!(
                 "backup path {p} does not exist in {}",
@@ -77,22 +103,27 @@ pub async fn snapshot_keep(
         write_private(&tmp.join(&d.output), out.as_bytes())
             .map_err(|e| format!("{}: {e}", d.output))?;
     }
-    let external = external_paths(inst, &b.paths);
+    let external = external_paths(inst, &wanted);
     for (p, target) in &external {
         log(&format!(
             "NOT archived: {p} is a link to {target}; its files stay there, back that folder up separately"
         ));
     }
-    if !external.is_empty() {
+    // Restore and verify read this list to know which folders the archive does not hold.
+    if !external.is_empty() || !not_yet.is_empty() {
         let list: String = external
             .iter()
             .map(|(p, t)| format!("{p}\t{t}\n"))
+            .chain(
+                not_yet
+                    .iter()
+                    .map(|p| format!("{p}\t(did not exist yet)\n")),
+            )
             .collect();
         write_private(&tmp.join(EXTERNAL), list.as_bytes())
             .map_err(|e| format!("{EXTERNAL}: {e}"))?;
     }
-    let paths: Vec<String> = b
-        .paths
+    let paths: Vec<String> = wanted
         .iter()
         .filter(|p| !external.iter().any(|(e, _)| e == *p))
         .cloned()

@@ -140,7 +140,7 @@ if it matters.
 
 **`[update]`**
 - `image_pins`: images an update may move to a newer tag.
-- `pre_update = ["backup"]`: snapshot before every update.
+- `pre_update = ["backup"]`: snapshot before every update. A backup folder that the new template adds (the installed Compose file does not use it yet) may be missing then: the snapshot leaves it out and says so; any other missing folder stops the update.
 - `pinned_major`: images whose major version an update must not change (databases need a manual migration).
 
 **Variables.** `${KEY}` works in compose files, `default`, `run` and `test`, and resolves against

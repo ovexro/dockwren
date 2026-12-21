@@ -458,6 +458,62 @@ mod tests {
         run.unwrap();
     }
 
+    /// Real Docker: a template update that adds a backup folder takes its snapshot before that
+    /// folder exists. The snapshot must hold the old folder, record the new one as not there yet, and
+    /// still verify; a missing folder that is NOT new stays an error.
+    #[tokio::test]
+    async fn update_snapshot_may_lack_a_folder_the_new_template_adds() {
+        let root = tmp();
+        let name = format!("mn{}", std::process::id());
+        let inst = Instance {
+            name: name.clone(),
+            dir: root.join("instances").join(&name),
+        };
+        std::fs::create_dir_all(inst.dir.join("data")).unwrap();
+        std::fs::write(inst.dir.join("data/f"), "before").unwrap();
+        let compose = "services:\n  stack:\n    image: alpine:3\n    command: [\"sleep\", \"600\"]\n    volumes: [\"./data:/d\"]\n";
+        std::fs::write(inst.dir.join("compose.yaml"), compose).unwrap();
+        std::fs::write(inst.dir.join(".env"), "").unwrap();
+        std::fs::write(
+            inst.dir.join(runner::PROJECT_FILE),
+            format!("dwmn-{name}\n"),
+        )
+        .unwrap();
+        let manifest = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/custom/manifest.toml"),
+        )
+        .unwrap()
+        .replace("paths = [\"data\"]", "paths = [\"data\", \"plugins\"]");
+        let t = crate::template::parse(&manifest, compose).unwrap();
+        let backups = root.join("backups");
+        let mut lines = Vec::<String>::new();
+        let mut l = |s: &str| lines.push(s.to_string());
+        let run = async {
+            runner::compose(&inst, &["up", "-d"]).await?;
+            let err = snapshot(&backups, &inst, &t, &mut l).await.unwrap_err();
+            assert!(err.contains("backup path plugins does not exist"), "{err}");
+            let snap =
+                snapshot_with(&backups, &inst, &t, &mut l, KEEP, &["plugins".to_string()]).await?;
+            let ext = std::fs::read_to_string(snap.join(EXTERNAL)).map_err(|e| e.to_string())?;
+            assert_eq!(ext, "plugins\t(did not exist yet)\n");
+            assert_eq!(
+                archived_paths(&snap, &t.manifest.backup.paths),
+                vec!["data".to_string()]
+            );
+            verify(&backups, &inst, &t, None, &mut l).await?;
+            Ok::<(), String>(())
+        }
+        .await;
+        let _ = runner::compose(&inst, &["down", "-v"]).await;
+        let _ = std::process::Command::new("docker")
+            .args(["run", "--rm", "-v"])
+            .arg(format!("{}:/d", root.display()))
+            .args(["alpine:3", "rm", "-rf", "/d/instances", "/d/backups"])
+            .output();
+        let _ = std::fs::remove_dir_all(&root);
+        run.unwrap();
+    }
+
     /// Real Docker: the data folder is deleted completely (the case a restore is for); a restore
     /// with the safety snapshot switched on must still work, and say why it took no safety snapshot.
     #[tokio::test]

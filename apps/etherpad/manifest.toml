@@ -5,8 +5,8 @@ description = "Real-time collaborative text editing: share a link and write toge
 category = "notes"
 homepage = "https://etherpad.org"
 changelog = "https://github.com/ether/etherpad/releases"
-version = 1
-note = "Anyone who has a pad's address can read and edit it, and anyone who reaches the site can create new pads: keep it private or behind a login such as Cloudflare Access. The admin page is at /admin; sign in as admin with the generated password (shown once after the install)."
+version = 2
+note = "Anyone who has a pad's address can read and edit it, and anyone who reaches the site can create new pads: keep it private or behind a login such as Cloudflare Access. The admin page is at /admin; sign in as admin with the generated password (shown once after the install). Plugins you add there are kept across updates and backups."
 needs_public_https = false
 accepts_public_host = true
 
@@ -56,7 +56,7 @@ main = true
 health = { source = "image" }
 
 [backup]
-paths = []
+paths = ["plugins", "var"]
 [[backup.dumps]]
 service = "db"
 run = ["pg_dump", "--clean", "--if-exists", "-U", "etherpad", "etherpad"]

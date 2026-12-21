@@ -163,6 +163,16 @@ pub fn preview(old_compose: &str, t: &Template, from: u32) -> Preview {
     }
 }
 
+/// Backup folders of the new template that the installed compose file does not use yet. They do not
+/// exist until the update has started the app, so the snapshot taken first must not demand them.
+fn new_backup_paths(old_compose: &str, paths: &[String]) -> Vec<String> {
+    paths
+        .iter()
+        .filter(|p| !old_compose.contains(&format!("./{p}")))
+        .cloned()
+        .collect()
+}
+
 fn read_opt(path: &Path) -> Result<Option<String>, String> {
     match std::fs::read_to_string(path) {
         Ok(s) => Ok(Some(s)),
@@ -192,7 +202,8 @@ pub async fn update(
     let mut snapshot = None;
     if t.manifest.update.pre_update.iter().any(|s| s == "backup") {
         log("taking a snapshot first");
-        let dir = backup::snapshot(backups_root, inst, t, log)
+        let new_paths = new_backup_paths(&old_compose, &t.manifest.backup.paths);
+        let dir = backup::snapshot_with(backups_root, inst, t, log, backup::KEEP, &new_paths)
             .await
             .map_err(|e| format!("snapshot failed, nothing was changed: {e}"))?;
         log(&format!("snapshot in {}", dir.display()));
@@ -296,6 +307,14 @@ mod tests {
             images("image: localhost:5000/app")["localhost:5000/app"],
             "latest"
         );
+    }
+
+    #[test]
+    fn backup_folders_the_old_compose_does_not_use_are_new() {
+        let old = "    volumes:\n      - ./db:/var/lib/postgresql/data\n      - ./data:/srv/data\n";
+        let paths: Vec<String> = ["data", "plugins", "var"].map(String::from).to_vec();
+        assert_eq!(new_backup_paths(old, &paths), vec!["plugins", "var"]);
+        assert!(new_backup_paths(old, &["db".to_string()]).is_empty());
     }
 
     #[test]
