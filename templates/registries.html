@@ -1,7 +1,7 @@
 <div id="registries">
   {% if let Some(e) = error %}<p role="alert">{{ e }}</p>{% endif %}
   {% if let Some(n) = note %}<p role="status">{{ n }}</p>{% endif %}
-  <p>Log in to a registry so Dockwren can pull private images (your own stack, or an adopted project) when it installs and updates apps. Use an access token with read-only access to packages, not your account password. The token is checked with the registry and kept on this server in a private file; it is never shown again and is not part of the config export.</p>
+  <details class="about"><summary>About registry logins</summary><p>Log in to a registry so Dockwren can pull private images (your own stack, or an adopted project) when it installs and updates apps. Use an access token with read-only access to packages, not your account password. The token is checked with the registry and kept on this server in a private file; it is never shown again and is not part of the config export.</p></details>
   {% if logins.is_empty() %}
   <p><small>No registry logins yet.</small></p>
   {% else %}

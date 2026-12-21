@@ -3,7 +3,7 @@
   {% if mode == "connected" %}
   {% for l in lines %}<p>{{ l }}</p>
   {% endfor %}
-  <p><small>Dockwren reads the UPS from NUT every 10 seconds and sends a notification (bell, ntfy, Telegram, webhook) when the power is cut, when the battery is low or worn, or when the UPS is overloaded. NUT itself shuts the server down cleanly before the battery runs out; Dockwren never does.</small></p>
+  <details class="about"><summary>What this does</summary><p>Dockwren reads the UPS from NUT every 10 seconds and sends a notification (bell, ntfy, Telegram, webhook) when the power is cut, when the battery is low or worn, or when the UPS is overloaded. NUT itself shuts the server down cleanly before the battery runs out; Dockwren never does.</p></details>
   {% else if mode == "setup" || mode == "empty" %}
   <p>{% if mode == "setup" %}A UPS is plugged into this server, but NUT (the standard Linux UPS software) is not set up for it yet:{% else %}NUT is running but has no UPS configured. A UPS is plugged in:{% endif %}</p>
   {% for d in detected %}<p><code>{{ d }}</code></p>
