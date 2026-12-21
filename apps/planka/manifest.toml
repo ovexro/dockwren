@@ -81,3 +81,4 @@ output = "db.sql"
 [update]
 image_pins = ["ghcr.io/plankanban/planka", "postgres"]
 pre_update = ["backup"]
+pinned_major = ["postgres"]

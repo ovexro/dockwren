@@ -65,3 +65,4 @@ output = "db.sql"
 [update]
 image_pins = ["ghcr.io/umami-software/umami", "postgres"]
 pre_update = ["backup"]
+pinned_major = ["postgres"]
