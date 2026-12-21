@@ -522,6 +522,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/planka/icon.svg"),
     ),
     (
+        include_str!("../apps/metabase/manifest.toml"),
+        include_str!("../apps/metabase/compose.yaml"),
+        include_str!("../apps/metabase/icon.svg"),
+    ),
+    (
         include_str!("../apps/umami/manifest.toml"),
         include_str!("../apps/umami/compose.yaml"),
         include_str!("../apps/umami/icon.svg"),
@@ -1085,6 +1090,7 @@ mod tests {
                 "lubelogger",
                 "mealie",
                 "memos",
+                "metabase",
                 "miniflux",
                 "n8n",
                 "navidrome",
@@ -1116,7 +1122,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 57);
+        assert_eq!(c.len(), 58);
     }
 
     #[test]
@@ -1220,6 +1226,7 @@ mod tests {
                 "lubelogger",
                 "mealie",
                 "memos",
+                "metabase",
                 "miniflux",
                 "n8n",
                 "navidrome",

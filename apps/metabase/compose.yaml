@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: metabase
+    volumes:
+      - ./db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metabase -d metabase"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  metabase:
+    image: metabase/metabase:v0.66.2
+    restart: unless-stopped
+    user: "2000:2000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: db
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${DB_PASSWORD}
+      MB_ENCRYPTION_SECRET_KEY: ${ENCRYPTION_KEY}
+      MB_SESSION_SECRET_KEY: ${SESSION_KEY}
+      MB_SITE_URL: ${PUBLIC_URL}
+      MB_ANON_TRACKING_ENABLED: "false"
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:${WEB_PORT}:3000"

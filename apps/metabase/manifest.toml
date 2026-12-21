@@ -1,0 +1,87 @@
+[app]
+id = "metabase"
+name = "Metabase"
+description = "Ask questions of your data and build dashboards, with no SQL needed"
+category = "monitoring"
+homepage = "https://www.metabase.com"
+changelog = "https://github.com/metabase/metabase/releases"
+version = 1
+note = "Connect a database (add it under Admin, Databases), then explore it with questions and dashboards. Sign in with your e-mail and the generated password shown once after the install. Give it 2 GB of memory or more."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "metabase"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}"
+help = "The address people use to reach this app. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "The e-mail address you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[secrets]]
+key = "DB_PASSWORD"
+kind = "password"
+length = 32
+
+[[secrets]]
+key = "ENCRYPTION_KEY"
+kind = "hex"
+length = 32
+
+[[secrets]]
+key = "SESSION_KEY"
+kind = "hex"
+length = 32
+
+[[services]]
+name = "db"
+health = { source = "image" }
+
+[[services]]
+name = "metabase"
+main = true
+health = { source = "panel", test = ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:3000/api/health"], interval = "30s", start_period = "3m" }
+
+[[post_start]]
+name = "create-admin"
+service = "metabase"
+run = ["sh", "-c", "set -eu; T=$(curl -fsS http://127.0.0.1:3000/api/session/properties | sed -n 's/.*\"setup-token\":\"\\([^\"]*\\)\".*/\\1/p'); [ -n \"$T\" ] || exit 0; curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' http://127.0.0.1:3000/api/setup -d \"{\\\"token\\\":\\\"$T\\\",\\\"user\\\":{\\\"first_name\\\":\\\"Admin\\\",\\\"last_name\\\":\\\"Admin\\\",\\\"email\\\":\\\"$ADMIN_EMAIL\\\",\\\"password\\\":\\\"$ADMIN_PASSWORD\\\"},\\\"prefs\\\":{\\\"site_name\\\":\\\"Metabase\\\",\\\"site_locale\\\":\\\"en\\\",\\\"allow_tracking\\\":false}}\""]
+
+[backup]
+paths = []
+[[backup.dumps]]
+service = "db"
+run = ["pg_dump", "--clean", "--if-exists", "-U", "metabase", "metabase"]
+restore = ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "metabase", "metabase"]
+output = "db.sql"
+
+[update]
+image_pins = ["metabase/metabase", "postgres"]
+pre_update = ["backup"]
+pinned_major = ["postgres"]
