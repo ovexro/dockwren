@@ -1,0 +1,55 @@
+[app]
+id = "beszel"
+name = "Beszel"
+description = "Lightweight server monitoring: CPU, memory, disk, network and container stats with history and alerts"
+category = "monitoring"
+changelog = "https://github.com/henrygd/beszel/releases"
+version = 1
+note = "This is the hub: the dashboard and its history. It shows nothing until you add servers: in the web UI choose Add system and it gives you the exact command to run the small Beszel agent on each server you want to watch (the agent runs there, not in this app). Sign-up is closed: only the admin account exists, with a generated password shown once after the install."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "beszel"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}/"
+
+[[fields]]
+key = "ADMIN_EMAIL"
+label = "Admin e-mail"
+type = "email"
+help = "The e-mail address you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "beszel"
+main = true
+health = { source = "panel", test = ["CMD", "/beszel", "health", "--url", "http://localhost:8090"], interval = "15s", start_period = "10s" }
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["henrygd/beszel"]
+pre_update = ["backup"]

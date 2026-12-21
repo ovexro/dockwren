@@ -522,6 +522,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/planka/icon.svg"),
     ),
     (
+        include_str!("../apps/beszel/manifest.toml"),
+        include_str!("../apps/beszel/compose.yaml"),
+        include_str!("../apps/beszel/icon.svg"),
+    ),
+    (
         include_str!("../apps/privatebin/manifest.toml"),
         include_str!("../apps/privatebin/compose.yaml"),
         include_str!("../apps/privatebin/icon.svg"),
@@ -1073,6 +1078,7 @@ mod tests {
                 "actual-budget",
                 "adguard-home",
                 "audiobookshelf",
+                "beszel",
                 "bookstack",
                 "changedetection",
                 "custom",
@@ -1134,7 +1140,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 60);
+        assert_eq!(c.len(), 61);
     }
 
     #[test]
@@ -1211,6 +1217,7 @@ mod tests {
                 "actual-budget",
                 "adguard-home",
                 "audiobookshelf",
+                "beszel",
                 "bookstack",
                 "changedetection",
                 "custom",

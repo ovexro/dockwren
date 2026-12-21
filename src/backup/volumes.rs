@@ -3,10 +3,40 @@
 
 use super::*;
 
-/// An image of the instance that is already pulled and can act as the throwaway root helper:
-/// it needs a shell with `tar`, `rm` and `mv` (backup, restore, cleanup). Some app images are
-/// distroless (Docmost 0.98+) and have none of them, so each image is probed in compose order
-/// and the first one that works is used (a database image such as postgres usually does).
+/// Last resort helper when no image of the instance has a shell (apps shipped as a single static
+/// binary on `scratch`, such as the Beszel hub). Small, has `sh`, `tar`, `rm`, `mv`, `mkdir`; docker
+/// pulls it the first time a backup needs it. A pinned version, never `latest`.
+pub(crate) const FALLBACK_HELPER: &str = "busybox:1.37.0";
+
+/// Whether `img` can act as the throwaway root helper: a shell with `tar`, `rm`, `mv` and `mkdir`.
+async fn helper_works(inst: &Instance, img: &str) -> bool {
+    docker_cmd(inst)
+        .args([
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--user",
+            "0",
+            "--entrypoint",
+            "sh",
+        ])
+        .args(HELPER_LIMITS)
+        .args([
+            img,
+            "-c",
+            "tar --version >/dev/null 2>&1 && command -v rm mv mkdir >/dev/null",
+        ])
+        .output()
+        .await
+        .is_ok_and(|o| o.status.success())
+}
+
+/// An image that can act as the throwaway root helper (backup, restore, cleanup): it needs a shell
+/// with `tar`, `rm` and `mv`. Some app images are distroless (Docmost 0.98+) and have none of
+/// them, so each image of the instance is probed in compose order and the first one that works is
+/// used (a database image such as postgres usually does). When none does (an app that is only a
+/// static binary), `FALLBACK_HELPER` is used.
 pub(crate) async fn helper_image(inst: &Instance) -> Result<String, String> {
     let out = runner::compose(inst, &["config", "--images"]).await?;
     let mut seen = Vec::new();
@@ -15,35 +45,19 @@ pub(crate) async fn helper_image(inst: &Instance) -> Result<String, String> {
             continue;
         }
         seen.push(img);
-        let ok = docker_cmd(inst)
-            .args([
-                "run",
-                "--rm",
-                "--network",
-                "none",
-                "--user",
-                "0",
-                "--entrypoint",
-                "sh",
-            ])
-            .args(HELPER_LIMITS)
-            .args([
-                img,
-                "-c",
-                "tar --version >/dev/null 2>&1 && command -v rm mv mkdir >/dev/null",
-            ])
-            .output()
-            .await
-            .is_ok_and(|o| o.status.success());
-        if ok {
+        if helper_works(inst, img).await {
             return Ok(img.to_string());
         }
     }
     if seen.is_empty() {
-        Err("instance has no images".into())
-    } else {
-        Err("none of this instance's images has a shell with tar, rm and mv, so its files cannot be archived".into())
+        return Err("instance has no images".into());
     }
+    if helper_works(inst, FALLBACK_HELPER).await {
+        return Ok(FALLBACK_HELPER.to_string());
+    }
+    Err(format!(
+        "none of this instance's images has a shell with tar, rm and mv, and the helper image {FALLBACK_HELPER} could not be pulled, so its files cannot be archived"
+    ))
 }
 
 /// Snapshot file holding one named volume of an adopted stack: `vol-<compose key>.tar.gz`.
@@ -468,4 +482,20 @@ exit 1"#;
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FALLBACK_HELPER;
+
+    #[test]
+    fn the_fallback_helper_is_a_pinned_version() {
+        let (name, tag) = FALLBACK_HELPER.split_once(':').expect("name:tag");
+        assert_eq!(name, "busybox");
+        assert!(
+            tag.chars().next().is_some_and(|c| c.is_ascii_digit()),
+            "{tag}"
+        );
+        assert_ne!(tag, "latest");
+    }
 }

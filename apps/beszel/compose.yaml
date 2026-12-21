@@ -1,0 +1,12 @@
+services:
+  beszel:
+    image: henrygd/beszel:0.21.2
+    restart: unless-stopped
+    environment:
+      APP_URL: ${PUBLIC_URL}
+      USER_EMAIL: ${ADMIN_EMAIL}
+      USER_PASSWORD: ${ADMIN_PASSWORD}
+    volumes:
+      - ./data:/beszel_data
+    ports:
+      - "127.0.0.1:${WEB_PORT}:8090"
