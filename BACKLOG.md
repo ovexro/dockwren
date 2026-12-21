@@ -6,12 +6,13 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
 - UI: after any UI change re-run `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional). Rows + reshot README shots shipped in v0.1.161. (2026-12-20)
-- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: pull and retest on a test host). v0.1.163 released (Vaultwarden 1.38.0 in v0.1.162: V2 encryption, clients <2026.10.1 break). Button rule: one-row field+button inline, forms with checkboxes/hints Save below; tab shots: `~/work/tools/dockwren_tabshots.py`. Unreleased: dashy 4.10.8, paperless-ai 4.12.0 (workflows admin-only; bump-test OK). (2026-12-21)
+- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: retest on a test host). v0.1.164 released (Wiki.js 3.11.0 + Kimai 2.77.0 security fixes). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
+- NEXT (user, 2026-12-21): Resources redesign, own release: taller charts with fill, big current value, auto-scale CPU/net, time labels + hover, short intro; maybe load, swap, top containers, disk I/O, temperature. (2026-12-21)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
 - More catalog templates: 57 in `apps/` (Kimai + Wallabag in v0.1.160; untested: invoices, plugins, mail, saving an article). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG (daily date-hash tags, no semver for the pin). (2026-12-16)
-- Security recheck at each release: `scripts/image-updates.py -v`; ghcr sometimes answers 429 for immich in a full run: check it alone (`image-updates.py --majors immich`). Manual (checked 2026-12-20, nothing to bump): mariadb `gosu` 1.20 (Go 1.24.6), nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (vikunja needs ADMIN_EMAIL), remove pulled images by name. (2026-12-20)
+- Security recheck at each release: `scripts/image-updates.py -v`; immich often 429s in a full run: `--majors immich`. Manual (checked 2026-12-21, nothing to bump): mariadb `gosu` 1.20, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL for vikunja/kimai, SITE_OWNER for firefly-iii), remove test dirs/images by name. (2026-12-21)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, untested `dockwren setup-ups` on fresh/Ubuntu/older NUT. (2026-11-20)
 - Adopt containers/Compose (v0.1.80): open: ports claimed in .env, ProtectHome files, restore test/clone for host folders. (2026-11-18)
 - Non-code: awesome-selfhosted entry NOT before 2027-03-13 (needs a release over 4 months old; v0.1.0 = 2026-11-13). Their CONTRIBUTING bans agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce publicly only after asking. (2026-12-20)
@@ -36,8 +37,8 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Radicale kept (2026-12-16) with its built-in server; switch when the image ships cheroot/hypercorn.
 
 ## Standing
-- BEFORE EVERY TAG run `scripts/docs-check.sh` and fix what it flags. UI changed: reshoot with `~/work/tools/shots_gallery.py` on a demo VPS (memory `pitfalls-dockwren`) into `docs/screenshots/` AND `site/shots/` (last 2026-12-19); Overview only from a VPS with hostname demo-server.
+- BEFORE EVERY TAG run `scripts/docs-check.sh` and fix what it flags. UI changed: reshoot with `shots_gallery.py` on a demo VPS (memory `pitfalls-dockwren`) into `docs/screenshots/` AND `site/shots/` (last 2026-12-19); Overview only from a VPS named demo-server.
 - NEW FEATURE = add its keyword to `scripts/features.txt` in the same release: docs-check fails until README AND site/index.html mention it.
 - At every tag/wrapup with new features re-check README, GitHub description/topics, SECURITY.md, docs/TEMPLATES.md (memory public-repo-freshness).
-- Seafile (in the panel, NOT installed here): to install, DNS-only A record to the Tailscale IP (Cloudflare write: confirm + infra-write marker), Caddy DNS-challenge publish, data on /mnt/backup/seafile via symlink (backups then hold the DB only: ask about restic/offsite).
+- Seafile (in panel, NOT installed here): to install, DNS-only A record to the Tailscale IP (Cloudflare write: confirm + infra-write marker), Caddy DNS-challenge, data on /mnt/backup/seafile via symlink (backups then hold the DB only: ask about restic/offsite).
 - Immich v4 (template v5, Postgres 19 `-upgrade` image) shipped v0.1.159; upgrade, rollback and PG14-dump restore tested. Untested: real library, big DB (pg_upgrade needs disk about the DB size). Optional: plain `19-...` tag. (2026-12-21)
