@@ -82,6 +82,7 @@ form button + button { margin-left: .5rem; }
 
 label small, form p > small { font-size: var(--fs-sm); line-height: 1.3; }
 form p > small { display: block; margin-top: .3rem; max-width: 28rem; }
+.row > p > small { max-width: 40rem; }  /* a full-width field gets a wide hint (rem, not ch: ch would follow the small font) */
 form p { margin: .9rem 0 1.1rem; }
 
 /* A button straight after a field gets room (setup/disable forms, install forms) */

@@ -5,7 +5,8 @@ form[action="/login"] input { max-width: none; margin-bottom: 1rem; }
 form[action="/logout"] { margin-top: .75rem; }
 
 /* Add an app: icon | name over description (notes below) | Install */
-.app-list > li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .15rem .85rem; padding: var(--pad-card); }
+.app-list > li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: start; gap: .15rem .85rem; padding: var(--pad-card); }  /* icon + name start at the same height in every card of a row; only the button is centred */
+.app-list > li > button { align-self: center; }
 .app-text { display: flex; flex-direction: column; min-width: 0; }
 .app-desc { color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
 .app-note { margin-top: .2rem; }
