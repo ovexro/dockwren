@@ -61,6 +61,7 @@ td button + button, li button + button { margin-left: .35rem; }
 .htmx-request button { opacity: .6; }
 
 /* Forms */
+.list-filter { max-width: 20rem; margin: 0 0 .75rem; }
 label { display: block; font-weight: 600; font-size: var(--fs-md); }
 input, select, textarea { display: block; width: 100%; max-width: 28rem; margin-top: .25rem; padding: .5rem .7rem; font: inherit; font-size: var(--fs-md);
   font-weight: 400; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); }

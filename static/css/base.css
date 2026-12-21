@@ -44,5 +44,7 @@ a { color: var(--accent); }
 .skip:focus { top: .5rem; }
 main:focus { outline: none; }  /* only the skip link moves focus here */
 
+[hidden] { display: none !important; }  /* element rules (display: block on fields, flex on rows) must not defeat the hidden attribute */
+
 /* Screen-reader-only text */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

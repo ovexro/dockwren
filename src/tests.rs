@@ -930,6 +930,12 @@ async fn every_page_renders_with_its_nav_entry_active() {
             html.contains(&format!("href=\"{path}\" aria-current")),
             "{path}"
         );
+        // Containers has a filter box for its list (script and box); Settings and Resources have none.
+        assert_eq!(
+            html.contains("data-list=\"#containers\""),
+            path == "/containers",
+            "{path}"
+        );
     }
 }
 
@@ -951,9 +957,14 @@ async fn apps_tabs_have_their_own_urls() {
     let installed = body_of(get("/apps/tab/installed").await).await;
     assert!(installed.contains("/instances/list") && !installed.contains("hx-get=\"/catalog\""));
     assert!(installed.contains("href=\"/apps/tab/installed\" aria-current"));
+    // The filter box sits outside the swapped list; the Add tab has no list, so no box.
+    assert!(
+        installed.contains("id=\"list-filter\" class=\"list-filter\" data-list=\"#instances\"")
+    );
     let add = body_of(get("/apps/tab/add").await).await;
     assert!(add.contains("hx-get=\"/catalog\"") && !add.contains("/instances/list"));
     assert!(add.contains("href=\"/apps/tab/add\" aria-current"));
+    assert!(!add.contains("list-filter\""));
     assert!(add.contains("<section id=\"install\">"));
     assert_eq!(get("/apps/tab/nope").await.status(), StatusCode::NOT_FOUND);
     // Nothing installed in the test panel: /apps opens the catalog.

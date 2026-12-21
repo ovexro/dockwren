@@ -208,6 +208,7 @@ pub(super) fn app(
         .route("/static/confirm.js", get(confirm_js))
         .route("/static/follow.js", get(follow_js))
         .route("/static/bulk.js", get(bulk_js))
+        .route("/static/filter.js", get(filter_js))
         .route("/static/chart.js", get(chart_js))
         .merge(protected)
         .with_state(AppState {
