@@ -2,22 +2,46 @@
   <div class="ranges" role="group" aria-label="Time range">
     {% for r in ranges %}{% if r.0 == range %}<span aria-current="true">{{ r.1 }}</span>{% else %}<a href="#" hx-get="/metrics?range={{ r.0 }}" hx-target="#metrics" hx-swap="outerHTML transition:true">{{ r.1 }}</a>{% endif %}{% endfor %}
   </div>
-  <p class="muted"><small>7 and 30 days use 5-minute averages.</small></p>
-  <p class="muted"><small>Live graphs of this server, refreshed every 10 seconds. A disk chart marked <em>almost full</em> needs attention soon.</small></p>
+  <p class="muted"><small>Refreshed every 10 seconds. Point at a chart for exact values; 7 and 30 days show 5-minute averages.</small></p>
   {% if !ready %}
   <p class="muted">Collecting the first samples…</p>
   {% else %}
-  <div class="charts">
-    {% for c in charts %}
-    <figure class="chart{% if c.warn %} warn{% endif %}">
-      <figcaption><strong title="{{ c.title }}">{{ c.title }}</strong>{% if c.warn %}<b>almost full</b>{% endif %}<span title="{{ c.now }}">{{ c.now }}</span></figcaption>
-      <svg viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" role="img" aria-label="{{ c.title }}: {{ c.now }}">
-        <line x1="0" y1="{{ h }}" x2="{{ w }}" y2="{{ h }}" class="axis"/>
-        {% for l in c.lines %}<polyline points="{{ l.points }}" fill="none"{% if l.dashed %} stroke-dasharray="4 3"{% endif %}/>{% endfor %}
-      </svg>
-      <small>{{ c.scale }}</small>
-    </figure>
-    {% endfor %}
-  </div>
+  {% for s in sections %}
+  <section class="rsect" aria-label="{{ s.title }}">
+    <h2>{{ s.title }}</h2>
+    {% if !s.charts.is_empty() %}
+    <div class="charts">
+      {% for c in s.charts %}{% include "chart.html" %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if let Some(c) = s.cpu %}
+    <section class="cpucard" aria-label="CPU threads">
+      <header><strong>Threads</strong> <span class="muted">{{ c.title }}</span><span class="muted cpusum">{{ c.summary }}</span></header>
+      <div class="cgrid">
+        {% for g in c.groups %}
+        <div class="core">
+          <div class="core-name muted">{{ g.name }}</div>
+          {% for t in g.threads %}
+          <div class="tline"><span class="muted">thread {{ t.index }}</span><svg class="bar {{ t.level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ t.width }}" height="4"/></svg><span class="tpct">{{ t.label }}</span></div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% if !s.tops.is_empty() %}
+    <div class="tops">
+      {% for t in s.tops %}
+      <div class="toplist{% if t.wide %} wide{% endif %}">
+        <h3>{{ t.title }}</h3>
+        <ul>
+          {% for r in t.rows %}<li{% if r.warn %} class="warn"{% endif %}><span class="tname" title="{{ r.name }}">{{ r.label }}{% if !r.sub.is_empty() %}<small>{{ r.sub }}</small>{% endif %}</span><svg class="spark" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ r.spark }}" fill="none"/></svg><span class="tval">{{ r.value }}</span></li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
   {% endif %}
 </div>

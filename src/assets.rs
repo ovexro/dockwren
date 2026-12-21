@@ -14,6 +14,7 @@ pub(super) const CSS: &str = concat!(
 pub(super) const PASSKEY_JS: &str = include_str!("../static/passkey.js");
 pub(super) const CONFIRM_JS: &str = include_str!("../static/confirm.js");
 pub(super) const FOLLOW_JS: &str = include_str!("../static/follow.js");
+pub(super) const CHART_JS: &str = include_str!("../static/chart.js");
 pub(super) const BULK_JS: &str = include_str!("../static/bulk.js");
 pub(super) const FAVICON: &str = include_str!("../static/favicon.svg");
 pub(super) const MANIFEST: &str = include_str!("../static/manifest.webmanifest");
@@ -31,6 +32,7 @@ pub fn asset_version() -> String {
         .chain(CONFIRM_JS.bytes())
         .chain(FOLLOW_JS.bytes())
         .chain(BULK_JS.bytes())
+        .chain(CHART_JS.bytes())
         .chain(terminal::TERMINAL_JS.bytes())
     {
         h = (h ^ u64::from(b)).wrapping_mul(0x100000001b3);
@@ -105,6 +107,16 @@ pub(super) async fn follow_js() -> impl IntoResponse {
             (header::CACHE_CONTROL, "no-cache"),
         ],
         FOLLOW_JS,
+    )
+}
+
+pub(super) async fn chart_js() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        CHART_JS,
     )
 }
 

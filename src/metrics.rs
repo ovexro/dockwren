@@ -10,6 +10,7 @@ use std::{
 };
 
 use crate::docker::{ContainerUsage, DockerClient};
+use crate::hostdetail;
 
 const INTERVAL_SECS: u64 = 10;
 const KEEP_SAMPLES: usize = 24 * 3600 / INTERVAL_SECS as usize;
@@ -23,13 +24,24 @@ const LOG_FILE: &str = "metrics.log";
 /// A disk this full is flagged in the UI.
 pub const DISK_WARN_PCT: f64 = 85.0;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Sample {
     pub t: u64,
     pub cpu: f64, // percent of the whole machine
     pub mem: f64, // percent used
     pub rx: f64,  // bytes per second
     pub tx: f64,
+    // Readings for the Resources page. `None` = this machine does not offer it, or the sample is
+    // from before it was recorded (older history lines have none of them).
+    pub load: Option<f64>,    // 1-minute load average
+    pub swap: Option<f64>,    // percent of swap in use
+    pub cache: Option<f64>,   // page cache + buffers, percent of memory
+    pub io_r: Option<f64>,    // disk bytes read per second
+    pub io_w: Option<f64>,    // disk bytes written per second
+    pub psi_cpu: Option<f64>, // percent of time some task waited for CPU
+    pub psi_mem: Option<f64>,
+    pub psi_io: Option<f64>,
+    pub temp: Option<f64>, // CPU temperature, degrees C
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,6 +69,8 @@ pub struct Metrics {
     pub long: VecDeque<Sample>,
     pub mem_total: u64,
     pub mem_used: u64,
+    pub swap_total: u64,
+    pub swap_used: u64,
     pub disks: Vec<DiskSeries>,
     pub containers: Vec<ContainerUsage>,
     /// Busy percent of each CPU thread over the last sample (for the Overview bars).
@@ -158,16 +172,6 @@ pub fn parse_cpu_cores(text: &str) -> Vec<(usize, u64, u64)> {
         .collect()
 }
 
-/// /proc/meminfo: (MemTotal, MemAvailable) in bytes.
-pub fn parse_meminfo(text: &str) -> Option<(u64, u64)> {
-    let get = |key: &str| -> Option<u64> {
-        let line = text.lines().find(|l| l.starts_with(key))?;
-        let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-        Some(kb * 1024)
-    };
-    Some((get("MemTotal:")?, get("MemAvailable:")?))
-}
-
 fn skip_iface(name: &str) -> bool {
     name == "lo"
         || name.starts_with("docker")
@@ -209,9 +213,25 @@ pub fn parse_df(text: &str) -> Option<(String, u64, u64)> {
 
 // ---- persistence ----
 
+/// `-` stands for "no reading".
+fn opt_field(v: Option<f64>) -> String {
+    v.map_or("-".into(), |v| format!("{v:.2}"))
+}
+
+/// The extra readings of an `S` line, in file order.
+fn extras(s: &Sample) -> [Option<f64>; 9] {
+    [
+        s.load, s.swap, s.cache, s.io_r, s.io_w, s.psi_cpu, s.psi_mem, s.psi_io, s.temp,
+    ]
+}
+
 fn sample_line(s: &Sample) -> String {
+    let more: String = extras(s)
+        .iter()
+        .map(|v| format!("\t{}", opt_field(*v)))
+        .collect();
     format!(
-        "S\t{}\t{:.2}\t{:.2}\t{:.1}\t{:.1}\n",
+        "S\t{}\t{:.2}\t{:.2}\t{:.1}\t{:.1}{more}\n",
         s.t, s.cpu, s.mem, s.rx, s.tx
     )
 }
@@ -241,15 +261,28 @@ pub fn load_log(text: &str, now: u64) -> Metrics {
             continue;
         };
         match (f[0], f.len()) {
-            ("S", 6) => {
-                let n: Vec<Option<f64>> = f[2..].iter().map(|x| x.parse().ok()).collect();
+            // 6 fields: written before the Resources readings existed; 15: with them
+            ("S", 6 | 15) => {
+                let n: Vec<Option<f64>> = f[2..6].iter().map(|x| x.parse().ok()).collect();
                 if let [Some(cpu), Some(mem), Some(rx), Some(tx)] = n[..] {
+                    let x: Vec<Option<f64>> = (6..15)
+                        .map(|i| f.get(i).and_then(|v| v.parse().ok()))
+                        .collect();
                     m.long.push_back(Sample {
                         t,
                         cpu,
                         mem,
                         rx,
                         tx,
+                        load: x[0],
+                        swap: x[1],
+                        cache: x[2],
+                        io_r: x[3],
+                        io_w: x[4],
+                        psi_cpu: x[5],
+                        psi_mem: x[6],
+                        psi_io: x[7],
+                        temp: x[8],
                     });
                 }
             }
@@ -394,12 +427,26 @@ pub fn average<'a>(it: impl Iterator<Item = &'a Sample>) -> Sample {
     let v: Vec<&Sample> = it.collect();
     let n = v.len().max(1) as f64;
     let sum = |f: fn(&Sample) -> f64| v.iter().map(|s| f(s)).sum::<f64>() / n;
+    // Mean of the readings that exist; none at all stays none.
+    let opt = |f: fn(&Sample) -> Option<f64>| {
+        let got: Vec<f64> = v.iter().filter_map(|s| f(s)).collect();
+        (!got.is_empty()).then(|| got.iter().sum::<f64>() / got.len() as f64)
+    };
     Sample {
         t: v.iter().map(|s| s.t).max().unwrap_or(0),
         cpu: sum(|s| s.cpu),
         mem: sum(|s| s.mem),
         rx: sum(|s| s.rx),
         tx: sum(|s| s.tx),
+        load: opt(|s| s.load),
+        swap: opt(|s| s.swap),
+        cache: opt(|s| s.cache),
+        io_r: opt(|s| s.io_r),
+        io_w: opt(|s| s.io_w),
+        psi_cpu: opt(|s| s.psi_cpu),
+        psi_mem: opt(|s| s.psi_mem),
+        psi_io: opt(|s| s.psi_io),
+        temp: opt(|s| s.temp),
     }
 }
 
@@ -442,8 +489,8 @@ pub fn record_containers(
     lines
 }
 
-/// Previous reading: cpu (busy, total), net (rx, tx), time.
-type Prev = ((u64, u64), (u64, u64), u64);
+/// Previous reading: cpu (busy, total), net (rx, tx), disk bytes (read, written), time.
+type Prev = ((u64, u64), (u64, u64), Option<(u64, u64)>, u64);
 
 /// Starts the sampler; `disk_paths` are the directories whose filesystems are tracked.
 pub fn spawn(
@@ -497,14 +544,16 @@ pub fn spawn(
             }
             tick += 1;
             let stat = read("/proc/stat");
-            let (Some(cpu), Some((mem_total, mem_avail))) =
-                (parse_cpu(&stat), parse_meminfo(&read("/proc/meminfo")))
-            else {
+            let (Some(cpu), Some(mem)) = (
+                parse_cpu(&stat),
+                hostdetail::parse_meminfo(&read("/proc/meminfo")),
+            ) else {
                 continue;
             };
             let net = parse_net_dev(&read("/proc/net/dev"));
+            let io = hostdetail::parse_diskstats(&read("/proc/diskstats"));
             let cores = parse_cpu_cores(&stat);
-            if let Some((pc, pn, pt)) = prev {
+            if let Some((pc, pn, pio, pt)) = prev {
                 let dt = t.saturating_sub(pt).max(1) as f64;
                 let dtotal = cpu.1.saturating_sub(pc.1);
                 let cpu_pct = if dtotal == 0 {
@@ -512,17 +561,30 @@ pub fn spawn(
                 } else {
                     cpu.0.saturating_sub(pc.0) as f64 / dtotal as f64 * 100.0
                 };
-                let used = mem_total.saturating_sub(mem_avail);
+                let used = mem.used();
+                let rate = |now: u64, then: u64| now.saturating_sub(then) as f64 / dt;
+                let io_rate = io.zip(pio);
                 let s = Sample {
                     t,
                     cpu: cpu_pct,
-                    mem: used as f64 / mem_total.max(1) as f64 * 100.0,
-                    rx: net.0.saturating_sub(pn.0) as f64 / dt,
-                    tx: net.1.saturating_sub(pn.1) as f64 / dt,
+                    mem: used as f64 / mem.total.max(1) as f64 * 100.0,
+                    rx: rate(net.0, pn.0),
+                    tx: rate(net.1, pn.1),
+                    load: hostdetail::parse_loadavg(&read("/proc/loadavg")),
+                    swap: mem.swap_pct(),
+                    cache: Some(mem.cache_pct()),
+                    io_r: io_rate.map(|(n, p)| rate(n.0, p.0)),
+                    io_w: io_rate.map(|(n, p)| rate(n.1, p.1)),
+                    psi_cpu: hostdetail::parse_psi(&read("/proc/pressure/cpu")),
+                    psi_mem: hostdetail::parse_psi(&read("/proc/pressure/memory")),
+                    psi_io: hostdetail::parse_psi(&read("/proc/pressure/io")),
+                    temp: hostdetail::read_temp(),
                 };
                 let mut m = shared.lock().unwrap();
-                m.mem_total = mem_total;
+                m.mem_total = mem.total;
                 m.mem_used = used;
+                m.swap_total = mem.swap_total;
+                m.swap_used = mem.swap_used();
                 m.cores = core_percents(&prev_cores, &cores);
                 m.samples.push_back(s);
                 if m.samples.len() > KEEP_SAMPLES {
@@ -539,7 +601,7 @@ pub fn spawn(
                     append_log(&log, &line);
                 }
             }
-            prev = Some((cpu, net, t));
+            prev = Some((cpu, net, io, t));
             prev_cores = cores;
         }
     });
@@ -590,25 +652,39 @@ pub fn downsample(points: &[(u64, f64)]) -> Vec<(u64, f64)> {
         .collect()
 }
 
-/// SVG `points` attribute: x follows time from the first point inside the window to `end` (so a
-/// short history fills the chart), y runs 0..`max` bottom to top. A single point becomes a flat line.
-pub fn polyline(points: &[(u64, f64)], start: u64, end: u64, max: f64) -> String {
-    let pts: Vec<(u64, f64)> = downsample(points)
+/// The points inside the window, thinned to at most `MAX_POINTS`.
+fn window(points: &[(u64, f64)], start: u64) -> Vec<(u64, f64)> {
+    downsample(points)
         .into_iter()
         .filter(|(t, _)| *t >= start)
-        .collect();
-    let Some(first) = pts.first().map(|p| p.0) else {
+        .collect()
+}
+
+/// SVG `points`: x runs from `t0` to `end`, y runs 0..`max` bottom to top. A single point becomes a
+/// flat line.
+fn draw(pts: &[(u64, f64)], t0: u64, end: u64, max: f64) -> String {
+    if pts.is_empty() {
         return String::new();
-    };
-    let span = end.saturating_sub(first).max(1) as f64;
+    }
+    let span = end.saturating_sub(t0).max(1) as f64;
     let y = |v: f64| H - (v / max).clamp(0.0, 1.0) * H;
     if let [(_, v)] = pts[..] {
         return format!("0.0,{0:.1} {W:.1},{0:.1}", y(v));
     }
     pts.iter()
-        .map(|(t, v)| format!("{:.1},{:.1}", (t - first) as f64 / span * W, y(*v)))
+        .map(|(t, v)| format!("{:.1},{:.1}", (t - t0) as f64 / span * W, y(*v)))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// SVG `points` attribute: x follows time from the first point inside the window to `end` (so a
+/// short history fills the chart), y runs 0..`max` bottom to top. A single point becomes a flat line.
+pub fn polyline(points: &[(u64, f64)], start: u64, end: u64, max: f64) -> String {
+    let pts = window(points, start);
+    match pts.first() {
+        Some(first) => draw(&pts, first.0, end, max),
+        None => String::new(),
+    }
 }
 
 pub fn fmt_bytes(b: f64) -> String {
@@ -625,9 +701,9 @@ pub fn fmt_bytes(b: f64) -> String {
     }
 }
 
-/// Smallest "nice" ceiling (1, 2, 5 x 10^n) at or above `v`, never below 1 KB/s.
-pub fn nice_max(v: f64) -> f64 {
-    let v = v.max(1024.0);
+/// Smallest 1, 2, 5 x 10^n at or above `v`, never below `floor`.
+pub fn nice_ceil(v: f64, floor: f64) -> f64 {
+    let v = v.max(floor);
     let p = 10f64.powf(v.log10().floor());
     [1.0, 2.0, 5.0, 10.0]
         .iter()
@@ -636,15 +712,14 @@ pub fn nice_max(v: f64) -> f64 {
         .unwrap_or(10.0 * p)
 }
 
+/// Smallest "nice" ceiling (1, 2, 5 x 10^n) at or above `v`, never below 1 KB/s.
+pub fn nice_max(v: f64) -> f64 {
+    nice_ceil(v, 1024.0)
+}
+
 /// Smallest 1, 2, 5 x 10^n percent ceiling at or above `v`, never below 5.
 pub fn nice_pct(v: f64) -> f64 {
-    let v = v.max(5.0);
-    let p = 10f64.powf(v.log10().floor());
-    [1.0, 2.0, 5.0, 10.0]
-        .iter()
-        .map(|m| m * p)
-        .find(|c| *c >= v)
-        .unwrap_or(10.0 * p)
+    nice_ceil(v, 5.0)
 }
 
 #[cfg(test)]
@@ -669,17 +744,6 @@ mod tests {
         assert_eq!(parse_cpu(text), Some((160, 1000)));
         assert_eq!(parse_cpu("intr 1 2 3"), None);
         assert_eq!(parse_cpu("cpu  1 2 3"), None);
-    }
-
-    #[test]
-    fn parses_meminfo() {
-        let text =
-            "MemTotal:       16000000 kB\nMemFree:         100 kB\nMemAvailable:    4000000 kB\n";
-        assert_eq!(
-            parse_meminfo(text),
-            Some((16_000_000 * 1024, 4_000_000 * 1024))
-        );
-        assert_eq!(parse_meminfo("MemTotal: 1 kB\n"), None);
     }
 
     #[test]
@@ -754,134 +818,180 @@ use axum::{
     response::Html,
 };
 
+/// One line of a chart. `points` and `area` are SVG `points` in the chart's 240 x 60 box.
+#[derive(Default)]
 pub struct Line {
     pub points: String,
+    /// The same line closed along the bottom: the filled area under the first line of a chart.
+    pub area: String,
+    pub dashed: bool,
+    /// Legend text; empty for a chart with a single line.
+    pub name: String,
+    /// "l1", "l2", "l3": which colour the line gets (see `.chart .l2`).
+    pub class: &'static str,
+}
+
+/// What the numbers of a chart mean: how its top label is written, and how the hover script
+/// formats a value (`key` is the same word in `static/chart.js`).
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub enum Unit {
+    #[default]
+    Percent,
+    Bytes,
+    BytesPerSec,
+    Plain,
+    Celsius,
+}
+
+impl Unit {
+    pub fn key(self) -> &'static str {
+        match self {
+            Unit::Percent => "pct",
+            Unit::Bytes => "bytes",
+            Unit::BytesPerSec => "bps",
+            Unit::Plain => "num",
+            Unit::Celsius => "deg",
+        }
+    }
+
+    pub fn fmt(self, v: f64) -> String {
+        match self {
+            Unit::Percent => format!("{v:.0}%"),
+            Unit::Bytes => fmt_bytes(v),
+            Unit::BytesPerSec => format!("{}/s", fmt_bytes(v)),
+            Unit::Plain => format!("{v}"),
+            Unit::Celsius => format!("{v:.0} \u{b0}C"),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Chart {
+    pub title: String,
+    /// The big number: the latest value.
+    pub now: String,
+    /// One line under it: what the number is made of.
+    pub note: String,
+    /// Label at the top of the plot (the value the top edge stands for).
+    pub ymax: String,
+    /// Hover: what the numbers are, the top edge value, and the time of the left and right edge.
+    pub unit: &'static str,
+    pub max: f64,
+    pub t0: u64,
+    pub t1: u64,
+    /// Under the plot: left, middle and right edge in words ("1 h ago", "now").
+    pub x_labels: [String; 3],
+    pub lines: Vec<Line>,
+}
+
+/// A named series to draw.
+pub struct Series {
+    pub name: &'static str,
+    pub pts: Vec<(u64, f64)>,
     pub dashed: bool,
 }
 
-pub struct Chart {
-    pub title: String,
-    pub now: String,
-    pub scale: String,
-    pub lines: Vec<Line>,
-    pub warn: bool,
+impl Series {
+    pub fn new(name: &'static str, pts: Vec<(u64, f64)>) -> Self {
+        Self {
+            name,
+            pts,
+            dashed: false,
+        }
+    }
+    pub fn dashed(mut self) -> Self {
+        self.dashed = true;
+        self
+    }
 }
 
-#[derive(Template)]
-#[template(path = "metrics.html")]
-struct MetricsTemplate {
-    range: &'static str,
-    ranges: Vec<(&'static str, &'static str)>,
-    ready: bool,
-    fresh: bool,
-    charts: Vec<Chart>,
-    w: f64,
-    h: f64,
+/// "45 min ago", "5 h ago", "12 days ago": how far back an edge of the plot is.
+pub fn ago(secs: u64) -> String {
+    if secs < 60 {
+        "now".into()
+    } else if secs < 90 * 60 {
+        format!("{} min ago", (secs as f64 / 60.0).round())
+    } else if secs < 48 * 3600 {
+        format!("{} h ago", (secs as f64 / 3600.0).round())
+    } else {
+        format!("{} days ago", (secs as f64 / 86400.0).round())
+    }
+}
+
+/// Builds a chart. All lines share one time axis that starts at the oldest point inside the window
+/// (a short history fills the chart) and ends at `end`; `max` is the value of the top edge.
+#[allow(clippy::too_many_arguments)]
+pub fn make_chart(
+    title: &str,
+    now: String,
+    note: String,
+    unit: Unit,
+    max: f64,
+    start: u64,
+    end: u64,
+    series: Vec<Series>,
+) -> Chart {
+    let prepared: Vec<Vec<(u64, f64)>> = series.iter().map(|s| window(&s.pts, start)).collect();
+    let t0 = prepared
+        .iter()
+        .filter_map(|p| p.first().map(|f| f.0))
+        .min()
+        .unwrap_or(end);
+    let many = series.len() > 1;
+    let lines = series
+        .iter()
+        .zip(&prepared)
+        .enumerate()
+        .map(|(i, (s, pts))| {
+            let points = draw(pts, t0, end, max);
+            // closed straight down from the last point, which is not at the right edge when the
+            // newest reading is a few seconds old
+            let area = match points.rsplit(' ').next().and_then(|p| p.split(',').next()) {
+                Some(last_x) if i == 0 => format!("{points} {last_x},{H:.1} 0.0,{H:.1}"),
+                _ => String::new(),
+            };
+            Line {
+                points,
+                area,
+                dashed: s.dashed,
+                name: if many {
+                    s.name.to_string()
+                } else {
+                    String::new()
+                },
+                class: ["l1", "l2", "l3"][i.min(2)],
+            }
+        })
+        .collect();
+    let span = end.saturating_sub(t0);
+    Chart {
+        title: title.to_string(),
+        now,
+        note,
+        ymax: unit.fmt(max),
+        unit: unit.key(),
+        max,
+        t0,
+        t1: end,
+        x_labels: [ago(span), ago(span / 2), "now".into()],
+        lines,
+    }
 }
 
 #[derive(serde::Deserialize)]
 pub struct RangeQuery {
-    range: Option<String>,
+    pub range: Option<String>,
     /// Set by the page's own 10 s refresh; absent on first load and when a range is picked.
-    live: Option<String>,
+    pub live: Option<String>,
 }
 
 /// (query value, label, window in seconds)
-const RANGES: [(&str, &str, u64); 4] = [
+pub const RANGES: [(&str, &str, u64); 4] = [
     ("1h", "1 h", 3600),
     ("24h", "24 h", 86400),
     ("7d", "7 days", 7 * 86400),
     ("30d", "30 days", 30 * 86400),
 ];
-
-fn build(m: &Metrics, now: u64, range: &str, fresh: bool) -> MetricsTemplate {
-    let (key, _, window) = *RANGES.iter().find(|r| r.0 == range).unwrap_or(&RANGES[0]);
-    let source = if window > 86400 { &m.long } else { &m.samples };
-    let start = now.saturating_sub(window);
-    let recent: Vec<&Sample> = source.iter().filter(|s| s.t >= start).collect();
-    let series =
-        |f: fn(&Sample) -> f64| -> Vec<(u64, f64)> { recent.iter().map(|s| (s.t, f(s))).collect() };
-    let last = recent.last();
-    let mut charts = Vec::new();
-    charts.push(Chart {
-        title: "CPU".into(),
-        now: last.map_or("–".into(), |s| format!("{:.0}%", s.cpu)),
-        scale: "0–100%".into(),
-        lines: vec![Line {
-            points: polyline(&series(|s| s.cpu), start, now, 100.0),
-            dashed: false,
-        }],
-        warn: false,
-    });
-    charts.push(Chart {
-        title: "Memory".into(),
-        now: last.map_or("–".into(), |s| {
-            format!(
-                "{:.0}% ({} of {})",
-                s.mem,
-                fmt_bytes(m.mem_used as f64),
-                fmt_bytes(m.mem_total as f64)
-            )
-        }),
-        scale: "0–100%".into(),
-        lines: vec![Line {
-            points: polyline(&series(|s| s.mem), start, now, 100.0),
-            dashed: false,
-        }],
-        warn: false,
-    });
-    let peak = recent.iter().map(|s| s.rx.max(s.tx)).fold(0.0, f64::max);
-    let top = nice_max(peak);
-    charts.push(Chart {
-        title: "Network (solid: in, dashed: out)".into(),
-        now: last.map_or("–".into(), |s| {
-            format!("in {}/s, out {}/s", fmt_bytes(s.rx), fmt_bytes(s.tx))
-        }),
-        scale: format!("0–{}/s", fmt_bytes(top)),
-        lines: vec![
-            Line {
-                points: polyline(&series(|s| s.rx), start, now, top),
-                dashed: false,
-            },
-            Line {
-                points: polyline(&series(|s| s.tx), start, now, top),
-                dashed: true,
-            },
-        ],
-        warn: false,
-    });
-    for d in &m.disks {
-        let pct = if d.total == 0 {
-            0.0
-        } else {
-            d.used as f64 / d.total as f64 * 100.0
-        };
-        let pts: Vec<(u64, f64)> = d.pct.iter().copied().collect();
-        charts.push(Chart {
-            title: format!("Disk {}", d.label),
-            now: format!(
-                "{pct:.0}% ({} of {})",
-                fmt_bytes(d.used as f64),
-                fmt_bytes(d.total as f64)
-            ),
-            scale: "0–100%".into(),
-            lines: vec![Line {
-                points: polyline(&pts, start, now, 100.0),
-                dashed: false,
-            }],
-            warn: pct >= DISK_WARN_PCT,
-        });
-    }
-    MetricsTemplate {
-        range: key,
-        ranges: RANGES.iter().map(|r| (r.0, r.1)).collect(),
-        ready: last.is_some(),
-        fresh,
-        charts,
-        w: W,
-        h: H,
-    }
-}
 
 /// One tile of the Overview page: a headline number linking to its detail page.
 pub struct Tile {
@@ -992,8 +1102,6 @@ pub struct OverviewTemplate {
     pub alerts: Vec<crate::notify::Alert>,
     /// Labelled facts about this server (host, OS, uptime, version, last backup).
     pub facts: Vec<Fact>,
-    /// One bar per CPU thread, grouped by core, like htop.
-    pub cpu: Option<crate::cpucores::CpuCard>,
     /// Running containers, busiest first (see `sort`), at most `PROC_ROWS`.
     pub procs: Vec<ProcRow>,
     /// Running containers that did not fit in `procs`.
@@ -1229,7 +1337,6 @@ pub fn overview(
         critical: Vec::new(),
         alerts: Vec::new(),
         facts: Vec::new(),
-        cpu: crate::cpucores::card(&m.topology, &m.cores),
         procs,
         more,
         sort,
@@ -1244,8 +1351,6 @@ struct ContainerGraphsTemplate {
     range: &'static str,
     ranges: Vec<(&'static str, &'static str)>,
     charts: Vec<Chart>,
-    w: f64,
-    h: f64,
 }
 
 fn build_container(m: &Metrics, name: &str, now: u64, range: &str) -> ContainerGraphsTemplate {
@@ -1270,29 +1375,27 @@ fn build_container(m: &Metrics, name: &str, now: u64, range: &str) -> ContainerG
         range: key,
         ranges: RANGES.iter().map(|r| (r.0, r.1)).collect(),
         charts: vec![
-            Chart {
-                title: "CPU".into(),
-                now: usage.map_or("–".into(), |c| format!("{:.1}%", c.cpu_pct)),
-                scale: format!("0–{cpu_top:.0}%"),
-                lines: vec![Line {
-                    points: polyline(&cpu, start, now, cpu_top),
-                    dashed: false,
-                }],
-                warn: false,
-            },
-            Chart {
-                title: "Memory".into(),
-                now: usage.map_or("–".into(), |c| fmt_bytes(c.mem_bytes as f64)),
-                scale: format!("0–{}", fmt_bytes(mem_top)),
-                lines: vec![Line {
-                    points: polyline(&mem, start, now, mem_top),
-                    dashed: false,
-                }],
-                warn: false,
-            },
+            make_chart(
+                "CPU",
+                usage.map_or("\u{2013}".into(), |c| format!("{:.1}%", c.cpu_pct)),
+                String::new(),
+                Unit::Percent,
+                cpu_top,
+                start,
+                now,
+                vec![Series::new("CPU", cpu)],
+            ),
+            make_chart(
+                "Memory",
+                usage.map_or("\u{2013}".into(), |c| fmt_bytes(c.mem_bytes as f64)),
+                String::new(),
+                Unit::Bytes,
+                mem_top,
+                start,
+                now,
+                vec![Series::new("Memory", mem)],
+            ),
         ],
-        w: W,
-        h: H,
     }
 }
 
@@ -1308,16 +1411,6 @@ pub async fn container_graphs(
         q.range.as_deref().unwrap_or("1h"),
     );
     Html(page.render().expect("container graphs template renders"))
-}
-
-pub async fn page(State(shared): State<Shared>, Query(q): Query<RangeQuery>) -> Html<String> {
-    let page = build(
-        &shared.lock().unwrap(),
-        now_unix(),
-        q.range.as_deref().unwrap_or("1h"),
-        q.live.is_none(),
-    );
-    Html(page.render().expect("metrics template renders"))
 }
 
 #[cfg(test)]
@@ -1374,6 +1467,7 @@ mod page_tests {
             mem: 40.0,
             rx: 10.0,
             tx: 5.0,
+            ..Sample::default()
         });
         m.disks.push(DiskSeries {
             label: "/".into(),
@@ -1464,7 +1558,7 @@ mod page_tests {
     fn overview_order_graphs_first_notifications_last() {
         let mut m = Metrics {
             mem_total: 1 << 30,
-            cores: vec![(0, 10.0), (1, 20.0)],
+            cores: vec![(0, 10.0), (1, 20.0)], // present, and still not drawn on the Overview
             ..Metrics::default()
         };
         m.samples.push_back(Sample {
@@ -1473,6 +1567,7 @@ mod page_tests {
             mem: 40.0,
             rx: 10.0,
             tx: 5.0,
+            ..Sample::default()
         });
         m.containers.push(ContainerUsage {
             name: "web".into(),
@@ -1500,8 +1595,9 @@ mod page_tests {
         // A critical alert stays on top; graphs, threads, containers, facts; then the rest.
         assert!(at("CRIT-TITLE") < at("FACT-VALUE"));
         assert!(at("FACT-VALUE") < at("class=\"tiles\""));
-        assert!(at("class=\"tiles\"") < at("average "));
-        assert!(at("average ") < at("Running containers"));
+        assert!(at("class=\"tiles\"") < at("Running containers"));
+        // the per-thread CPU card lives on the Resources page now
+        assert!(!html.contains("cpucard"));
         assert!(at("Running containers") < at("Notifications"));
         assert!(at("Notifications") < at("WARN-TITLE"));
         // Only one "All notifications" link when both lists show.
@@ -1525,63 +1621,8 @@ mod page_tests {
             mem: 50.0,
             rx: 2000.0,
             tx: 500.0,
+            ..Sample::default()
         }
-    }
-
-    #[test]
-    fn empty_history_says_collecting() {
-        let html = build(&Metrics::default(), 1000, "1h", false)
-            .render()
-            .unwrap();
-        assert!(html.contains("Collecting the first samples"));
-        assert!(!html.contains("<svg"));
-    }
-
-    #[test]
-    fn renders_lines_and_warns_on_full_disk() {
-        let mut m = Metrics {
-            mem_total: 8 << 30,
-            mem_used: 4 << 30,
-            ..Default::default()
-        };
-        m.samples.extend([sample(900, 10.0), sample(1000, 30.0)]);
-        m.disks.push(DiskSeries {
-            label: "/data".into(),
-            fs: "/dev/x".into(),
-            total: 100 << 30,
-            used: 90 << 30,
-            pct: VecDeque::from([(900, 90.0), (1000, 90.0)]),
-        });
-        m.containers.push(ContainerUsage {
-            name: "web<1>".into(),
-            cpu_pct: 1.5,
-            mem_bytes: 50 << 20,
-            ..Default::default()
-        });
-        let html = build(&m, 1000, "1h", false).render().unwrap();
-        assert!(html.contains("<polyline points=\"") && html.contains("30%"));
-        assert!(html.contains("chart warn") && html.contains("almost full"));
-        assert!(html.contains("range=1h") && !html.contains("web&#60;1&#62;"));
-        assert!(
-            build(&m, 1000, "24h", false)
-                .render()
-                .unwrap()
-                .contains("range=24h")
-        );
-    }
-
-    #[test]
-    fn long_ranges_use_the_persisted_history() {
-        let mut m = Metrics::default();
-        m.long.extend([sample(1000, 20.0), sample(300_000, 40.0)]);
-        let html = build(&m, 300_000, "7d", false).render().unwrap();
-        assert!(html.contains("range=7d") && html.contains("40%"));
-        assert!(
-            build(&m, 300_000, "1h", false)
-                .render()
-                .unwrap()
-                .contains("Collecting")
-        );
     }
 
     #[test]
@@ -1610,6 +1651,55 @@ mod page_tests {
         assert_eq!(back.disks[0].label, "/srv data");
         assert_eq!((back.disks[0].total, back.disks[0].used), (1000, 900));
         assert_eq!(back.disks[0].pct.len(), 1);
+    }
+
+    #[test]
+    fn log_keeps_the_resources_readings_and_reads_older_lines() {
+        let now = 100 * 86400;
+        let full = Sample {
+            t: now - 60,
+            load: Some(1.5),
+            swap: Some(2.0),
+            cache: Some(30.0),
+            io_r: Some(1000.0),
+            io_w: Some(2000.0),
+            psi_cpu: Some(0.5),
+            psi_mem: None,
+            psi_io: Some(3.0),
+            temp: Some(44.0),
+            ..sample(now - 60, 12.5)
+        };
+        // an older line (6 fields) from before these readings, and one with no sensors
+        let old = format!("S\t{}\t10\t20\t30\t40\n", now - 120);
+        let bare = sample(now - 30, 5.0);
+        let text = format!("{old}{}{}", sample_line(&full), sample_line(&bare));
+        let back = load_log(&text, now);
+        assert_eq!(back.long.len(), 3);
+        assert_eq!(back.long[0].load, None);
+        assert_eq!((back.long[0].cpu, back.long[0].tx), (10.0, 40.0));
+        assert_eq!(back.long[1], full);
+        assert_eq!(back.long[2], bare);
+        // a 15-field line with a value that is neither a number nor `-` loses only that reading
+        let odd = format!("S\t{}\t1\t1\t1\t1\tx\t-\t-\t-\t-\t-\t-\t-\t7\n", now - 5);
+        let back = load_log(&odd, now);
+        assert_eq!((back.long[0].load, back.long[0].temp), (None, Some(7.0)));
+    }
+
+    #[test]
+    fn average_of_readings_skips_missing_ones() {
+        let a = Sample {
+            load: Some(1.0),
+            temp: None,
+            ..sample(10, 10.0)
+        };
+        let b = Sample {
+            load: Some(3.0),
+            temp: None,
+            ..sample(20, 10.0)
+        };
+        let c = sample(30, 10.0); // no load at all (older sample)
+        let avg = average([a, b, c].iter());
+        assert_eq!((avg.load, avg.temp), (Some(2.0), None));
     }
 
     #[test]
@@ -1655,8 +1745,6 @@ mod page_tests {
             .or_default()
             .short
             .extend([(900, 1.0, 5e6), (1000, 2.0, 1e7)]);
-        let host = build(&m, 1000, "1h", false).render().unwrap();
-        assert!(!host.contains("web"));
         let html = build_container(&m, "web", 1000, "1h").render().unwrap();
         assert!(html.contains("/containers/web/graphs?range=1h") && html.contains("10.0 MB"));
         assert_eq!(html.matches("<polyline").count(), 2);

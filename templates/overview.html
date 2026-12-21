@@ -32,21 +32,6 @@
     {% for w in warnings %}<li>{{ w }}</li>{% endfor %}
   </ul>
   {% endif %}
-  {% if let Some(c) = cpu %}
-  <section class="cpucard" aria-label="CPU cores">
-    <header><strong>CPU</strong> <span class="muted">{{ c.title }}</span><span class="muted cpusum">{{ c.summary }}</span></header>
-    <div class="cgrid">
-      {% for g in c.groups %}
-      <div class="core">
-        <div class="core-name muted">{{ g.name }}</div>
-        {% for t in g.threads %}
-        <div class="tline"><span class="muted">thread {{ t.index }}</span><svg class="bar {{ t.level }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="bg" width="100" height="4"/><rect class="fg" width="{{ t.width }}" height="4"/></svg><span class="tpct">{{ t.label }}</span></div>
-        {% endfor %}
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
   {% if docker_error.is_none() %}
   <section class="panel" aria-label="Running containers">
   <h2 class="sect-row"><span>Running containers <span class="muted count-note">{{ running }} of {{ total }}</span></span><span class="sect-links"><a href="/containers">All containers</a> · <a href="/apps">{{ apps }} {% if apps == 1 %}app{% else %}apps{% endif %}</a></span></h2>

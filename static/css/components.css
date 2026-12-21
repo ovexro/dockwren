@@ -1,7 +1,7 @@
 /* Reusable pieces: cards, tables, badges, buttons, forms, charts, dialog, menus, helpers. */
 /* One look for every card-like box: surface, hairline border, rounded. Rules below only add layout. */
 main ul:where(.cards) > li, table, #install:not(:empty), #logs:not(:empty), .chart, .tile, .card,
-.cpucard, .server, pre.codes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+.cpucard, .toplist, .server, pre.codes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
 .panel, dialog.confirm, body > main > form[action="/login"] { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 /* Small uppercase labels */
 th, .server dt, .core-name { text-transform: uppercase; letter-spacing: .04em; }
@@ -160,17 +160,50 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .ranges a + a, .ranges a + span, .ranges span + a { border-left: 1px solid var(--border); }
 .ranges a:hover { color: var(--text); background: var(--bg); }
 .ranges [aria-current] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
 .chart { margin: 0; padding: var(--pad-card); display: flex; flex-direction: column; min-width: 0; }
-.chart figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; font-size: var(--fs-md); min-width: 0; }
-.chart figcaption strong, .chart figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chart figcaption span { grid-column: 1 / -1; color: var(--muted); font-family: var(--mono); font-size: var(--fs-sm); }
-.chart figcaption b { color: var(--bad); font-weight: 600; }
-.chart svg { width: 100%; height: 4.5rem; display: block; margin: .5rem 0 .25rem; overflow: visible; }
-.chart small { margin-top: auto; }
-.chart polyline { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.chart .axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.chart.warn { border-color: var(--bad); }
+.chart figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .5rem; min-width: 0; }
+.chart figcaption strong { font-size: var(--fs-md); font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart .big { grid-column: 1 / -1; font-size: 1.6rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart figcaption small { grid-column: 1 / -1; }
+/* The plot: the server draws one SVG in a 240 x 60 box; the top value and the hover tip are HTML on top of it (static/chart.js) */
+.chart .plot { position: relative; margin: .6rem 0 .2rem; }
+.chart svg { width: 100%; height: 5.5rem; display: block; overflow: visible; }
+.chart .plot svg { touch-action: pan-y; }
+.chart .ymax { position: absolute; top: 0; left: 0; font: var(--fs-xs) var(--mono); color: var(--muted); pointer-events: none; }
+.chart line, .chart polyline { vector-effect: non-scaling-stroke; }
+.chart polyline { stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.chart .l1 { stroke: var(--accent); }
+.chart .l2 { stroke: var(--muted); }
+.chart .l3 { stroke: var(--text); }
+.chart .area { fill: var(--accent); fill-opacity: .13; stroke: none; }
+.chart .axis { stroke: var(--border); stroke-width: 1; }
+.chart .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; }
+.chart .cursor { stroke: var(--muted); stroke-width: 1; opacity: 0; }
+.chart.hover .cursor { opacity: 1; }
+.chart .tip { display: none; position: absolute; top: 0; z-index: 2; flex-direction: column; gap: .1rem; padding: .3rem .5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; transform: translateX(.6rem); }
+.chart .tip.left { transform: translateX(calc(-100% - .6rem)); }
+.chart.hover .tip { display: flex; }
+.chart .tip b { font-weight: 600; }
+.chart .xlabels { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
+.chart .key { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: .3rem; font-size: var(--fs-xs); color: var(--muted); }
+.chart .key svg { width: 1rem; height: .3rem; margin-right: .35rem; vertical-align: middle; overflow: visible; }
+.chart .key line { stroke-width: 2; }
+/* Resources: one heading per group of charts; the busiest containers as small lists */
+.rsect > h2 { margin-top: 1.75rem; }
+.tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.toplist { min-width: 0; padding: var(--pad-card); }
+.toplist h3 { margin: 0 0 .4rem; font-size: var(--fs-md); color: var(--muted); }
+.toplist ul { list-style: none; margin: 0; padding: 0; }
+.toplist li { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 4.5rem; align-items: center; gap: .75rem; padding: .3rem 0; border-top: 1px solid var(--border); }
+.toplist li:first-child { border-top: 0; }
+.toplist.wide { grid-column: 1 / -1; }
+.toplist .tname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toplist .tname small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.toplist li.warn .tname small, .toplist li.warn .tval { color: var(--bad); }
+.toplist .spark { width: 100%; height: 1.4rem; overflow: visible; }
+.toplist .spark polyline { stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.toplist .tval { font: var(--fs-sm) var(--mono); text-align: right; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
 .tile { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: var(--pad-card); color: var(--text); text-decoration: none; }
 .tile:hover { border-color: var(--accent); }
@@ -213,6 +246,8 @@ details.field-group > summary { cursor: pointer; margin-bottom: .75rem; }
 .card h4 { margin: 0; font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .5rem 0 0; }
 .card .chart { padding: .5rem .75rem; background: transparent; }
+.crow .chart .big, .card .chart .big { font-size: 1.15rem; }
+.crow .chart svg, .card .chart svg { height: 4.5rem; }
 #metrics { view-transition-name: metrics; }
 /* Smooth refresh: htmx swaps with the View Transitions API, so the graphs cross-fade instead of jumping. */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }

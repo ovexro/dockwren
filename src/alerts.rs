@@ -668,6 +668,7 @@ mod tests {
                 mem,
                 rx: 0.0,
                 tx: 0.0,
+                ..Sample::default()
             })
             .collect::<VecDeque<_>>();
         m

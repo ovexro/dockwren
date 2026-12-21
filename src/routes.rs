@@ -24,7 +24,7 @@ pub(super) fn app(
     let su_routes = selfupdate::router(auth.clone(), su);
     let protected = Router::new()
         .route("/", get(index))
-        .route("/metrics", get(metrics::page))
+        .route("/metrics", get(resources::page))
         .route("/apps", get(apps_page))
         .route("/apps/tab/{tab}", get(apps_tab))
         .route("/apps/{id}/vulns", get(vulns_page))
@@ -208,6 +208,7 @@ pub(super) fn app(
         .route("/static/confirm.js", get(confirm_js))
         .route("/static/follow.js", get(follow_js))
         .route("/static/bulk.js", get(bulk_js))
+        .route("/static/chart.js", get(chart_js))
         .merge(protected)
         .with_state(AppState {
             auth,

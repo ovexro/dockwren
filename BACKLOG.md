@@ -7,7 +7,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
 - UI: after any UI change re-run `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional). Rows + reshot README shots shipped in v0.1.161. (2026-12-20)
 - Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: retest on a test host). v0.1.164 released (Wiki.js 3.11.0 + Kimai 2.77.0 security fixes). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
-- NEXT (user, 2026-12-21): Resources redesign, own release: taller charts with fill, big current value, auto-scale CPU/net, time labels + hover, short intro; maybe load, swap, top containers, disk I/O, temperature. (2026-12-21)
+- NEXT (user, 2026-12-21): UX review of the whole panel (simplify, declutter); re-shoot README/site Overview + Resources on a test VPS (`shots_gallery.py`). Resources is 2263 px: tabs if too long.
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)

@@ -1,0 +1,20 @@
+<figure class="chart">
+  <figcaption>
+    <strong>{{ c.title }}</strong>
+    <span class="big">{{ c.now }}</span>
+    {% if !c.note.is_empty() %}<small>{{ c.note }}</small>{% endif %}
+  </figcaption>
+  <div class="plot">
+    <svg viewBox="0 0 240 60" preserveAspectRatio="none" role="img" aria-label="{{ c.title }}: {{ c.now }}" data-t0="{{ c.t0 }}" data-t1="{{ c.t1 }}" data-max="{{ c.max }}" data-unit="{{ c.unit }}">
+      <line class="grid" x1="0" y1="30" x2="240" y2="30"/>
+      <line class="axis" x1="0" y1="60" x2="240" y2="60"/>
+      {% for l in c.lines %}{% if !l.area.is_empty() %}<polygon class="area" points="{{ l.area }}"/>{% endif %}{% endfor %}
+      {% for l in c.lines %}<polyline class="{{ l.class }}" data-name="{{ l.name }}" points="{{ l.points }}" fill="none"{% if l.dashed %} stroke-dasharray="4 3"{% endif %}/>{% endfor %}
+      <line class="cursor" x1="0" y1="0" x2="0" y2="60"/>
+    </svg>
+    <span class="ymax">{{ c.ymax }}</span>
+    <div class="tip" aria-hidden="true"></div>
+  </div>
+  <div class="xlabels"><span>{{ c.x_labels[0] }}</span><span>{{ c.x_labels[1] }}</span><span>{{ c.x_labels[2] }}</span></div>
+  {% if c.lines.len() > 1 %}<div class="key">{% for l in c.lines %}<span><svg viewBox="0 0 16 4" aria-hidden="true"><line class="{{ l.class }}" x1="0" y1="2" x2="16" y2="2"{% if l.dashed %} stroke-dasharray="4 3"{% endif %}/></svg>{{ l.name }}</span>{% endfor %}</div>{% endif %}
+</figure>
