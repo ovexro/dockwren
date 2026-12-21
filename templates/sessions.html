@@ -1,6 +1,6 @@
 <div id="sessions">
   {% if let Some(n) = ended %}<p role="status">{% if *n == 0 %}No other sessions were signed in.{% else %}Signed out {{ n }} other session{% if *n != 1 %}s{% endif %}.{% endif %}</p>{% endif %}
-  <p><small>Browsers signed in now (times in UTC). A session lasts 12 hours; changing the password signs out all of them.</small></p>
+  <p>Browsers signed in now (times in UTC). A session lasts 12 hours; changing the password signs out all of them.</p>
   {% if rows.is_empty() %}
   <p class="muted">No session list available.</p>
   {% else %}

@@ -135,6 +135,20 @@ pub async fn image_bytes(data_dir: &Path, inst: &Instance) -> u64 {
         .sum()
 }
 
+/// Docker prints "18.02GB (90%)"; the rest of the panel writes "18.0 GB". Put the space between a number and its unit.
+fn spaced_units(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    let mut prev_digit = false;
+    for c in s.chars() {
+        if prev_digit && c.is_ascii_alphabetic() {
+            out.push(' ');
+        }
+        prev_digit = c.is_ascii_digit() || (prev_digit && c == '.');
+        out.push(c);
+    }
+    out
+}
+
 /// "Images: 18.02GB (16.24GB reclaimable)" style line from `docker system df`.
 pub async fn docker_images_line(data_dir: &Path) -> Option<(String, String)> {
     let o = docker(data_dir)
@@ -146,8 +160,8 @@ pub async fn docker_images_line(data_dir: &Path) -> Option<(String, String)> {
         let v: serde_json::Value = serde_json::from_str(l).ok()?;
         if v["Type"] == "Images" {
             return Some((
-                v["Size"].as_str()?.to_string(),
-                v["Reclaimable"].as_str()?.to_string(),
+                spaced_units(v["Size"].as_str()?),
+                spaced_units(v["Reclaimable"].as_str()?),
             ));
         }
     }
@@ -178,6 +192,16 @@ pub async fn prune_images(data_dir: &Path) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn docker_sizes_get_a_space_before_the_unit() {
+        use super::spaced_units;
+        assert_eq!(spaced_units("11.53GB (77%)"), "11.53 GB (77%)");
+        assert_eq!(spaced_units("0B"), "0 B");
+        assert_eq!(spaced_units("1.2kB"), "1.2 kB");
+        assert_eq!(spaced_units("3 GB"), "3 GB");
+        assert_eq!(spaced_units(""), "");
+    }
+
     use super::*;
 
     fn tmp() -> std::path::PathBuf {

@@ -2,7 +2,7 @@
   {% if rows.is_empty() %}
   <p><small>Nothing recorded yet.</small></p>
   {% else %}
-  <p><small>The newest {{ rows.len() }} events (times in UTC). The file <code>audit.log</code> in the data directory keeps about the last 2000.</small></p>
+  <p>The newest {{ rows.len() }} events (times in UTC). The file <code>audit.log</code> in the data directory keeps about the last 2000.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>When</th><th>Event</th><th>Details</th></tr></thead>
     <tbody>

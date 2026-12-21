@@ -970,7 +970,12 @@ struct ListTemplate {
 fn render_list(s: &Store) -> Html<String> {
     let now = now_unix();
     let page = ListTemplate {
-        open: s.open_events().iter().map(|e| row(e, now)).collect(),
+        // worst first, newest first inside one severity (the sort is stable)
+        open: {
+            let mut open = s.open_events();
+            open.sort_by_key(|e| std::cmp::Reverse(e.severity));
+            open.iter().map(|e| row(e, now)).collect()
+        },
         closed: s
             .closed_events()
             .iter()
@@ -1554,6 +1559,20 @@ mod tests {
         );
         assert!(!count_html(0).contains("class=\"count\""));
         assert!(count_html(3).contains(">3<"));
+    }
+
+    #[test]
+    fn notifications_list_puts_the_worst_first() {
+        let mut s = Store::memory();
+        s.raise(NewEvent::new("a", "k", Severity::Warning, "TitleWarn").key("w"));
+        s.raise(NewEvent::new("a", "k", Severity::Critical, "TitleCrit").key("c"));
+        s.raise(NewEvent::new("a", "k", Severity::Info, "TitleInfo").key("i"));
+        let html = render_list(&s).0;
+        let at = |t: &str| html.find(t).unwrap_or_else(|| panic!("{t} missing"));
+        assert!(
+            at("TitleCrit") < at("TitleWarn") && at("TitleWarn") < at("TitleInfo"),
+            "{html}"
+        );
     }
 
     #[test]

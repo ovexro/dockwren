@@ -2,9 +2,9 @@
   {% if let Some(e) = docker_error %}<p role="alert">{{ e }}</p>{% endif %}
   {% if !critical.is_empty() %}
   <section class="panel needs" aria-label="Needs attention">
+  <h2 class="sect-row"><span>Needs attention <span class="muted count-note">{{ critical.len() }}</span></span>{% if alerts.is_empty() %}<span class="sect-links"><a href="/notifications">All notifications</a></span>{% endif %}</h2>
   <ul class="alerts">
-    {% for a in critical %}<li data-severity="{{ a.severity }}"><span class="st" data-state="{{ a.severity }}">{{ a.label }}</span><span class="ntitle">{{ a.title }}</span>{% if let Some(l) = a.link %}<span class="nact"><a href="{{ l }}" aria-label="Open: {{ a.title }}">Open</a></span>{% endif %}</li>{% endfor %}
-    {% if alerts.is_empty() %}<li class="more"><a href="/notifications">All notifications</a></li>{% endif %}
+    {% for a in critical %}<li data-severity="{{ a.severity }}"><span class="st" data-state="{{ a.severity }}">{{ a.label }}</span><span class="ntitle">{{ a.title }}</span>{% if let Some(l) = a.link %}<span class="nact"><a href="{{ l }}" aria-label="View: {{ a.title }}">View</a></span>{% endif %}</li>{% endfor %}
   </ul>
   </section>
   {% endif %}
@@ -60,7 +60,7 @@
   <section class="panel" aria-label="Open notifications">
   <h2 class="sect-row"><span>Notifications</span><span class="sect-links"><a href="/notifications">All notifications</a></span></h2>
   <ul class="alerts">
-    {% for a in alerts %}<li data-severity="{{ a.severity }}"><span class="st" data-state="{{ a.severity }}">{{ a.label }}</span><span class="ntitle">{{ a.title }}</span>{% if let Some(l) = a.link %}<span class="nact"><a href="{{ l }}" aria-label="Open: {{ a.title }}">Open</a></span>{% endif %}</li>{% endfor %}
+    {% for a in alerts %}<li data-severity="{{ a.severity }}"><span class="st" data-state="{{ a.severity }}">{{ a.label }}</span><span class="ntitle">{{ a.title }}</span>{% if let Some(l) = a.link %}<span class="nact"><a href="{{ l }}" aria-label="View: {{ a.title }}">View</a></span>{% endif %}</li>{% endfor %}
   </ul>
   </section>
   {% endif %}

@@ -4,17 +4,17 @@
   {% if rows.is_empty() %}
   <p><small>No apps installed.</small></p>
   {% else %}
-  <p><small>Data = the app's folder; snapshots = local backups; images = what Docker stores for the app (an upper bound: apps can share layers). A "+" means some files belong to another user and could not be counted.</small></p>
+  <p>Data = the app's folder; snapshots = local backups; images = what Docker stores for the app (an upper bound: apps can share layers). A "+" means some files belong to another user and could not be counted.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>App</th><th>Data</th><th>Old restore copies</th><th>Snapshots</th><th>Images</th><th>Total</th><th></th></tr></thead>
+    <thead><tr><th>App</th><th class="num">Data</th><th class="num">Old restore copies</th><th class="num">Snapshots</th><th class="num">Images</th><th class="num">Total</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}<tr>
       <td>{{ r.name }}</td>
-      <td>{{ r.data }}{% if r.partial %}+{% endif %}</td>
-      <td>{{ r.leftovers }}</td>
-      <td>{{ r.snapshots }} ({{ r.snapshot_bytes }})</td>
-      <td>{{ r.images }}</td>
-      <td>{{ r.total }}</td>
+      <td class="num">{{ r.data }}{% if r.partial %}+{% endif %}</td>
+      <td class="num">{{ r.leftovers }}</td>
+      <td class="num">{{ r.snapshots }} ({{ r.snapshot_bytes }})</td>
+      <td class="num">{{ r.images }}</td>
+      <td class="num">{{ r.total }}</td>
       <td class="r">{% if r.can_trim %}<button hx-post="/instances/{{ r.name }}/trim-snapshots" hx-target="#disk" hx-swap="outerHTML"
           hx-confirm="Delete the oldest local snapshots of {{ r.name }} and keep the newest {{ keep }}? Off-host copies are not touched.">Keep newest {{ keep }} (frees {{ r.trimmable }})</button>{% endif %}</td>
     </tr>

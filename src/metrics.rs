@@ -1162,7 +1162,12 @@ fn proc_rows(m: &Metrics, sort: &str) -> (Vec<ProcRow>, usize) {
         .into_iter()
         .take(PROC_ROWS)
         .map(|c| {
-            let mem_pct = c.mem_bytes as f64 / m.mem_total.max(1) as f64 * 100.0;
+            // Before the first host sample mem_total is 0: no share to show yet (dividing by 1 filled every bar red).
+            let mem_pct = if m.mem_total == 0 {
+                0.0
+            } else {
+                c.mem_bytes as f64 / m.mem_total as f64 * 100.0
+            };
             ProcRow {
                 name: c.name.clone(),
                 label: c.label(),
@@ -1551,6 +1556,13 @@ mod page_tests {
         let html = overview(&m, Ok(&[]), "mem").render().unwrap();
         assert!(
             html.contains("hx-get=\"/overview?sort=mem\"") && html.contains("Running containers")
+        );
+        // no host sample yet (mem_total 0): memory bars stay empty and neutral, not full and red
+        m.mem_total = 0;
+        let (rows, _) = proc_rows(&m, "mem");
+        assert!(
+            rows.iter()
+                .all(|r| r.mem_width == 0.0 && r.mem_level.is_empty())
         );
     }
 

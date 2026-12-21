@@ -14,7 +14,7 @@
           {% if let Some(b) = e.body %}<p class="muted">{{ b }}</p>{% endif %}
           <small class="muted">{{ e.source }} · {{ e.age }}</small>
         </div>
-        <span class="nact">{% if let Some(l) = e.link %}<a href="{{ l }}" aria-label="Open: {{ e.title }}">Open</a>{% endif %}<button hx-post="/notifications/{{ e.id }}/dismiss" hx-target="#notifications" hx-swap="outerHTML" aria-label="Dismiss: {{ e.title }}">Dismiss</button></span>
+        <span class="nact">{% if let Some(l) = e.link %}<a href="{{ l }}" aria-label="View: {{ e.title }}">View</a>{% endif %}<button hx-post="/notifications/{{ e.id }}/dismiss" hx-target="#notifications" hx-swap="outerHTML" aria-label="Dismiss: {{ e.title }}">Dismiss</button></span>
       </li>
       {% endfor %}
     </ul>

@@ -19,6 +19,10 @@ form[action="/logout"] { margin-top: .75rem; }
 .chip { margin: 0; padding: .2rem .7rem; border-radius: var(--r-pill); font-size: var(--fs-md); background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .chip:hover { border-color: var(--muted); }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+@media (max-width: 40rem) {  /* a phone: one scrolling row of categories instead of three wrapped rows above the list */
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chip { flex: none; }
+}
 .chip-n { opacity: .7; font-size: var(--fs-xs); margin-left: .15rem; }
 
 .login-brand { display: flex; align-items: center; gap: .65rem; }
@@ -28,7 +32,6 @@ form[action="/logout"] { margin-top: .75rem; }
 .nrows, .alerts { list-style: none; margin: 0; padding: 0; }
 .nrow, .alerts li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: baseline; gap: .15rem .75rem; padding: .6rem 0; border-top: 1px solid var(--border); }
 .nrow:first-child, .alerts li:first-child { border-top: 0; }
-.alerts li.more { display: block; font-size: var(--fs-md); }
 .panel.needs { border-color: var(--bad); }
 .nmain { min-width: 0; overflow-wrap: anywhere; }
 .ntitle { font-weight: 600; }
@@ -53,7 +56,7 @@ ul.kinds li:first-child { border-top: 0; }
 .kgroup .cbody { padding-left: 1.1rem; }
 .cstatus .st { font-size: var(--fs-md); }
 ul.kinds label { font-weight: 600; }
-ul.kinds input[type=checkbox], p.confirm input[type=checkbox] { display: inline-block; width: auto; margin: 0 .5rem 0 0; vertical-align: middle; }
+ul.kinds input[type=checkbox], p.confirm input[type=checkbox] { display: inline-block; width: var(--check); height: var(--check); margin: 0 .5rem 0 0; vertical-align: middle; }
 ul.kinds small { display: block; margin: .25rem 0 0 1.6rem; }
 
 /* Two-factor setup */
@@ -102,6 +105,7 @@ pre.codes { padding: var(--pad-card); user-select: all; }
 }
 /* Overview: server card */
 .server { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem 1.25rem; margin: .75rem 0 1rem; padding: var(--pad-card); }
+@media (max-width: 40rem) { .server { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1rem; } }  /* a phone: two facts per row, not eight rows above the first graph */
 .server > div { min-width: 0; }
 .server dt { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: var(--fs-xs); }
 .server dt svg { flex: none; }

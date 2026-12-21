@@ -11,6 +11,8 @@ pub(super) struct PageTemplate {
     version: &'static str,
     assets: String,
     tab: &'static str,
+    /// Name of the open tab, put in the browser title ("Security" for Settings > Security); empty when the page has no tabs.
+    tab_label: &'static str,
     /// Ready-made HTML for pages that are not a plain list (the vulnerability report).
     extra: String,
 }
@@ -66,6 +68,11 @@ pub(super) fn page_tab(active: &'static str, tab: &'static str) -> Html<String> 
         version: env!("CARGO_PKG_VERSION"),
         assets: asset_version(),
         tab,
+        tab_label: SETTINGS_TABS
+            .iter()
+            .chain(APPS_TABS.iter())
+            .find(|t| t.0 == tab)
+            .map_or("", |t| t.1),
         extra: String::new(),
     };
     Html(page.render().expect("page template renders"))
@@ -158,6 +165,7 @@ pub(super) async fn vulns_page(Path(name): Path<String>) -> Response {
         version: env!("CARGO_PKG_VERSION"),
         assets: asset_version(),
         tab: "vulns",
+        tab_label: "",
         extra: body,
     };
     Html(page.render().expect("page template renders")).into_response()
@@ -182,5 +190,30 @@ pub(super) async fn settings_tab(Path(tab): Path<String>) -> Response {
     match SETTINGS_TABS.iter().find(|t| t.0 == tab) {
         Some(t) => page_tab("settings", t.0).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_browser_title_names_the_open_tab_and_the_page_has_a_skip_link() {
+        let html = page_tab("settings", "security").0;
+        assert!(
+            html.contains("<title>Security · Settings · Dockwren</title>"),
+            "{html}"
+        );
+        assert!(
+            page_tab("apps", "add")
+                .0
+                .contains("<title>Add an app · Apps · Dockwren</title>")
+        );
+        assert!(
+            page("containers")
+                .0
+                .contains("<title>Containers · Dockwren</title>")
+        );
+        assert!(html.contains("href=\"#main\"") && html.contains("<main id=\"main\""));
     }
 }
