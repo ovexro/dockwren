@@ -1150,11 +1150,8 @@ mod tests {
         NewEvent::new("apps", "app.update_available", sev, "Update").key(key)
     }
 
-    fn tmpdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("dw-notify-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+    fn tmpdir(name: &str) -> crate::testdir::TestDir {
+        crate::testdir::TestDir::new(&format!("notify-{name}"))
     }
 
     #[test]

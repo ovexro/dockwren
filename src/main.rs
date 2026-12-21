@@ -50,6 +50,8 @@ mod stackhistory;
 mod statusapi;
 mod template;
 mod terminal;
+#[cfg(test)]
+mod testdir;
 mod thirdparty;
 mod totp;
 mod update;

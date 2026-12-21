@@ -95,8 +95,7 @@ async fn terminal_routes_exist_only_when_enabled() {
 
 #[tokio::test]
 async fn os_update_run_needs_session_origin_helper_switch_and_password() {
-    let dir = std::env::temp_dir().join(format!("dockwren-os-{}", auth::generate_password()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::testdir::TestDir::new("os-update-run");
     let unit = dir.join("unit");
     let log = dir.join("log");
     let hash = auth::hash_password(PASSWORD);
@@ -801,7 +800,7 @@ fn containers_empty_and_error_states() {
 
 #[tokio::test]
 async fn status_api_needs_a_valid_token_and_ignores_sessions() {
-    let dir = std::env::temp_dir().join(format!("dockwren-api-{}", auth::generate_password()));
+    let dir = crate::testdir::TestDir::new("status-api");
     let (_, _) = auth::load_or_create(&dir).unwrap();
     let token = statusapi::create(&dir).unwrap();
     let build = || {

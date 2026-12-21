@@ -228,8 +228,8 @@ pub async fn status(State(state): State<AppState>, headers: HeaderMap) -> Respon
 mod tests {
     use super::*;
 
-    fn tmp() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("dockwren-st-{}", crate::auth::generate_password()))
+    fn tmp() -> crate::testdir::TestDir {
+        crate::testdir::TestDir::new("statusapi")
     }
 
     #[test]

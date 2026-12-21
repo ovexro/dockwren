@@ -762,10 +762,8 @@ mod tests {
         assert!(!card(false).contains("lists are old"));
     }
 
-    fn scratch(tag_: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("dockwren-os-{tag_}-{}", tag()));
-        std::fs::create_dir_all(&d).unwrap();
-        d
+    fn scratch(tag_: &str) -> crate::testdir::TestDir {
+        crate::testdir::TestDir::new(&format!("osupdate-{tag_}"))
     }
 
     #[test]
