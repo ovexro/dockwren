@@ -24,3 +24,5 @@ test e-mail
 exact time and value
 catalog search
 category chips
+weather on overview
+filter box
