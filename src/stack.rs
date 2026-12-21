@@ -310,12 +310,13 @@ fn display_source(source: &str, project_dir: &Path) -> String {
         .unwrap_or_else(|| source.to_string())
 }
 
-/// First host port a stack publishes (always on 127.0.0.1 after [`lint_model`]).
-pub fn first_published_port(model: &Value) -> Option<u16> {
+/// Every host port a stack publishes (always on 127.0.0.1 after [`lint_model`]), sorted, once each.
+pub fn published_ports(model: &Value) -> Vec<u16> {
     let mut ports: Vec<u16> = model
-        .get("services")?
-        .as_object()?
-        .values()
+        .get("services")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|m| m.values())
         .flat_map(|s| {
             s.get("ports")
                 .and_then(Value::as_array)
@@ -325,7 +326,8 @@ pub fn first_published_port(model: &Value) -> Option<u16> {
         .filter_map(|p| p.get("published")?.as_str()?.parse().ok())
         .collect();
     ports.sort_unstable();
-    ports.first().copied()
+    ports.dedup();
+    ports
 }
 
 /// Cheap checks on the raw text before Docker reads it.
@@ -507,7 +509,18 @@ mod tests {
             "restart": "unless-stopped"
         }));
         assert_eq!(lint(m.clone()), Ok(()));
-        assert_eq!(first_published_port(&m), Some(8123));
+        assert_eq!(published_ports(&m), vec![8123]);
+    }
+
+    #[test]
+    fn every_published_port_is_listed_once_sorted() {
+        let m = json!({"services": {
+            "a": {"ports": [{"published": "9100"}, {"published": "8123"}]},
+            "b": {"ports": [{"published": "8123"}, {"target": 5}]},
+            "c": {}
+        }});
+        assert_eq!(published_ports(&m), vec![8123, 9100]);
+        assert!(published_ports(&json!({})).is_empty());
     }
 
     #[test]
@@ -757,7 +770,7 @@ mod tests {
         let env = parse_env("TAG=1").unwrap();
         let ok = "x-common: &c\n  restart: unless-stopped\nservices:\n  web:\n    <<: *c\n    image: nginx:${TAG}\n    ports: [\"127.0.0.1:8123:80\"]\n    volumes: [\"./data:/d\", \"cache:/c\"]\nvolumes:\n  cache:\n";
         let m = check(&data, ok, &env).await.unwrap();
-        assert_eq!(first_published_port(&m), Some(8123));
+        assert_eq!(published_ports(&m), vec![8123]);
         assert_eq!(m["services"]["web"]["image"], "nginx:1");
         for (bad, word) in [
             (
@@ -961,7 +974,7 @@ mod fuzz {
         #[test]
         fn lint_never_panics_on_arbitrary_json(v in any_json(), host in any::<bool>()) {
             let _ = lint_model_opts(&v, Path::new(DIR), host);
-            let _ = first_published_port(&v);
+            let _ = published_ports(&v);
         }
 
         /// If the lint says Ok, none of the dangerous things is in the model.

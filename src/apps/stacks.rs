@@ -132,7 +132,8 @@ pub async fn stack_submit(
         Err(e) => return again(e),
     };
     // Publishing a port also lets Dockwren list it and put a public hostname in front of it.
-    let port = crate::stack::first_published_port(&model);
+    let ports = crate::stack::published_ports(&model);
+    let port = ports.first().copied();
     if let Some(p) = port {
         env.entry("WEB_PORT".into())
             .or_insert_with(|| p.to_string());
@@ -140,11 +141,16 @@ pub async fn stack_submit(
     let prepared = {
         let _guard = apps.lock.lock().await;
         let claimed = runner::claimed_ports(&apps.root);
-        match port {
-            Some(p) if claimed.contains(&p) || !install::port_is_free(p) => Err(format!(
+        match ports
+            .iter()
+            .find(|p| claimed.contains(p) || !install::port_is_free(**p))
+        {
+            Some(p) => Err(format!(
                 "port {p} is already in use on this server; pick another"
             )),
-            _ => runner::prepare_with(&apps.root, t, &compose, &env),
+            None => runner::prepare_with(&apps.root, t, &compose, &env).inspect(|inst| {
+                let _ = runner::write_ports(&inst.dir, &ports);
+            }),
         }
     };
     let inst = match prepared {
@@ -338,7 +344,7 @@ pub async fn stack_edit_submit(
         std::fs::read_to_string(dir.join(".env")).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let old_compose = std::fs::read_to_string(dir.join("compose.yaml"))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let (new_env_text, port, old_port, env_same);
+    let (new_env_text, ports, old_ports, env_same);
     if adopted {
         // Kept verbatim like at adoption; the adoption rule (host folders must be plain) on top.
         let mut text = env_text.replace("\r\n", "\n");
@@ -352,19 +358,19 @@ pub async fn stack_edit_submit(
         if let Err(e) = crate::adopt::lint_adoption(&model) {
             return again(e);
         }
-        port = crate::stack::first_published_port(&model);
-        if let Some(p) = port
+        ports = crate::stack::published_ports(&model);
+        if let Some(p) = ports.first()
             && !text
                 .lines()
                 .any(|l| l.trim_start().starts_with("WEB_PORT="))
         {
             text.push_str(&format!("WEB_PORT={p}\n"));
         }
-        old_port = match crate::stack::check_raw_opts(&data_dir, &old_compose, &old_env_text, true)
+        old_ports = match crate::stack::check_raw_opts(&data_dir, &old_compose, &old_env_text, true)
             .await
         {
-            Ok(m) => crate::stack::first_published_port(&m),
-            Err(_) => None,
+            Ok(m) => crate::stack::published_ports(&m),
+            Err(_) => Vec::new(),
         };
         env_same = text == old_env_text;
         new_env_text = text;
@@ -382,9 +388,13 @@ pub async fn stack_edit_submit(
             Err(e) => return again(e),
         };
         let old_env = runner::read_env(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        old_port = old_env.get("WEB_PORT").and_then(|p| p.parse::<u16>().ok());
-        port = crate::stack::first_published_port(&model);
-        if let Some(p) = port {
+        old_ports = old_env
+            .get("WEB_PORT")
+            .and_then(|p| p.parse::<u16>().ok())
+            .into_iter()
+            .collect::<Vec<_>>();
+        ports = crate::stack::published_ports(&model);
+        if let Some(p) = ports.first() {
             env.insert("WEB_PORT".into(), p.to_string());
         }
         env_same = old_env == env;
@@ -393,10 +403,20 @@ pub async fn stack_edit_submit(
     if old_compose == compose && env_same {
         return again("Nothing changed.".into());
     }
-    // A port the stack already holds is fine; a new one must be free and unclaimed.
-    if let Some(p) = port.filter(|p| Some(*p) != old_port) {
+    // Ports the stack already holds are fine; a new one must be free and unclaimed. Its own
+    // list on disk counts as held too (the old file may no longer parse).
+    let mut held = old_ports;
+    if let Ok(list) = std::fs::read_to_string(dir.join(runner::PORTS_FILE)) {
+        held.extend(list.lines().filter_map(|l| l.trim().parse::<u16>().ok()));
+    }
+    {
         let _guard = apps.lock.lock().await;
-        if runner::claimed_ports(&apps.root).contains(&p) || !install::port_is_free(p) {
+        let claimed = runner::claimed_ports(&apps.root);
+        if let Some(p) = ports
+            .iter()
+            .filter(|p| !held.contains(p))
+            .find(|p| claimed.contains(p) || !install::port_is_free(**p))
+        {
             return again(format!(
                 "port {p} is already in use on this server; pick another"
             ));
@@ -452,6 +472,9 @@ pub async fn stack_edit_submit(
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs());
+            if let Err(e) = runner::write_ports(&inst.dir, &ports) {
+                log(&format!("could not record the ports: {e}"));
+            }
             if let Err(e) = crate::stackhistory::save(&inst.dir, now, &old_compose, &old_env_text) {
                 log(&format!("could not keep the old version: {e}"));
             }

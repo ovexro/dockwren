@@ -88,9 +88,23 @@ pub fn lint_adoption(model: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Why a file of the project cannot be read. The panel's service runs with `ProtectHome`, so a
+/// project kept under /home, /root or /run/user looks like a missing file to it: say so.
+fn unreadable(path: &str, e: &std::io::Error) -> String {
+    let hidden = ["/home/", "/root/", "/run/user/"]
+        .iter()
+        .any(|d| path.starts_with(d));
+    if hidden {
+        format!(
+            "the panel cannot read {path} ({e}): its service cannot see /home, /root or /run/user (ProtectHome). Move the project to a folder like /srv or /opt, start it again from there, and adopt it"
+        )
+    } else {
+        format!("the panel cannot read {path}: {e}")
+    }
+}
+
 async fn resolve(data_dir: &Path, project: &str, file: &str, wd: &str) -> Result<Value, String> {
-    let text =
-        std::fs::read_to_string(file).map_err(|e| format!("the panel cannot read {file}: {e}"))?;
+    let text = std::fs::read_to_string(file).map_err(|e| unreadable(file, &e))?;
     crate::stack::precheck(&text)?;
     let wd_path = Path::new(wd);
     if !wd_path.is_absolute() {
@@ -129,14 +143,14 @@ async fn resolve(data_dir: &Path, project: &str, file: &str, wd: &str) -> Result
     }
     let model: Value = serde_json::from_slice(&out.stdout)
         .map_err(|e| format!("unreadable compose model: {e}"))?;
-    let canon = wd_path.canonicalize().map_err(|e| format!("{wd}: {e}"))?;
+    let canon = wd_path.canonicalize().map_err(|e| unreadable(wd, &e))?;
     crate::stack::lint_model_opts(&model, &canon, true)?;
     lint_adoption(&model)?;
     Ok(model)
 }
 
 fn read_compose(file: &str) -> Result<String, String> {
-    std::fs::read_to_string(file).map_err(|e| format!("the panel cannot read {file}: {e}"))
+    std::fs::read_to_string(file).map_err(|e| unreadable(file, &e))
 }
 
 /// Per-service config hashes of a project, the value Compose compares to decide whether a
@@ -205,7 +219,7 @@ pub async fn adopt(
         Ok(b) if b.len() <= crate::stack::MAX_COMPOSE_BYTES => b,
         Ok(_) => return Err(".env is larger than 64 KiB".into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-        Err(e) => return Err(format!("the panel cannot read {}: {e}", env_path.display())),
+        Err(e) => return Err(unreadable(&env_path.display().to_string(), &e)),
     };
     let original = config_hashes(
         data_dir,
@@ -216,7 +230,8 @@ pub async fn adopt(
     )
     .await?;
 
-    let port = crate::stack::first_published_port(&model);
+    let ports = crate::stack::published_ports(&model);
+    let port = ports.first().copied();
     let dir = root.join(name);
     {
         use std::os::unix::fs::DirBuilderExt;
@@ -250,6 +265,7 @@ pub async fn adopt(
         std::fs::create_dir_all(dir.join("data")).map_err(|e| err("data", e))?;
         runner::write_private(&dir.join(runner::PROJECT_FILE), &format!("{project}\n"))
             .map_err(|e| err("project", e))?;
+        runner::write_ports(&dir, &ports).map_err(|e| err("ports", e))?;
         runner::write_private(&dir.join("state.toml"), &runner::state_text(template, 1))
             .map_err(|e| err("state.toml", e))
     };
@@ -458,6 +474,15 @@ mod tests {
         assert!(e.contains("db") && e.contains("/etc/pg"), "{e}");
         let ok = json!({"services": {"db": {"volumes": [{"type": "volume", "source": "pg", "target": "/d"}]}}});
         assert_eq!(lint_adoption(&ok), Ok(()));
+    }
+
+    #[test]
+    fn a_project_under_home_gets_the_protecthome_hint() {
+        let e = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(unreadable("/home/me/app/compose.yaml", &e).contains("ProtectHome"));
+        assert!(unreadable("/run/user/1000/x.yml", &e).contains("/srv or /opt"));
+        let plain = unreadable("/srv/app/compose.yaml", &e);
+        assert!(!plain.contains("ProtectHome"), "{plain}");
     }
 
     #[test]
@@ -704,6 +729,12 @@ mod tests {
                 .trim()
                 .to_string();
             assert_eq!(runner::project_name(inst), project);
+            // Every published port is claimed, also while the project is stopped.
+            assert!(runner::claimed_ports(&root).contains(&port));
+            assert_eq!(
+                std::fs::read_to_string(inst.dir.join(runner::PORTS_FILE)).unwrap(),
+                format!("{port}\n")
+            );
             // A copy (as clones and restore tests make) has no project file.
             let copy = runner::Instance {
                 name: "rt-adopted-x".into(),

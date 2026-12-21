@@ -47,6 +47,17 @@ pub fn valid_new_name(n: &str) -> bool {
 /// copy that file, and a copy must never drive the original's containers.
 pub const PROJECT_FILE: &str = "project";
 
+/// File in a pasted or adopted stack's directory listing every host port its compose file
+/// publishes, one per line. `.env` holds only the first (`WEB_PORT`); without this file a second
+/// port of a stopped stack looks free, and a new app could take it.
+pub const PORTS_FILE: &str = "ports";
+
+/// Writes [`PORTS_FILE`].
+pub fn write_ports(dir: &Path, ports: &[u16]) -> std::io::Result<()> {
+    let text: String = ports.iter().map(|p| format!("{p}\n")).collect();
+    replace_private(&dir.join(PORTS_FILE), &text)
+}
+
 /// Compose project names Docker accepts and that cannot smuggle anything into a command line.
 pub fn valid_project(p: &str) -> bool {
     (1..=63).contains(&p.len())
@@ -245,6 +256,9 @@ pub fn claimed_ports(root: &Path) -> std::collections::HashSet<u16> {
         return out;
     };
     for e in entries.flatten() {
+        if let Ok(list) = std::fs::read_to_string(e.path().join(PORTS_FILE)) {
+            out.extend(list.lines().filter_map(|l| l.trim().parse::<u16>().ok()));
+        }
         let Ok(env) = std::fs::read_to_string(e.path().join(".env")) else {
             continue;
         };
@@ -618,6 +632,18 @@ mod tests {
 
     fn tmp() -> PathBuf {
         std::env::temp_dir().join(format!("dockwren-run-{}", crate::auth::generate_password()))
+    }
+
+    #[test]
+    fn a_stack_claims_every_port_it_publishes() {
+        let root = std::env::temp_dir().join(format!("dockwren-test-ports-{}", std::process::id()));
+        let dir = root.join("multi");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".env"), "WEB_PORT=8100\n").unwrap();
+        write_ports(&dir, &[8100, 8101]).unwrap();
+        let claimed = claimed_ports(&root);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(claimed, [8100, 8101].into());
     }
 
     #[test]
