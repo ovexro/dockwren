@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tandoor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: tandoor
+    volumes:
+      - ./db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tandoor -d tandoor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  tandoor:
+    image: vabene1111/recipes:2.7.10
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      TZ: ${TIME_ZONE}
+      DB_ENGINE: django.db.backends.postgresql
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: tandoor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: tandoor
+      # Tandoor refuses every Host header when this is empty; the port is on loopback and a reverse proxy picks the host name.
+      ALLOWED_HOSTS: "*"
+      CSRF_TRUSTED_ORIGINS: ${PUBLIC_URL}
+      ENABLE_SIGNUP: "0"
+    volumes:
+      - ./mediafiles:/opt/recipes/mediafiles
+    ports:
+      - "127.0.0.1:${WEB_PORT}:80"

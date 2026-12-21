@@ -1,0 +1,92 @@
+[app]
+id = "tandoor"
+name = "Tandoor Recipes"
+description = "Recipe manager with meal plans, shopping lists and a cookbook you can share"
+category = "home"
+changelog = "https://github.com/TandoorRecipes/recipes/releases"
+version = 1
+note = "Your recipes, meal plans and shopping lists. Sign-up is closed: only the admin account exists, with a generated password shown once after the install. Add other people in Tandoor (Space settings, invite link)."
+public_url_field = "PUBLIC_URL"
+needs_public_https = false
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "tandoor"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "PUBLIC_URL"
+label = "Public URL"
+type = "url"
+default = "http://127.0.0.1:${WEB_PORT}"
+help = "The address people use to reach this app. Leave it as it is for now: when you publish the app with a public hostname, Dockwren fills this in for you."
+
+[[fields]]
+key = "TIME_ZONE"
+editable = true
+label = "Time zone"
+type = "string"
+default = "UTC"
+pattern = "^[A-Za-z][A-Za-z0-9_/+-]{1,40}$"
+help = "Your region, so dates and times are right. For example Europe/Bucharest."
+
+[[fields]]
+key = "ADMIN_USER"
+label = "Admin user"
+type = "string"
+default = "admin"
+pattern = "^[a-z][a-z0-9_-]{2,30}$"
+help = "The username you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[secrets]]
+key = "POSTGRES_PASSWORD"
+kind = "password"
+length = 32
+
+[[secrets]]
+key = "SECRET_KEY"
+kind = "password"
+length = 50
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "db"
+health = { source = "image" }
+
+[[services]]
+name = "tandoor"
+main = true
+health = { source = "panel", test = ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/account/login/"], interval = "15s", start_period = "60s" }
+
+[[post_start]]
+name = "create the admin and its space"
+service = "tandoor"
+run = ["sh", "-c", "cd /opt/recipes && ADMIN_USER=\"$1\" ADMIN_PASSWORD=\"$2\" /opt/recipes/venv/bin/python manage.py shell -c \"$3\"", "sh", "${ADMIN_USER}", "${ADMIN_PASSWORD}", "import os\nfrom allauth.account.models import EmailAddress\nfrom django.contrib.auth.models import User\nfrom django.contrib.auth.password_validation import validate_password\nfrom django_scopes import scopes_disabled\nfrom cookbook.helper.permission_helper import create_space_for_user\nwith scopes_disabled():\n    if User.objects.count() == 0:\n        u = User(username=os.environ['ADMIN_USER'], is_superuser=True, is_staff=True)\n        validate_password(os.environ['ADMIN_PASSWORD'], user=u)\n        u.set_password(os.environ['ADMIN_PASSWORD'])\n        u.save()\n        create_space_for_user(u, name=None)\n        EmailAddress.objects.create(user=u, email=u.username + '@default-adminmail.tandoor', primary=True, verified=True)\n"]
+
+[backup]
+paths = ["mediafiles"]
+[[backup.dumps]]
+service = "db"
+run = ["pg_dump", "--clean", "--if-exists", "-U", "tandoor", "tandoor"]
+restore = ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "tandoor", "tandoor"]
+output = "db.sql"
+
+[update]
+image_pins = ["vabene1111/recipes", "postgres"]
+pre_update = ["backup"]
+pinned_major = ["postgres"]

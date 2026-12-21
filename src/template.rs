@@ -527,6 +527,11 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/beszel/icon.svg"),
     ),
     (
+        include_str!("../apps/tandoor/manifest.toml"),
+        include_str!("../apps/tandoor/compose.yaml"),
+        include_str!("../apps/tandoor/icon.svg"),
+    ),
+    (
         include_str!("../apps/privatebin/manifest.toml"),
         include_str!("../apps/privatebin/compose.yaml"),
         include_str!("../apps/privatebin/icon.svg"),
@@ -1127,6 +1132,7 @@ mod tests {
                 "snappymail",
                 "stirling-pdf",
                 "syncthing",
+                "tandoor",
                 "trilium",
                 "umami",
                 "uptime-kuma",
@@ -1140,7 +1146,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 61);
+        assert_eq!(c.len(), 62);
     }
 
     #[test]
@@ -1266,6 +1272,7 @@ mod tests {
                 "snappymail",
                 "stirling-pdf",
                 "syncthing",
+                "tandoor",
                 "trilium",
                 "umami",
                 "uptime-kuma",
