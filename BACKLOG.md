@@ -4,15 +4,15 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
+- Internal security audit DONE (passes 1-12, `git log` v0.1.153-158); only the outside review is left (Hardening). (2026-12-20)
 - UI: after any UI change re-run `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional). (2026-12-20)
-- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: retested OK on a VPS 2026-12-21; recipe: fresh install pulls the new digest, login, wp-cli, backup/verify/restore; do the same for the next rebuild). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
-- UX review done 2026-12-21; README/site shots re-shot (demo VPS setup = `~/work/tools/dockwren_demo_setup.sh`). Resources is 2263 px: tabs only if the user finds it too long. Third-party templates may set `category`, else they show only under All.
+- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1: retested OK 2026-12-21; recipe: fresh install pulls the new digest, login, wp-cli, backup/verify/restore; repeat for the next one). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
+- UX review done, shots re-shot 2026-12-21 (demo VPS: `~/work/tools/dockwren_demo_setup.sh`). Resources page is 2263 px: tabs only if the user finds it too long. Third-party templates without `category` show only under All. (2026-12-21)
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
 - Watch: `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama, build-time); drop `--ignore` when askama moves off it. Big files: `install.rs`, `template.rs`. (2026-11-21)
 - More catalog templates: 60 in `apps/` (untested: Etherpad plugin install through the /admin page itself, only via `pnpm run plugins i`; Metabase and PrivateBin `dockwren update` after a real pin bump). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags: no bump check). (2026-12-21)
-- Security recheck at each release: `scripts/image-updates.py -v` (immich often 429s: `--majors immich`). Manual (checked 2026-12-21, nothing to bump): mariadb `gosu` 1.20, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL: vikunja/kimai, SITE_OWNER: firefly-iii), remove test dirs/images by name. (2026-12-21)
+- Security recheck at each release: `scripts/image-updates.py -v` (immich often 429s: `--majors immich`). Manual (checked 2026-12-21, nothing to bump): mariadb `gosu` 1.20, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL: vikunja/kimai, SITE_OWNER: firefly-iii), remove test leftovers by name. (2026-12-21)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, untested `dockwren setup-ups` on fresh/Ubuntu/older NUT. (2026-11-20)
 - Adopt containers/Compose (v0.1.80): open: ports claimed in .env, ProtectHome files, restore test/clone for host folders. (2026-11-18)
 - Non-code: awesome-selfhosted entry NOT before 2027-03-13 (needs a release over 4 months old; v0.1.0 = 2026-11-13). Their CONTRIBUTING bans agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce publicly only after asking. (2026-12-20)
@@ -41,4 +41,4 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - NEW FEATURE = add its keyword to `scripts/features.txt` in the same release: docs-check fails until README AND site/index.html mention it.
 - At every tag/wrapup with new features re-check README, GitHub description/topics, SECURITY.md, docs/TEMPLATES.md (memory public-repo-freshness).
 - Seafile (in panel, NOT installed here): to install, DNS-only A record to the Tailscale IP (Cloudflare write: confirm + infra-write marker), Caddy DNS-challenge, data on /mnt/backup/seafile via symlink (backups then hold the DB only: ask about restic/offsite).
-- Immich v4 (template v5, Postgres 19 `-upgrade` image) shipped v0.1.159, upgrade/rollback tested. Untested: real library, big DB (pg_upgrade needs disk about the DB size). (2026-12-21)
+- Immich v4 (template v5, Postgres 19 `-upgrade` image) shipped v0.1.159, upgrade/rollback tested. Untested: real library, big DB (pg_upgrade needs disk ~ DB size). (2026-12-21)
