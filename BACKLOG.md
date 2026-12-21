@@ -6,7 +6,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 - Internal security audit DONE (passes 1-12, fixes in `git log` v0.1.153-158); only an outside review is left (Hardening). (2026-12-20)
 - UI: after any UI change re-run `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional). (2026-12-20)
-- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: retest on a test host). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
+- Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 rebuilt 2026-12-20: retested OK on a VPS 2026-12-21; recipe: fresh install pulls the new digest, login, wp-cli, backup/verify/restore; do the same for the next rebuild). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
 - UX review done 2026-12-21; README/site shots re-shot (demo VPS setup = `~/work/tools/dockwren_demo_setup.sh`). Resources is 2263 px: tabs only if the user finds it too long. Third-party templates may set `category`, else they show only under All.
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
 - Hardening left: external independent review; Docker socket proxy (later). (2026-11-21)
