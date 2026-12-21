@@ -89,7 +89,23 @@ pub async fn restore(
             ));
         }
     }
-    if safety {
+    // A snapshot needs every backup folder to exist. A folder that is gone (deleted by mistake, a
+    // fresh disk) is the very case a restore is for, and there is nothing of it to keep.
+    let missing: Vec<&String> = b
+        .paths
+        .iter()
+        .filter(|p| !inst.dir.join(p).exists())
+        .collect();
+    if safety && !missing.is_empty() {
+        log(&format!(
+            "no safety snapshot: {} is missing, so there is nothing to keep",
+            missing
+                .iter()
+                .map(|p| p.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    } else if safety {
         log("safety snapshot of the current state");
         // keep = existing + 1, so this cannot prune the snapshot being restored
         let keep = list(backups_root, &inst.name).len() + 1;

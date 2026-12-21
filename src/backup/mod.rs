@@ -458,6 +458,65 @@ mod tests {
         run.unwrap();
     }
 
+    /// Real Docker: the data folder is deleted completely (the case a restore is for); a restore
+    /// with the safety snapshot switched on must still work, and say why it took no safety snapshot.
+    #[tokio::test]
+    async fn restore_works_when_the_data_folder_is_gone() {
+        let root = tmp();
+        let name = format!("mf{}", std::process::id());
+        let inst = Instance {
+            name: name.clone(),
+            dir: root.join("instances").join(&name),
+        };
+        std::fs::create_dir_all(inst.dir.join("data")).unwrap();
+        std::fs::write(inst.dir.join("data/f"), "before").unwrap();
+        std::fs::write(
+            inst.dir.join("compose.yaml"),
+            "services:\n  app:\n    image: alpine:3\n    command: [\"sleep\", \"600\"]\n    volumes: [\"./data:/d\"]\n",
+        )
+        .unwrap();
+        std::fs::write(inst.dir.join(".env"), "").unwrap();
+        std::fs::write(
+            inst.dir.join(runner::PROJECT_FILE),
+            format!("dwmf-{name}\n"),
+        )
+        .unwrap();
+        let t = crate::template::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/custom"))
+            .unwrap();
+        let backups = root.join("backups");
+        let lines = std::sync::Mutex::new(Vec::<String>::new());
+        let mut l = |s: &str| lines.lock().unwrap().push(s.to_string());
+        let run = async {
+            runner::compose(&inst, &["up", "-d"]).await?;
+            snapshot(&backups, &inst, &t, &mut l).await?;
+            std::fs::remove_dir_all(inst.dir.join("data")).map_err(|e| e.to_string())?;
+            restore(&backups, &inst, &t, None, true, &mut l).await?;
+            let f = std::fs::read_to_string(inst.dir.join("data/f")).map_err(|e| e.to_string())?;
+            assert_eq!(f, "before");
+            // Nothing was taken aside (there was nothing), and no safety snapshot exists.
+            assert_eq!(list(&backups, &inst.name).len(), 1);
+            assert!(
+                lines
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|s| s.starts_with("no safety snapshot: data is missing")),
+                "{:?}",
+                lines.lock().unwrap()
+            );
+            Ok::<(), String>(())
+        }
+        .await;
+        let _ = runner::compose(&inst, &["down", "-v"]).await;
+        let _ = std::process::Command::new("docker")
+            .args(["run", "--rm", "-v"])
+            .arg(format!("{}:/d", root.display()))
+            .args(["alpine:3", "rm", "-rf", "/d/instances", "/d/backups"])
+            .output();
+        let _ = std::fs::remove_dir_all(&root);
+        run.unwrap();
+    }
+
     #[test]
     fn bind_sources_must_be_plain_app_folders() {
         for ok in ["/srv/pg", "/home/u/app/data", "/var/lib/myapp"] {
