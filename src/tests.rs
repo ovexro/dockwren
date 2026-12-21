@@ -1598,3 +1598,62 @@ fn status_has_one_form_the_dot() {
         }
     }
 }
+
+#[tokio::test]
+async fn overview_header_has_the_clock_and_weather_off_until_a_city_is_saved() {
+    let app = test_app();
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let get = |path: &'static str| {
+        let app = app.clone();
+        let cookie = cookie.clone();
+        async move {
+            let req = Request::get(path)
+                .header(header::COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap();
+            app.oneshot(req).await.unwrap()
+        }
+    };
+    let page = body_of(get("/").await).await;
+    assert!(page.contains("id=\"clock-time\"") && page.contains("hx-get=\"/weather\""));
+    assert!(page.contains("/static/clock.js"));
+    // No city saved (the test panel has no data directory): a link to the setting, nothing fetched.
+    let w = body_of(get("/weather").await).await;
+    assert!(w.contains("Add the weather") && !w.contains("°C"), "{w}");
+    let settings = body_of(get("/settings/weather").await).await;
+    assert!(settings.contains("Open-Meteo") && !settings.contains("Remove"));
+    // Settings → General offers it, other pages carry no clock.
+    assert!(
+        body_of(get("/settings").await)
+            .await
+            .contains("/settings/weather")
+    );
+    assert!(
+        !body_of(get("/containers").await)
+            .await
+            .contains("clock-time")
+    );
+}
+
+#[tokio::test]
+async fn weather_routes_refuse_a_request_without_a_session() {
+    for (method, uri) in [
+        ("GET", "/weather"),
+        ("GET", "/settings/weather"),
+        ("POST", "/settings/weather"),
+        ("POST", "/settings/weather/remove"),
+    ] {
+        let res = test_app()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from("city=Paris"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{method} {uri}");
+    }
+}

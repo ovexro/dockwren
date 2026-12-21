@@ -17,6 +17,7 @@ pub(super) const FOLLOW_JS: &str = include_str!("../static/follow.js");
 pub(super) const CHART_JS: &str = include_str!("../static/chart.js");
 pub(super) const BULK_JS: &str = include_str!("../static/bulk.js");
 pub(super) const FILTER_JS: &str = include_str!("../static/filter.js");
+pub(super) const CLOCK_JS: &str = include_str!("../static/clock.js");
 pub(super) const FAVICON: &str = include_str!("../static/favicon.svg");
 pub(super) const MANIFEST: &str = include_str!("../static/manifest.webmanifest");
 pub(super) const ICON_192: &[u8] = include_bytes!("../static/icon-192.png");
@@ -34,6 +35,7 @@ pub fn asset_version() -> String {
         .chain(FOLLOW_JS.bytes())
         .chain(BULK_JS.bytes())
         .chain(FILTER_JS.bytes())
+        .chain(CLOCK_JS.bytes())
         .chain(CHART_JS.bytes())
         .chain(terminal::TERMINAL_JS.bytes())
     {
@@ -139,6 +141,16 @@ pub(super) async fn filter_js() -> impl IntoResponse {
             (header::CACHE_CONTROL, "no-cache"),
         ],
         FILTER_JS,
+    )
+}
+
+pub(super) async fn clock_js() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        CLOCK_JS,
     )
 }
 

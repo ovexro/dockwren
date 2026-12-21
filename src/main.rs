@@ -61,6 +61,7 @@ mod upssetup;
 mod upstream;
 mod vulnscan;
 mod watchdog;
+mod weather;
 mod webcheck;
 mod wording;
 
@@ -695,6 +696,7 @@ async fn main() {
     thirdparty::recheck(&cfg.data_dir).await;
     let templates = apps::catalog(&cfg).unwrap_or_else(|e| panic!("bad template: {e}"));
     audit::init(&cfg.data_dir);
+    weather::init(&cfg.data_dir);
     let notify = notify::shared(&cfg.data_dir);
     let apps = apps::Apps::new(templates, cfg.instances_dir())
         .with_notify(notify.clone())

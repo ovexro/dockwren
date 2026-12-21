@@ -31,6 +31,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Notifications: ntfy/webhook + Telegram (user decision 2026-11-19; real bot test by the user later). No other channels planned.
 - Home Assistant template: DROPPED (2026-11-16): needs host networking, which Dockwren refuses.
 - Multi-user / roles: not wanted (2026-11-14). Single admin stays.
+- Overview clock/weather (user asked 2026-12-21): time/date from the browser; weather = Open-Meteo, opt-in (city in Settings → General), fetched by the panel, no key; test `~/work/tools/dockwren_weather_test.py` (live network).
 - Server migration: DONE via config export + `dockwren recover` (v0.1.56); `dockwren migrate` DROPPED (2026-11-17).
 - Off-host on AWS and a public status page: DROPPED (2026-11-21).
 - DB majors NOT bumped (2026-12-15): postgres 16/17, redis 7.4, mariadb 11.8, mysql 8.4 are LTS; revisit when an app recommends a newer one.

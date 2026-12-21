@@ -1,0 +1,12 @@
+<div id="weather-setting">
+  <p><small>Overview shows the date and time of your browser. Add a city to show its weather next to them. The weather comes from Open-Meteo (open source, no account needed). Only the city name (once, to find it) and its coordinates (at most every 30 minutes) leave this server. Nothing is sent until you save a city.</small></p>
+  {% if let Some(msg) = error %}<p role="alert">{{ msg }}</p>{% endif %}
+  {% if let Some(msg) = note %}<p role="status">{{ msg }}</p>{% endif %}
+  <form class="row" hx-post="/settings/weather" hx-target="#weather-setting" hx-swap="outerHTML">
+    <label>City
+      <input type="text" name="city" value="{{ city }}" placeholder="e.g. Bucharest" maxlength="80" required autocomplete="off">
+    </label>
+    <button class="primary" type="submit">Save</button>
+    {% if has_city %}<button type="button" hx-post="/settings/weather/remove" hx-target="#weather-setting" hx-swap="outerHTML">Remove</button>{% endif %}
+  </form>
+</div>

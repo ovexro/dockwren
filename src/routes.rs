@@ -19,6 +19,7 @@ pub(super) fn app(
         notify.clone(),
         terminal.clone(),
     );
+    let weather_routes = weather::router(auth.clone());
     let policy_routes = updatepolicy::router(auth.clone(), apps.clone(), os.clone(), su.clone());
     let os_routes = osupdate::router(auth.clone(), notify.clone(), os);
     let su_routes = selfupdate::router(auth.clone(), su);
@@ -209,6 +210,7 @@ pub(super) fn app(
         .route("/static/follow.js", get(follow_js))
         .route("/static/bulk.js", get(bulk_js))
         .route("/static/filter.js", get(filter_js))
+        .route("/static/clock.js", get(clock_js))
         .route("/static/chart.js", get(chart_js))
         .merge(protected)
         .with_state(AppState {
@@ -224,6 +226,7 @@ pub(super) fn app(
         .merge(os_routes)
         .merge(su_routes)
         .merge(policy_routes)
+        .merge(weather_routes)
         .layer(middleware::from_fn(security_headers))
 }
 

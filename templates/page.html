@@ -15,6 +15,7 @@
   <script src="/static/follow.js?v={{ assets }}" defer></script>
   <script src="/static/bulk.js?v={{ assets }}" defer></script>
   <script src="/static/filter.js?v={{ assets }}" defer></script>
+  <script src="/static/clock.js?v={{ assets }}" defer></script>
   <script src="/static/chart.js?v={{ assets }}" defer></script>
 </head>
 {% import "icons.html" as icons %}
@@ -28,7 +29,17 @@
     </ul>
   </nav>
   <main id="main" tabindex="-1">
+    {% if active == "overview" %}
+    <div class="pagehead">
+      <h1>{{ title }}</h1>
+      <div class="clock" aria-label="Date, time and weather">
+        <div class="when"><time id="clock-time"></time><small id="clock-date" class="muted"></small></div>
+        <div id="weather" class="wx" hx-get="/weather" hx-trigger="load" hx-swap="outerHTML"></div>
+      </div>
+    </div>
+    {% else %}
     <h1>{{ title }}</h1>
+    {% endif %}
     {% if active == "overview" %}
     <div id="overview" hx-get="/overview" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
     {% else if active == "apps" %}
@@ -153,6 +164,10 @@
     <p>Dockwren version {{ version }}</p>
     <div id="selfupdate" hx-get="/settings/selfupdate" hx-trigger="load" hx-swap="outerHTML"></div>
     <p><small>Apps are updated from the Apps page; an "Update available" button appears there when a newer version exists.</small></p>
+    </section>
+    <section class="panel">
+    <h2>Weather on Overview</h2>
+    <div id="weather-setting" hx-get="/settings/weather" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
     </section>
     <section class="panel">
     <h2>Session</h2>
