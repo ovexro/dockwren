@@ -15,7 +15,7 @@ services:
       timeout: 5s
       retries: 10
   kimai:
-    image: kimai/kimai2:2.76.0
+    image: kimai/kimai2:2.77.0
     restart: unless-stopped
     depends_on:
       db:

@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
   firefly:
-    image: fireflyiii/core:version-6.7.22
+    image: fireflyiii/core:version-6.7.23
     restart: unless-stopped
     depends_on:
       db:
