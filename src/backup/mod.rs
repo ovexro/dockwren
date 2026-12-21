@@ -633,7 +633,7 @@ mod tests {
         let backups = root.join("backups");
         let mut l = |_: &str| {};
         let run = async {
-            if !shares_host_folders(&inst).await? {
+            if compose_binds(&inst).await?.is_empty() {
                 return Err("the stack has host folders".into());
             }
             runner::compose(&inst, &["up", "-d"]).await?;
@@ -695,6 +695,42 @@ mod tests {
                 .unwrap_err();
             if !e.contains("only the adopted stack") {
                 return Err(format!("unexpected answer: {e}"));
+            }
+            // A copy made by `stackcopy` restores into a folder of its own and runs beside the live
+            // stack; the live folder keeps what it has.
+            let copy2 = Instance {
+                name: format!("rt2-{name}"),
+                dir: root.join("instances").join(format!("rt2-{name}")),
+            };
+            std::fs::create_dir_all(&copy2.dir).unwrap();
+            std::fs::copy(
+                inst.dir.join("compose.yaml"),
+                copy2.dir.join("compose.yaml"),
+            )
+            .unwrap();
+            std::fs::write(copy2.dir.join(".env"), "").unwrap();
+            std::fs::create_dir_all(backups.join(&copy2.name)).unwrap();
+            std::os::unix::fs::symlink(
+                &snap,
+                backups.join(&copy2.name).join(snap.file_name().unwrap()),
+            )
+            .unwrap();
+            std::fs::write(host.join("f"), "live-only").unwrap();
+            let plan =
+                crate::stackcopy::prepare(&inst, &copy2.dir, &mut Default::default()).await?;
+            if plan.folders.len() != 1 {
+                return Err(format!("expected one host folder in the copy: {plan:?}"));
+            }
+            let copied = restore(&backups, &copy2, &t, None, false, &mut l).await;
+            let seen =
+                runner::compose(&copy2, &["exec", "-T", "app", "sh", "-c", "cat /v/f"]).await;
+            let _ = runner::compose(&copy2, &["down", "-v"]).await;
+            copied?;
+            if seen?.trim() != "before" {
+                return Err("the copy did not get the snapshot's folder".into());
+            }
+            if std::fs::read_to_string(host.join("f")).unwrap() != "live-only" {
+                return Err("the copy wrote into the live folder".into());
             }
             Ok::<(), String>(())
         }

@@ -145,15 +145,6 @@ pub(super) async fn compose_binds(inst: &Instance) -> Result<Vec<String>, String
     parse_binds(&runner::compose(inst, &["config", "--format", "json"]).await?)
 }
 
-/// True when the instance is an adopted stack whose data lives in host folders: a second copy
-/// of it (clone, restore test) would share and overwrite them.
-pub async fn shares_host_folders(inst: &Instance) -> Result<bool, String> {
-    if !is_adopted(inst) {
-        return Ok(false);
-    }
-    Ok(!compose_binds(inst).await?.is_empty())
-}
-
 /// `(key, host folder)` pairs recorded in a snapshot (sorted by key); empty when it has none.
 pub(super) fn snapshot_binds(snap: &Path) -> Result<Vec<(String, String)>, String> {
     let Ok(text) = std::fs::read_to_string(snap.join(BINDS_FILE)) else {

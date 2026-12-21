@@ -45,6 +45,7 @@ mod selfupdate;
 mod signin;
 mod smart;
 mod stack;
+mod stackcopy;
 mod stackhistory;
 mod statusapi;
 mod template;

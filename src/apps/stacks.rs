@@ -332,6 +332,11 @@ pub async fn stack_edit_submit(
             None,
         )?))
     };
+    // A copy runs with its own ports and folders from `compose.copy.yaml`; the checks below see
+    // only `compose.yaml`, so what they approve would not be what runs.
+    if dir.join(crate::stackcopy::COPY_YAML).is_file() {
+        return again("This stack is a copy of another one and runs with its own ports and folders, so it cannot be edited here yet. Edit the original and copy it again.".into());
+    }
     let t = apps
         .template(CUSTOM_ID)
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;

@@ -35,12 +35,6 @@ pub async fn run(
     if !t.manifest.lan_ports.is_empty() {
         return Err("this app uses fixed network ports that a second copy would clash with".into());
     }
-    if crate::backup::shares_host_folders(live).await? {
-        return Err(
-            "this stack keeps its data in host folders, which a copy would share with the original"
-                .into(),
-        );
-    }
     if let Some(m) = crate::restoretest::available_mib()
         && m < crate::restoretest::MIN_FREE_MIB
     {
@@ -70,13 +64,14 @@ pub async fn run(
         .ok_or("bad snapshot name")?
         .to_string();
 
+    crate::stackcopy::enough_disk(data_dir, &snap_dir).await?;
     let inst = Instance {
         name: new_name.to_string(),
         dir: dir.clone(),
     };
     let tmp_root = data_dir.join("clone-tmp");
     let link_dir = tmp_root.join("backups").join(new_name);
-    let setup = || -> Result<(), String> {
+    let files = || -> Result<(), String> {
         use std::os::unix::fs::DirBuilderExt;
         std::fs::DirBuilder::new()
             .mode(0o750)
@@ -94,8 +89,19 @@ pub async fn run(
                 std::fs::copy(&from, dir.join(f)).map_err(|e| format!("{f}: {e}"))?;
             }
         }
+        Ok(())
+    };
+    let setup = async {
+        files()?;
         let mut env = runner::read_env(&live.dir)?;
         let mut taken = runner::claimed_ports(&instances);
+        // Fixed ports and host folders of a pasted or adopted stack live in its compose file.
+        let plan = if t.manifest.app.id == "custom" {
+            crate::stackcopy::prepare(live, &dir, &mut taken).await?
+        } else {
+            Default::default()
+        };
+        let web = env.get("WEB_PORT").and_then(|v| v.parse::<u16>().ok());
         let compose = runner::compose_text(&live.dir);
         for (k, v) in env.iter_mut() {
             if runner::is_host_port(&compose, k) && v.parse::<u16>().is_ok() {
@@ -104,13 +110,17 @@ pub async fn run(
                 *v = p.to_string();
             }
         }
+        if let Some(n) = web.and_then(|o| plan.ports.get(&o)) {
+            env.insert("WEB_PORT".into(), n.to_string());
+        }
         env.insert("INSTANCE_NAME".into(), new_name.to_string());
         crate::install::write_env(&dir, &env).map_err(|e| format!(".env: {e}"))?;
         std::fs::create_dir_all(&link_dir).map_err(|e| format!("{}: {e}", link_dir.display()))?;
         std::os::unix::fs::symlink(&snap_dir, link_dir.join(&snap_name))
             .map_err(|e| format!("snapshot link: {e}"))
-    };
-    if let Err(e) = setup() {
+    }
+    .await;
+    if let Err(e) = setup {
         crate::restoretest::wipe(&inst, &instances, new_name, None).await;
         let _ = std::fs::remove_dir_all(&link_dir);
         return Err(e);

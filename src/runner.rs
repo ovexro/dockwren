@@ -289,6 +289,9 @@ fn compose_files(dir: &Path) -> Vec<String> {
         files.push("compose.override.yaml");
     }
     files.extend(extra);
+    if dir.join(crate::stackcopy::COPY_YAML).is_file() {
+        files.push(crate::stackcopy::COPY_YAML);
+    }
     files
         .into_iter()
         .flat_map(|f| ["-f".to_string(), dir.join(f).display().to_string()])

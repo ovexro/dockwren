@@ -14,7 +14,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - More catalog templates: 62 in `apps/` (Beszel: hub only, agent needs its key) (`dockwren update` after a pin bump tested for Metabase, PrivateBin, Tandoor, Beszel 2026-12-21 via bump-test.sh OLD_BIN/NEW_BIN). Pick another popular app. Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). (2026-12-21)
 - Security recheck at each release: `scripts/image-updates.py -v` (immich often 429s: `--majors immich`). Manual (checked 2026-12-21, nothing to bump): mariadb `gosu` 1.20, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL: vikunja/kimai, SITE_OWNER: firefly-iii), remove test leftovers by name. (2026-12-21)
 - UPS (NUT, v0.1.98), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, untested `dockwren setup-ups` on fresh/Ubuntu/older NUT. (2026-11-20)
-- Adopt: restore test/clone for host folders (refused on purpose: a copy would share the folders). (2026-12-21)
 - Non-code: awesome-selfhosted entry NOT before 2027-03-13 (needs a release over 4 months old; v0.1.0 = 2026-11-13). Their CONTRIBUTING bans agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce publicly only after asking. (2026-12-20)
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on. (2026-11-17)
 

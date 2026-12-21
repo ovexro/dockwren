@@ -74,19 +74,34 @@ pub async fn restore(
         }
         v
     };
-    let binds = snapshot_binds(&snap)?;
-    if !binds.is_empty() {
-        if !is_adopted(inst) {
+    // Where each host folder of the snapshot goes: back where it came from for the adopted stack
+    // itself, into its own folder for a copy of it (made by `stackcopy`).
+    let mut binds: Vec<(String, String, String)> = Vec::new();
+    let in_snapshot = snapshot_binds(&snap)?;
+    if !in_snapshot.is_empty() {
+        if is_adopted(inst) {
+            let current = compose_binds(inst).await?;
+            if let Some((_, src)) = in_snapshot.iter().find(|(_, src)| !current.contains(src)) {
+                return Err(format!(
+                    "the snapshot holds the folder {src}, which the compose file no longer mounts"
+                ));
+            }
+            binds = in_snapshot
+                .into_iter()
+                .map(|(k, src)| (k, src.clone(), src))
+                .collect();
+        } else if let Some(map) = crate::stackcopy::folder_map(&inst.dir) {
+            for (k, src) in in_snapshot {
+                let dest = map.get(&src).ok_or_else(|| {
+                    format!("the copy has no folder for {src}, which the snapshot holds")
+                })?;
+                binds.push((k, src, dest.clone()));
+            }
+        } else {
             return Err(
-                "the snapshot holds host folders, which only the adopted stack itself can restore"
+                "the snapshot holds host folders, which only the adopted stack itself or a copy made from it can restore"
                     .into(),
             );
-        }
-        let current = compose_binds(inst).await?;
-        if let Some((_, src)) = binds.iter().find(|(_, src)| !current.contains(src)) {
-            return Err(format!(
-                "the snapshot holds the folder {src}, which the compose file no longer mounts"
-            ));
         }
     }
     // A snapshot needs every backup folder to exist. A folder that is gone (deleted by mistake, a
@@ -203,20 +218,23 @@ pub async fn restore(
             .inspect_err(|_| undo(&moved))?;
         }
     }
-    for (key, src) in &binds {
+    for (key, src, dest) in &binds {
         log(&format!("restoring host folder {src}"));
         let aside = dir.join(format!("{BIND_PREFIX}{key}.pre-restore-{stamp}"));
+        if dest != src {
+            std::fs::create_dir_all(dest).map_err(|e| format!("{dest}: {e}"))?;
+        }
         restore_bind(
             inst,
             &image,
-            src,
+            dest,
             &snap.join(format!("{BIND_PREFIX}{key}{VOL_SUFFIX}")),
             &aside,
         )
         .await
         .inspect_err(|_| undo(&moved))?;
         log(&format!(
-            "the previous content of {src} is in {}",
+            "the previous content of {dest} is in {}",
             aside.display()
         ));
     }
