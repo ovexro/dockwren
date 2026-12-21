@@ -5,6 +5,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 - Internal security audit DONE (passes 1-12, `git log` v0.1.153-158); only the outside review is left (Hardening). (2026-12-20)
+- UX audit 2026-12-21 (fixed in 88b78ea, not released): left open on purpose: phone bottom bar uses short names (Docker/Stats/Alerts/Cloud; the full names do not fit 7 tabs at 390 px); button heights 30.8/35.6/40.4/38.8 px (dialog is the odd one), 7 link styles, 6 `.st` badge sizes (cosmetic); Config export always shows "2FA code (if on)" (page.html is static); no filter on Containers/Apps (new feature, only if asked). Scratch review script: `ux_review.py` (not in tools yet). (2026-12-21)
 - UI: after any UI change re-run `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional). (2026-12-20)
 - Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1: retested OK 2026-12-21; recipe: fresh install pulls the new digest, login, wp-cli, backup/verify/restore; repeat for the next one). Button rule: one-row field+button inline, else Save below; tab shots: `dockwren_tabshots.py`. (2026-12-21)
 - UX review done, shots re-shot 2026-12-21 (demo VPS: `~/work/tools/dockwren_demo_setup.sh`). Resources page is 2263 px: tabs only if the user finds it too long. Third-party templates without `category` show only under All. (2026-12-21)
