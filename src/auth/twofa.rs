@@ -129,6 +129,8 @@ pub struct Setup {
 #[template(path = "twofa.html")]
 struct TwofaTemplate {
     enabled: bool,
+    /// A passkey is already the second step, so turning this on also asks for a recovery code.
+    needs_current: bool,
     setup: Option<Setup>,
     recovery: Vec<String>,
     error: Option<&'static str>,
@@ -144,6 +146,7 @@ fn render(
     Html(
         TwofaTemplate {
             enabled: auth.totp_enabled(),
+            needs_current: auth.has_passkeys(),
             setup,
             recovery,
             error,
@@ -180,6 +183,16 @@ pub struct CodeForm {
     code: String,
 }
 
+/// Turning it on: the code from the new authenticator, plus the password again (and a recovery
+/// code when a passkey already is the second step), so a stolen session cannot lock the admin out.
+#[derive(Deserialize)]
+pub struct EnableForm {
+    code: String,
+    password: String,
+    #[serde(default)]
+    current: String,
+}
+
 #[cfg(test)]
 impl CodeForm {
     pub(super) fn new(code: String) -> Self {
@@ -187,7 +200,11 @@ impl CodeForm {
     }
 }
 
-pub async fn enable(State(auth): State<SharedAuth>, Form(f): Form<CodeForm>) -> Html<String> {
+pub async fn enable(
+    State(auth): State<SharedAuth>,
+    headers: header::HeaderMap,
+    Form(f): Form<EnableForm>,
+) -> Html<String> {
     let Some(secret) = auth.pending.lock().unwrap().clone() else {
         return render(&auth, None, Vec::new(), Some("Start the setup again."));
     };
@@ -199,6 +216,14 @@ pub async fn enable(State(auth): State<SharedAuth>, Form(f): Form<CodeForm>) -> 
             Some("That code is not right. Check the phone's clock and try the next code."),
         );
     };
+    if !auth.reauth(&headers, f.password, &f.current).await {
+        return render(
+            &auth,
+            setup_for(&secret),
+            Vec::new(),
+            Some("Wrong password or code."),
+        );
+    }
     match auth.turn_on(&secret) {
         Ok(codes) => {
             *auth.pending.lock().unwrap() = None;

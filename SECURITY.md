@@ -37,6 +37,12 @@ minutes (locks up to 10 minutes), so guessing from many addresses is no faster, 
 has signed in before is not held up by strangers. Every attempt is counted before it is checked, so
 parallel requests cannot all pass.
 
+A session alone is not enough for what would outlast it. Turning on two-factor sign-in, adding a passkey,
+and changing or switching off the off-host backup target ask for the panel password again (plus a code
+when two-factor is on), so a stolen session cannot lock the admin out or have later backups, with every
+app's passwords, sent elsewhere. The web terminal, OS updates, the panel's self-update, showing an app's
+passwords and the config export ask the same.
+
 ## Updating the panel from Settings
 
 Off until you run `sudo dockwren self-update` once (or install with the current `install.sh`), which

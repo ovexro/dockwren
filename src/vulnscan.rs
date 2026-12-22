@@ -306,7 +306,9 @@ async fn scan_image(data_dir: &Path, image: &str) -> Result<Vec<Finding>, String
     std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
     let mut cmd = tokio::process::Command::new("docker");
     cmd.env("DOCKER_CONFIG", data_dir.join("docker-config"));
-    cmd.args(["run", "--rm", "--pull", "missing", "-v"])
+    let guard = crate::runner::ContainerGuard::new("trivy");
+    cmd.args(["run", "--rm", "--name", guard.name()])
+        .args(["--pull", "missing", "-v"])
         .arg(format!("{}:/root/.cache", cache.display()))
         .args([
             TRIVY,
@@ -331,6 +333,7 @@ async fn scan_image(data_dir: &Path, image: &str) -> Result<Vec<Finding>, String
         .await
         .map_err(|_| "scan timed out".to_string())?
         .map_err(|e| format!("cannot run docker: {e}"))?;
+    guard.disarm();
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         return Err(err.lines().last().unwrap_or("trivy failed").to_string());

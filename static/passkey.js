@@ -23,9 +23,13 @@
   async function add(btn) {
     const msg = document.querySelector('[data-pk-msg]');
     if (!window.PublicKeyCredential) return say(msg, 'This browser has no passkey support.');
+    const field = (name) => (document.querySelector(name) || {}).value || '';
     btn.disabled = true;
     try {
-      const o = await post('/settings/passkeys/options', {});
+      const o = await post('/settings/passkeys/options', {
+        password: field('[data-pk-password]'),
+        code: field('[data-pk-code]'),
+      });
       if (o.ok === false) return say(msg, o.error);
       const pk = o.publicKey;
       pk.challenge = dec(pk.challenge);

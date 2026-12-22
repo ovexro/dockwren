@@ -383,9 +383,12 @@ impl Offsite {
             cmd.env("DOCKER_CONFIG", data.join("docker-config"));
         }
         cmd.env("RESTIC_PASSWORD", &cfg.password);
+        let guard = crate::runner::ContainerGuard::new("restic");
         cmd.args([
             "run",
             "--rm",
+            "--name",
+            guard.name(),
             "--security-opt",
             "no-new-privileges",
             "--user",
@@ -437,6 +440,7 @@ impl Offsite {
             Ok(Err(e)) => return Err(format!("cannot run docker: {e}")),
             Ok(Ok(o)) => o,
         };
+        guard.disarm();
         let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
         if out.status.success() {
             Ok(mask(&stdout, &secrets))

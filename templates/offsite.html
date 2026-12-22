@@ -35,6 +35,8 @@
     </fieldset>
     <label>Repository password <input name="password" type="password" placeholder="{% if has_secrets %}saved{% else %}optional{% endif %}"></label>
     <p><small>Leave it empty to generate one (shown once). Type your existing one to connect to a repository you already have.</small></p>
+    <label>Panel password, to confirm <input name="panel_password" type="password" required autocomplete="current-password"></label>
+    {% if two_factor %}<label>Code <input name="panel_code" autocomplete="one-time-code" required></label>{% endif %}
     <button type="submit" class="primary">Test and save</button>
   </form>
 </div>

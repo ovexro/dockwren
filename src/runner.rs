@@ -623,6 +623,50 @@ pub async fn take_down(inst: &Instance) -> Result<(), String> {
     compose(inst, &["down"]).await.map(|_| ())
 }
 
+/// Killing the `docker run` client does not stop its container. Name the container with this and
+/// keep the guard until the run has ended: dropped while still armed (the time limit passed, or the
+/// request was abandoned), it removes the container.
+pub struct ContainerGuard {
+    name: String,
+    armed: bool,
+}
+
+impl ContainerGuard {
+    pub fn new(kind: &str) -> Self {
+        Self {
+            name: format!("dockwren-helper-{kind}-{:016x}", rand::random::<u64>()),
+            armed: true,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The `docker run` command ended by itself, so `--rm` has done the work.
+    pub fn disarm(mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for ContainerGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        // Not through tokio: a CLI command may exit right after this.
+        if let Ok(mut child) = std::process::Command::new("docker")
+            .args(["rm", "--force", &self.name])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        {
+            std::thread::spawn(move || child.wait());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

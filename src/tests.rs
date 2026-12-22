@@ -1164,7 +1164,7 @@ async fn backup_schedule_form_validates_and_saves() {
 async fn offsite_form_validates_and_turns_off_without_docker() {
     let app = test_app();
     let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
-    let post = |body: &'static str| {
+    let post = |body: String| {
         let app = app.clone();
         let cookie = cookie.clone();
         async move {
@@ -1176,13 +1176,103 @@ async fn offsite_form_validates_and_turns_off_without_docker() {
             body_of(app.oneshot(req).await.unwrap()).await
         }
     };
-    let bad = post("kind=s3&endpoint=ftp%3A%2F%2Fx&bucket=b").await;
+    // The right password is part of every save; the other fields are what differs.
+    let save = |fields: &str| post(format!("panel_password={PASSWORD}&{fields}"));
+    let bad = save("kind=s3&endpoint=ftp%3A%2F%2Fx&bucket=b").await;
     assert!(bad.contains("must be a plain URL"), "{bad}");
-    let bad = post("kind=sftp&host=h&user=u&path=..%2Fx&private_key=k").await;
+    let bad = save("kind=sftp&host=h&user=u&path=..%2Fx&private_key=k").await;
     assert!(bad.contains("folder may only"), "{bad}");
-    let off = post("kind=off").await;
+    let wrong = post("panel_password=nope&kind=off".to_string()).await;
+    assert!(wrong.contains("Nothing was saved"), "{wrong}");
+    let off = save("kind=off").await;
     assert!(off.contains("Off-host copies are off"), "{off}");
     assert!(!off.contains("Repository password (shown once)"), "{off}");
+}
+
+/// A session cookie alone must not be able to do what outlives it: move the off-host copies (with
+/// every app's passwords) elsewhere, or add a second sign-in step that locks the admin out.
+#[tokio::test]
+async fn changes_that_outlive_a_session_need_the_password() {
+    let dir = std::env::temp_dir().join(format!("dockwren-outlive-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    auth::load_or_create(&dir).unwrap();
+    std::fs::write(dir.join("admin.hash"), auth::hash_password(PASSWORD)).unwrap();
+    let auth: SharedAuth = Arc::new(auth::Auth::open(&dir, false).unwrap());
+    let apps = apps::Apps::new(template::catalog(None).unwrap(), dir.join("apps"))
+        .with_auth(auth.clone())
+        .with_offsite(Arc::new(offsite::Offsite::open(&dir)));
+    let app = app(
+        auth,
+        DockerClient::connect().unwrap(),
+        apps,
+        metrics::Shared::default(),
+        Arc::new(std::sync::Mutex::new(notify::Store::memory())),
+        Arc::new(terminal::Switch::new(false, None)),
+        Arc::new(osupdate::Control::new(None)),
+        Arc::new(selfupdate::Control::new(&std::env::temp_dir())),
+    );
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let post = |path: &str, kind: &str, body: String| {
+        let req = Request::post(path)
+            .header(header::HOST, "localhost")
+            .header(header::COOKIE, cookie.clone())
+            .header(header::CONTENT_TYPE, kind)
+            .body(Body::from(body))
+            .unwrap();
+        let app = app.clone();
+        async move {
+            let res = app.oneshot(req).await.unwrap();
+            (res.status(), body_of(res).await)
+        }
+    };
+    let form = "application/x-www-form-urlencoded";
+
+    let off = |pw: &str| post("/settings/offsite", form, format!("{pw}kind=off"));
+    // No password field at all: the request is not even read as a save.
+    assert_eq!(off("").await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let (_, wrong) = off("panel_password=wrong&").await;
+    assert!(wrong.contains("Nothing was saved"), "{wrong}");
+    assert!(!dir.join("offsite.toml").exists());
+
+    let (_, shown) = post("/settings/2fa/start", form, String::new()).await;
+    let key = shown
+        .split("Key: <code>")
+        .nth(1)
+        .unwrap()
+        .split('<')
+        .next()
+        .unwrap();
+    let secret = totp::from_base32(key).unwrap();
+    let code = totp::code_at(&secret, std::time::UNIX_EPOCH.elapsed().unwrap().as_secs());
+    let on = |pw: &str| post("/settings/2fa/enable", form, format!("{pw}code={code}"));
+    assert_eq!(on("").await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let (_, wrong) = on("password=wrong&").await;
+    assert!(wrong.contains("Wrong password or code"), "{wrong}");
+    assert!(!dir.join("totp.secret").exists());
+
+    let options = |body: &str| {
+        post(
+            "/settings/passkeys/options",
+            "application/json",
+            body.into(),
+        )
+    };
+    assert_eq!(options("{}").await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, wrong) = options(r#"{"password":"wrong"}"#).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(!wrong.contains("challenge"), "{wrong}");
+
+    // With the password all three go through.
+    let right = serde_json::json!({ "password": PASSWORD }).to_string();
+    let (_, ok) = options(&right).await;
+    assert!(ok.contains("challenge"), "{ok}");
+    let (_, ok) = on(&format!("password={PASSWORD}&")).await;
+    assert!(ok.contains("Save these recovery codes"), "{ok}");
+    assert!(dir.join("totp.secret").exists());
+    // With two-factor now on, the password alone is no longer enough.
+    let (status, _) = options(&right).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[tokio::test]

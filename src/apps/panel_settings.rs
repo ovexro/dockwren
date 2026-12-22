@@ -168,6 +168,7 @@ pub(super) struct OffsitePage {
     pub(super) new_password: Option<String>,
     pub(super) note: Option<&'static str>,
     pub(super) error: Option<String>,
+    pub(super) two_factor: bool,
 }
 
 pub(super) fn offsite_html(
@@ -192,6 +193,7 @@ pub(super) fn offsite_html(
         new_password,
         note,
         error,
+        two_factor: apps.auth.as_ref().is_some_and(|a| a.two_factor_enabled()),
     })
 }
 
@@ -199,14 +201,31 @@ pub async fn offsite_show(State(apps): State<Apps>) -> Html<String> {
     offsite_html(&apps, None, None, None)
 }
 
+#[derive(serde::Deserialize)]
+pub struct OffsiteSave {
+    panel_password: String,
+    #[serde(default)]
+    panel_code: String,
+    #[serde(flatten)]
+    target: crate::offsite::Form,
+}
+
+/// Changing the target (or switching it off) needs the password again: every later backup, with the
+/// apps' passwords in its config export, goes where this form says.
 pub async fn offsite_save(
     State(apps): State<Apps>,
+    State(auth): State<crate::auth::SharedAuth>,
     headers: HeaderMap,
-    Form(f): Form<crate::offsite::Form>,
+    Form(f): Form<OffsiteSave>,
 ) -> Result<Html<String>, StatusCode> {
     if !crate::same_origin(&headers) {
         return Err(StatusCode::FORBIDDEN);
     }
+    if !auth.reauth(&headers, f.panel_password, &f.panel_code).await {
+        let msg = "Wrong password or code. Nothing was saved.".to_string();
+        return Ok(offsite_html(&apps, None, Some(msg), None));
+    }
+    let f = f.target;
     let old = apps.offsite.get();
     let (cfg, generated) = match crate::offsite::Config::from_form(&f, &old) {
         Ok(v) => v,

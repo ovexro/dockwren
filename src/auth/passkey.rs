@@ -550,6 +550,7 @@ pub struct Row {
 struct PasskeysTemplate {
     available: bool,
     can_add: bool,
+    two_factor: bool,
     host: String,
     list: Vec<Row>,
     recovery: Vec<String>,
@@ -566,6 +567,7 @@ fn render(
     PasskeysTemplate {
         available: auth.dir.is_some(),
         can_add: host.is_some(),
+        two_factor: auth.two_factor_enabled(),
         host: host.unwrap_or_default(),
         list: auth
             .all_passkeys()
@@ -587,9 +589,19 @@ pub async fn show(State(auth): State<SharedAuth>, headers: header::HeaderMap) ->
     Html(render(&auth, &headers, Vec::new(), None))
 }
 
+/// Asked before the browser creates the key: adding one needs the password again (and the second
+/// factor, if any), so a stolen session cannot add its own and lock the admin out.
+#[derive(Deserialize)]
+pub struct Confirm {
+    password: String,
+    #[serde(default)]
+    code: String,
+}
+
 pub async fn register_options(
     State(auth): State<SharedAuth>,
     headers: header::HeaderMap,
+    Json(c): Json<Confirm>,
 ) -> Response {
     let fail = |msg: &str| {
         (
@@ -603,6 +615,9 @@ pub async fn register_options(
     };
     if auth.dir.is_none() {
         return fail("Passkeys need the panel's data directory.");
+    }
+    if !auth.reauth(&headers, c.password, &c.code).await {
+        return fail("Wrong password or code.");
     }
     let all = auth.all_passkeys();
     if all.len() >= MAX_PASSKEYS {
