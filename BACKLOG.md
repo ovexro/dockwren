@@ -4,7 +4,8 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Hardening: outside independent review; Docker socket proxy (later). Internal audit done (passes 1-12, v0.1.153-158). (2026-12-20)
+- Hardening: outside independent review (brief ready: `docs/SECURITY-REVIEW.md`, 2026-12-22; finding a reviewer is the open part); Docker socket proxy (later). Internal audit done (passes 1-12, v0.1.153-158).
+- Look again at which forwarding headers are believed behind a proxy that is not Cloudflare (`auth::proxy_claim`; low). (2026-12-22)
 - UX leftovers, left on purpose (2026-12-21): Resources page is 2263 px (tabs only if the user finds it long); third-party templates without `category` show only under All.
 - After any UI change: `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional); button rule: one-row field+button inline, else Save below; tab shots `dockwren_tabshots.py`.
 - Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 retested OK 2026-12-21); repeat for the next one.
@@ -17,6 +18,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on. (2026-11-17)
 
 ## Decisions (do not re-propose)
+- Password again only for what outlasts a session or reaches the server's files (user, 2026-12-22): 2FA on, passkey add, off-host target, a server folder other than the suggested one, editing an adopted stack. NOT for notification channels, Cloudflare connect, installs or deletes.
 - Phone bottom bar keeps short names (user, 2026-12-22): the full ones do not fit at 390 px (measured).
 - Sign-in with a passkey stays two-step (user, 2026-12-20): a right password leads to the passkey page, a wrong one gets 401. Accepted: hiding it would reveal the passkeys to anyone and weaken the attempt limit; audit event `login.password` records it.
 - App e-mail: SMTP is set per app (template fields), no panel-wide SMTP; test = the app's own `[mail_test]`. Live test: `~/work/tools/test_mail_ui.py`. (2026-12-16)
