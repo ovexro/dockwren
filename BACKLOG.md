@@ -5,8 +5,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 - Hardening: outside independent review; Docker socket proxy (later). Internal audit done (passes 1-12, v0.1.153-158). (2026-12-20)
-- Reshoot the Overview screenshots before the next release: they show the 12 h clock ("11:38 PM") of v0.1.173; main has the 24 h fix. (2026-12-21)
-- UX leftovers, left on purpose (2026-12-21): phone bottom bar uses short names (7 tabs do not fit at 390 px); Resources page is 2263 px (tabs only if the user finds it long); third-party templates without `category` show only under All.
+- UX leftovers, left on purpose (2026-12-21): Resources page is 2263 px (tabs only if the user finds it long); third-party templates without `category` show only under All.
 - After any UI change: `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional); button rule: one-row field+button inline, else Save below; tab shots `dockwren_tabshots.py`.
 - Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 retested OK 2026-12-21); repeat for the next one.
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
@@ -18,6 +17,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on. (2026-11-17)
 
 ## Decisions (do not re-propose)
+- Phone bottom bar keeps short names (user, 2026-12-22): the full ones do not fit at 390 px (measured).
 - Sign-in with a passkey stays two-step (user, 2026-12-20): a right password leads to the passkey page, a wrong one gets 401. Accepted: hiding it would reveal the passkeys to anyone and weaken the attempt limit; audit event `login.password` records it.
 - App e-mail: SMTP is set per app (template fields), no panel-wide SMTP; test = the app's own `[mail_test]`. Live test: `~/work/tools/test_mail_ui.py`. (2026-12-16)
 - Freeze prevention DONE (v0.1.113, watchdog v0.1.115, `scripts/smoke.sh` after every deploy). Clippy `significant_drop_*` lints DROPPED.
@@ -37,7 +37,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Radicale kept (2026-12-16) with its built-in server; switch when the image ships cheroot/hypercorn.
 
 ## Standing
-- BEFORE EVERY TAG run `scripts/docs-check.sh` and fix what it flags. UI changed: reshoot with `shots_gallery.py` on a demo VPS (memory `pitfalls-dockwren`) into `docs/screenshots/` AND `site/shots/` (last 2026-12-21); Overview only from a VPS named demo-server.
+- BEFORE EVERY TAG run `scripts/docs-check.sh` and fix what it flags. UI changed: reshoot with `shots_gallery.py` on a demo VPS (memory `pitfalls-dockwren`) into `docs/screenshots/` AND `site/shots/` (last full 2026-12-21, Overview 2026-12-22); Overview only from a VPS named demo-server.
 - NEW FEATURE = add its keyword to `scripts/features.txt` in the same release: docs-check fails until README AND site/index.html mention it.
 - At every tag/wrapup with new features re-check README, GitHub description/topics, SECURITY.md, docs/TEMPLATES.md (memory public-repo-freshness).
 - Seafile (in panel, NOT installed here): to install, DNS-only A record to the Tailscale IP (Cloudflare write: confirm + infra-write marker), Caddy DNS-challenge, data on /mnt/backup/seafile via symlink (backups then hold the DB only: ask about restic/offsite).
