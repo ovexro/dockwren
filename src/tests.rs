@@ -714,6 +714,87 @@ fn protected_post_routes() -> Vec<String> {
         .collect()
 }
 
+/// Anyone may call these; every other route in the sources must turn an anonymous request away.
+/// `/api/*` checks its own bearer token; `/login*` is how a session is made.
+const PUBLIC: &[&str] = &[
+    "/health",
+    "/login",
+    "/login/passkey",
+    "/login/code",
+    "/favicon.svg",
+    "/favicon.ico",
+    "/manifest.webmanifest",
+    "/apple-touch-icon.png",
+];
+
+#[tokio::test]
+async fn every_route_that_is_not_public_refuses_an_anonymous_request() {
+    // All routers, read from the sources so a new route is covered without touching this test.
+    let sources = [
+        include_str!("routes.rs"),
+        include_str!("terminal.rs"),
+        include_str!("osupdate.rs"),
+        include_str!("selfupdate.rs"),
+        include_str!("updatepolicy.rs"),
+        include_str!("weather.rs"),
+    ];
+    let mut routes = Vec::new();
+    for text in sources {
+        for chunk in text
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap()
+            .split(".route(")
+            .skip(1)
+        {
+            let path = chunk.split('"').nth(1).unwrap();
+            if PUBLIC.contains(&path) || path.starts_with("/static/") {
+                continue;
+            }
+            let path = path
+                .split('/')
+                .map(|part| if part.starts_with('{') { "1" } else { part })
+                .collect::<Vec<_>>()
+                .join("/");
+            routes.push(path);
+        }
+    }
+    assert!(routes.len() > 90, "only {} routes found", routes.len());
+    let app = terminal_app();
+    let mut open = Vec::new();
+    for path in &routes {
+        for method in ["GET", "POST"] {
+            // A body every form accepts, so the refusal comes from the handler and not the parser.
+            let req = Request::builder()
+                .method(method)
+                .uri(path)
+                .header(header::HOST, "panel.test")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from("password=x&code=x&on=1&city=x&url=x&sha=x"))
+                .unwrap();
+            let res = app.clone().oneshot(req).await.unwrap();
+            let to_login = res
+                .headers()
+                .get(header::LOCATION)
+                .is_some_and(|l| l == "/login");
+            let ok = to_login
+                || matches!(
+                    res.status(),
+                    StatusCode::UNAUTHORIZED
+                        | StatusCode::FORBIDDEN
+                        | StatusCode::NOT_FOUND
+                        | StatusCode::METHOD_NOT_ALLOWED
+                );
+            // The WebSocket route turns away a plain request before looking at anything else.
+            let not_an_upgrade = path.ends_with("/ws") && res.status().is_client_error();
+            if !ok && !not_an_upgrade {
+                open.push(format!("{method} {path}: {}", res.status()));
+            }
+        }
+    }
+    assert!(open.is_empty(), "answers without a session: {open:#?}");
+}
+
 #[tokio::test]
 async fn every_protected_post_refuses_a_foreign_origin() {
     let app = test_app();
