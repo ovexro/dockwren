@@ -197,6 +197,7 @@ pub(super) struct StackEdit {
     pub(super) env: String,
     pub(super) error: Option<String>,
     pub(super) adopted: bool,
+    pub(super) two_factor: bool,
     /// Earlier versions kept by earlier edits: (id, "2026-11-13 15:11 UTC"), newest first.
     pub(super) versions: Vec<(u64, String)>,
     /// When an earlier version is loaded: its date and the changes from the live file to it.
@@ -286,6 +287,7 @@ pub(super) fn stack_edit_view(
         env,
         error,
         adopted,
+        two_factor: false,
         versions,
         loaded,
         changes,
@@ -303,9 +305,9 @@ pub async fn stack_edit_form(
         Some(r) => Some(r.parse::<u64>().map_err(|_| StatusCode::BAD_REQUEST)?),
         None => None,
     };
-    Ok(render(stack_edit_view(
-        &name, &dir, adopted, None, None, revision,
-    )?))
+    let mut page = stack_edit_view(&name, &dir, adopted, None, None, revision)?;
+    page.two_factor = apps.auth.as_ref().is_some_and(|a| a.two_factor_enabled());
+    Ok(render(page))
 }
 
 /// `POST /instances/{name}/stack`: check the new file like a fresh paste, back the stack up,
@@ -322,16 +324,27 @@ pub async fn stack_edit_submit(
     let (dir, adopted) = stack_dir(&apps, &name)?;
     let get = |k: &str| values.get(k).cloned().unwrap_or_default();
     let (compose, env_text) = (get("compose"), get("env"));
+    let two_factor = apps.auth.as_ref().is_some_and(|a| a.two_factor_enabled());
     let again = |error: String| {
-        Ok(render(stack_edit_view(
+        let mut page = stack_edit_view(
             &name,
             &dir,
             adopted,
             Some((compose.clone(), env_text.clone())),
             Some(error),
             None,
-        )?))
+        )?;
+        page.two_factor = two_factor;
+        Ok(render(page))
     };
+    // An adopted stack may hold server folders, so any change to what runs on them takes the
+    // password, whatever the change is.
+    if adopted && !folder_confirmed(&apps, &headers, &values).await {
+        return again(
+            "Changing an adopted stack needs your panel password (and code, with two-factor on)."
+                .into(),
+        );
+    }
     // A copy runs with its own ports and folders from `compose.copy.yaml`; the checks below see
     // only `compose.yaml`, so what they approve would not be what runs.
     if dir.join(crate::stackcopy::COPY_YAML).is_file() {
@@ -361,6 +374,20 @@ pub async fn stack_edit_submit(
             Err(e) => return again(e),
         };
         if let Err(e) = crate::adopt::lint_adoption(&model) {
+            return again(e);
+        }
+        // Folders the stack already has stay; a new one must not be a system folder.
+        let after = match crate::hostfolders::reached(&data_dir, &compose, &text).await {
+            Ok(f) => f,
+            Err(e) => return again(e),
+        };
+        let before = crate::hostfolders::reached(&data_dir, &old_compose, &old_env_text)
+            .await
+            .unwrap_or_default();
+        if let Some(e) = after
+            .difference(&before)
+            .find_map(|f| crate::hostfolders::refusal(f, &data_dir))
+        {
             return again(e);
         }
         ports = crate::stack::published_ports(&model);

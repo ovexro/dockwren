@@ -19,6 +19,7 @@ mod docker;
 mod doctor;
 mod drift;
 mod hostdetail;
+mod hostfolders;
 mod hostupdates;
 mod install;
 mod instlock;

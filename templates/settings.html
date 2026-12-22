@@ -16,6 +16,7 @@
   {% endfor %}
   </details>
 {% endfor %}
+{% if confirm %}{% include "folder_confirm.html" %}{% endif %}
     <button class="primary" type="submit">Save and restart</button>
     <button type="button" data-clear="install">Close</button>
   </form>

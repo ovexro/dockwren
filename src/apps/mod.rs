@@ -39,6 +39,31 @@ pub use restore_ui::*;
 pub use stacks::*;
 use views::*;
 
+/// The password (and code) typed to choose a server folder. Nothing typed is not counted as a
+/// wrong attempt.
+pub(super) async fn folder_confirmed(
+    apps: &Apps,
+    headers: &axum::http::HeaderMap,
+    values: &HashMap<String, String>,
+) -> bool {
+    let get = |k: &str| values.get(k).cloned().unwrap_or_default();
+    let password = get("panel_password");
+    match &apps.auth {
+        Some(auth) if !password.is_empty() => {
+            auth.reauth(headers, password, &get("panel_code")).await
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn needs_password(folders: &[&PathBuf]) -> String {
+    let list: Vec<String> = folders.iter().map(|f| f.display().to_string()).collect();
+    format!(
+        "Giving an app the server folder {} needs your panel password (and code, with two-factor on).",
+        list.join(", ")
+    )
+}
+
 /// How many finished jobs are kept in memory.
 const KEEP_JOBS: usize = 20;
 

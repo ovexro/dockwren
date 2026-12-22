@@ -100,7 +100,50 @@ pub async fn new_form(
     Path(id): Path<String>,
 ) -> Result<Html<String>, StatusCode> {
     let t = apps.template(&id).ok_or(StatusCode::NOT_FOUND)?;
-    Ok(render(form_view(t, &HashMap::new(), None)))
+    Ok(render(with_confirm(
+        &apps,
+        t,
+        form_view(t, &HashMap::new(), None),
+    )))
+}
+
+/// Two-factor status for the password fields of a form with a server folder.
+fn with_confirm(apps: &Apps, t: &AppTemplate, mut page: FormPage) -> FormPage {
+    page.confirm = t
+        .manifest
+        .fields
+        .iter()
+        .any(|f| crate::template::is_folder_var(&t.compose, &f.key));
+    page.two_factor = apps.auth.as_ref().is_some_and(|a| a.two_factor_enabled());
+    page
+}
+
+/// Folders the values would hand to the containers: never a system folder, and any other than
+/// the suggested one takes the password. Invalid values are left for the install to report.
+async fn check_folders(
+    apps: &Apps,
+    headers: &HeaderMap,
+    t: &AppTemplate,
+    values: &HashMap<String, String>,
+) -> Result<(), String> {
+    let claimed = runner::claimed_ports(&apps.root);
+    let Ok(r) = install::resolve(t, values, &claimed, &install::port_is_free) else {
+        return Ok(());
+    };
+    let data = apps.root.parent().unwrap_or(&apps.root);
+    let folders = crate::hostfolders::of_template(data, t, &install::render_env(&r.env)).await?;
+    if let Some(e) = folders
+        .iter()
+        .find_map(|f| crate::hostfolders::refusal(f, data))
+    {
+        return Err(e);
+    }
+    let chosen = crate::hostfolders::chosen(t, &folders);
+    if chosen.is_empty() || folder_confirmed(apps, headers, values).await {
+        Ok(())
+    } else {
+        Err(needs_password(&chosen))
+    }
 }
 
 pub async fn install_submit(
@@ -114,6 +157,14 @@ pub async fn install_submit(
     }
     let t = apps.template(&id).ok_or(StatusCode::NOT_FOUND)?;
 
+    if let Err(e) = check_folders(&apps, &headers, t, &values).await {
+        return Ok(render(with_confirm(
+            &apps,
+            t,
+            form_view(t, &values, Some(e)),
+        )));
+    }
+
     let prepared = {
         let _guard = apps.lock.lock().await;
         let claimed = runner::claimed_ports(&apps.root);
@@ -123,7 +174,13 @@ pub async fn install_submit(
     };
     let (resolved, inst) = match prepared {
         Ok(ok) => ok,
-        Err(e) => return Ok(render(form_view(t, &values, Some(e)))),
+        Err(e) => {
+            return Ok(render(with_confirm(
+                &apps,
+                t,
+                form_view(t, &values, Some(e)),
+            )));
+        }
     };
 
     crate::audit::record("app.install", &format!("{} ({})", inst.name, id));

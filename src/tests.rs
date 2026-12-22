@@ -1356,6 +1356,123 @@ async fn changes_that_outlive_a_session_need_the_password() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A server folder typed into an app's form: system folders never, others only with the password.
+/// Nothing may be written when the answer is no.
+#[tokio::test]
+async fn a_server_folder_needs_the_password_and_is_never_a_system_one() {
+    let dir = std::env::temp_dir().join(format!("dockwren-folders-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("apps")).unwrap();
+    let auth: SharedAuth =
+        Arc::new(auth::Auth::new(&auth::hash_password(PASSWORD), false).unwrap());
+    let apps =
+        apps::Apps::new(template::catalog(None).unwrap(), dir.join("apps")).with_auth(auth.clone());
+    let app = app(
+        auth,
+        DockerClient::connect().unwrap(),
+        apps,
+        metrics::Shared::default(),
+        Arc::new(std::sync::Mutex::new(notify::Store::memory())),
+        Arc::new(terminal::Switch::new(false, None)),
+        Arc::new(osupdate::Control::new(None)),
+        Arc::new(selfupdate::Control::new(&std::env::temp_dir())),
+    );
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let install = |fields: String| {
+        let req = Request::post("/apps/audiobookshelf/install")
+            .header(header::COOKIE, cookie.clone())
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(format!("INSTANCE_NAME=books&{fields}")))
+            .unwrap();
+        let app = app.clone();
+        async move { body_of(app.oneshot(req).await.unwrap()).await }
+    };
+    for system in ["/etc", "/root/.ssh", "/var", "/var/lib/docker"] {
+        // Not even with the password.
+        let out = install(format!("PODCASTS_PATH={system}&panel_password={PASSWORD}")).await;
+        assert!(out.contains("cannot be given to an app"), "{system}: {out}");
+    }
+    let out = install("PODCASTS_PATH=/srv/elsewhere".into()).await;
+    assert!(out.contains("needs your panel password"), "{out}");
+    let out = install("PODCASTS_PATH=/srv/elsewhere&panel_password=nope".into()).await;
+    assert!(out.contains("needs your panel password"), "{out}");
+    assert!(!dir.join("apps/books").exists());
+    let form = Request::get("/apps/audiobookshelf/new")
+        .header(header::COOKIE, cookie.clone())
+        .body(Body::empty())
+        .unwrap();
+    let form = body_of(app.clone().oneshot(form).await.unwrap()).await;
+    assert!(form.contains("name=\"panel_password\""), "{form}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// An install resolves the template before it writes anything: every bundled app must get through
+/// that with its suggested values, and reach no server folder but its suggestions.
+#[tokio::test]
+async fn every_bundled_template_resolves_before_install() {
+    let data = std::env::temp_dir().join(format!("dockwren-resolve-{}", std::process::id()));
+    std::fs::create_dir_all(&data).unwrap();
+    let mut failed = Vec::new();
+    for t in template::catalog(None).unwrap() {
+        let input: std::collections::HashMap<String, String> = t
+            .manifest
+            .fields
+            .iter()
+            .filter(|f| f.required && f.default.is_none())
+            .map(|f| {
+                let value = match f.kind {
+                    template::FieldType::Email => "admin@example.com",
+                    template::FieldType::Url => "https://app.example.com",
+                    template::FieldType::Password => "Long-enough-password-1234",
+                    _ => "example",
+                };
+                (f.key.clone(), value.to_string())
+            })
+            // The box for apps that open ports to the network.
+            .chain([("LAN_OK".to_string(), "on".to_string())])
+            .collect();
+        let r = match install::resolve(&t, &input, &Default::default(), &|_| true) {
+            Ok(r) => r,
+            Err(e) => {
+                failed.push(format!("{}: {e}", t.manifest.app.id));
+                continue;
+            }
+        };
+        match hostfolders::of_template(&data, &t, &install::render_env(&r.env)).await {
+            Ok(folders) if hostfolders::chosen(&t, &folders).is_empty() => {}
+            Ok(folders) => failed.push(format!("{}: {folders:?}", t.manifest.app.id)),
+            Err(e) => failed.push(format!("{}: {e}", t.manifest.app.id)),
+        }
+    }
+    std::fs::remove_dir_all(&data).unwrap();
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Every bundled template's suggested folders must themselves be allowed.
+#[test]
+fn suggested_folders_of_bundled_templates_are_allowed() {
+    let data = std::path::Path::new("/var/lib/dockwren");
+    let mut seen = 0;
+    for t in template::catalog(None).unwrap() {
+        for f in &t.manifest.fields {
+            if template::is_folder_var(&t.compose, &f.key) {
+                let d = f
+                    .default
+                    .as_deref()
+                    .expect("a folder setting has a suggestion");
+                assert_eq!(
+                    hostfolders::refusal(std::path::Path::new(d), data),
+                    None,
+                    "{}",
+                    t.manifest.app.id
+                );
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen >= 7, "only {seen} folder settings found");
+}
+
 #[tokio::test]
 async fn config_export_asks_for_a_code_only_when_two_factor_is_on() {
     let dir = std::env::temp_dir().join(format!("dockwren-cfg2fa-{}", std::process::id()));

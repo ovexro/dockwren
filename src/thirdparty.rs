@@ -254,19 +254,12 @@ async fn model_gate(data: &Path, t: &Template) -> Result<(), String> {
         .collect();
     // A variable that starts a volume item is a host folder the user types in; anything
     // else gets "1" (valid as a port, a number or a tag).
-    let is_folder = |n: &str| {
-        compose.lines().any(|l| {
-            let l = l.trim().trim_start_matches("- ").trim_matches(['"', '\'']);
-            l.strip_prefix(&format!("${{{n}"))
-                .is_some_and(|r| r.contains(':'))
-        })
-    };
     let env: String = names
         .iter()
         .map(|n| {
             format!(
                 "{n}={}\n",
-                if is_folder(n) {
+                if template::is_folder_var(compose, n) {
                     "/srv/placeholder"
                 } else {
                     "1"

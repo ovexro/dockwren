@@ -1,0 +1,4 @@
+  <p><label>Panel password
+    <input type="password" name="panel_password" autocomplete="current-password"></label>
+  {% if two_factor %}<label>Code <input name="panel_code" autocomplete="one-time-code"></label>{% endif %}
+  <small>Needed only when you give the app a folder on this server other than the suggested one.</small></p>

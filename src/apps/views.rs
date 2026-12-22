@@ -94,6 +94,9 @@ pub(super) struct FormPage {
     pub(super) lan_ports: Vec<String>,
     pub(super) fields: Vec<FieldView>,
     pub(super) error: Option<String>,
+    /// A setting is a server folder: the form offers the password fields.
+    pub(super) confirm: bool,
+    pub(super) two_factor: bool,
 }
 
 #[derive(Template)]
@@ -291,6 +294,8 @@ pub(super) fn form_view(
         fields,
         groups,
         error,
+        confirm: false,
+        two_factor: false,
     }
 }
 

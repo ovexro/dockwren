@@ -15,7 +15,9 @@
   {% if adopted %}<p><small>This stack was adopted: the file and <code>.env</code> are the copies Dockwren keeps, and the containers keep their original Compose project. Data stays in named volumes or plain host folders (no system folders).</small></p>
   {% endif %}<p><label>Environment (optional)
   <textarea name="env" rows="4" spellcheck="false" placeholder="KEY=value, one per line" class="wide">{{ env }}</textarea></label></p>
-  <button class="primary" type="submit">Check, back up and apply</button>
+  {% if adopted %}<p><label>Panel password, to confirm <input type="password" name="panel_password" required autocomplete="current-password"></label>
+  {% if two_factor %}<label>Code <input name="panel_code" required autocomplete="one-time-code"></label>{% endif %}</p>
+  {% endif %}<button class="primary" type="submit">Check, back up and apply</button>
   <button type="button" data-clear="install">Close</button>
   </form>
   {% if !versions.is_empty() %}<details><summary>Earlier versions ({{ versions.len() }})</summary>

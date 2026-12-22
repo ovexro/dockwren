@@ -313,6 +313,14 @@ pub(super) async fn cli_install(cfg: &config::Config, args: &[String]) -> Result
     let claimed = runner::claimed_ports(&root);
     let resolved = install::resolve(t, &input, &claimed, &install::port_is_free)?;
     install::check_lan_ports(t)?;
+    let env = install::render_env(&resolved.env);
+    let folders = crate::hostfolders::of_template(&cfg.data_dir, t, &env).await?;
+    if let Some(e) = folders
+        .iter()
+        .find_map(|f| crate::hostfolders::refusal(f, &cfg.data_dir))
+    {
+        return Err(e);
+    }
     let inst = runner::prepare(&root, t, &resolved.env)?;
     println!("instance {} prepared in {}", inst.name, inst.dir.display());
     runner::bring_up(&inst, &mut |step| println!("  {step}"))

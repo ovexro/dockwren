@@ -43,6 +43,15 @@ when two-factor is on), so a stolen session cannot lock the admin out or have la
 app's passwords, sent elsewhere. The web terminal, OS updates, the panel's self-update, showing an app's
 passwords and the config export ask the same.
 
+## Server folders
+
+Some apps are pointed at a folder of the server (music, films, books, files to sync). The panel never
+gives an app a system folder (`/etc`, `/root`, `/usr`, Docker's or Dockwren's own data and the like, a
+folder that contains one, a hidden folder or a whole home folder), and choosing any folder other than
+the suggested one asks for the password. Changing an adopted stack asks for it too, and it cannot gain
+a system folder that way. An update of a third-party template cannot add a folder. On the command line
+(`dockwren install`) no password is asked and system folders are still refused.
+
 ## Updating the panel from Settings
 
 Off until you run `sudo dockwren self-update` once (or install with the current `install.sh`), which

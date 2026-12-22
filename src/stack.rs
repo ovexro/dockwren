@@ -431,6 +431,16 @@ pub async fn resolve_raw(
     if env_text.len() > MAX_COMPOSE_BYTES {
         return Err("the environment is larger than 64 KiB".into());
     }
+    resolve_trusted(data_dir, compose, env_text).await
+}
+
+/// [`resolve_raw`] without its limits on the text, for a file the server's admin provides (a
+/// bundled or local template) or one that already passed them (the panel's own copy).
+pub async fn resolve_trusted(
+    data_dir: &Path,
+    compose: &str,
+    env_text: &str,
+) -> Result<(Value, PathBuf), String> {
     let dir = data_dir.join(format!("stack-check-{}", crate::auth::generate_password()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let result = resolve_in(&dir, data_dir, compose, env_text).await;

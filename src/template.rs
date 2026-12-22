@@ -664,6 +664,16 @@ pub fn catalog(extra_dir: Option<&Path>) -> Result<Vec<Template>, String> {
     Ok(all)
 }
 
+/// Does `compose` start a volume item with `${name...}`, i.e. is the setting a folder on the
+/// server? Only for showing the password field; what is enforced is Docker's resolved model.
+pub(crate) fn is_folder_var(compose: &str, name: &str) -> bool {
+    compose.lines().any(|l| {
+        let l = l.trim().trim_start_matches("- ").trim_matches(['"', '\'']);
+        l.strip_prefix(&format!("${{{name}"))
+            .is_some_and(|r| r.contains(':'))
+    })
+}
+
 /// All `${NAME}` references in `text`.
 pub(crate) fn var_refs(text: &str) -> Vec<&str> {
     let mut out = Vec::new();

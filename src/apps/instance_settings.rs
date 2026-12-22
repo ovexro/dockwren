@@ -18,6 +18,8 @@ pub(super) struct SettingsPage {
     pub(super) needs_update: bool,
     pub(super) mail_test: Option<MailTestView>,
     pub(super) error: Option<String>,
+    pub(super) confirm: bool,
+    pub(super) two_factor: bool,
 }
 
 pub(super) struct MailTestView {
@@ -111,7 +113,14 @@ pub(super) fn settings_view(
             ready: env.get(&m.requires).is_some_and(|v| !v.is_empty()),
             to: env.get("ADMIN_EMAIL").cloned().unwrap_or_default(),
         });
+    let confirm = t
+        .manifest
+        .fields
+        .iter()
+        .any(|f| f.editable && crate::template::is_folder_var(&compose, &f.key));
     Ok(SettingsPage {
+        confirm,
+        two_factor: apps.auth.as_ref().is_some_and(|a| a.two_factor_enabled()),
         instance: name.to_string(),
         fields,
         groups,
@@ -169,6 +178,34 @@ pub async fn settings_submit(
             Some(&values),
             Some("Nothing changed.".into()),
         )?));
+    }
+    // A folder the app does not have yet: never a system one, and any other than the suggested
+    // one takes the password.
+    let data = apps.root.parent().unwrap_or(&apps.root);
+    let compose = std::fs::read_to_string(dir.join("compose.yaml"))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let reached = async {
+        let env = crate::install::render_env(&new);
+        let after = crate::hostfolders::reached(data, &compose, &env).await?;
+        let env = crate::install::render_env(&old);
+        let before = crate::hostfolders::reached(data, &compose, &env).await?;
+        Ok::<_, String>(after.difference(&before).cloned().collect())
+    }
+    .await;
+    let refused = |e: String| Ok(render(settings_view(&apps, &name, Some(&values), Some(e))?));
+    let added: std::collections::BTreeSet<std::path::PathBuf> = match reached {
+        Ok(a) => a,
+        Err(e) => return refused(e),
+    };
+    if let Some(e) = added
+        .iter()
+        .find_map(|f| crate::hostfolders::refusal(f, data))
+    {
+        return refused(e);
+    }
+    let chosen = crate::hostfolders::chosen(t, &added);
+    if !chosen.is_empty() && !folder_confirmed(&apps, &headers, &values).await {
+        return refused(needs_password(&chosen));
     }
     let job_id = new_job(&apps, &name, "Applying settings to")?;
     crate::audit::record("app.settings", &format!("{name}: {}", changed.join(", ")));

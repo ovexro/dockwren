@@ -194,6 +194,24 @@ pub async fn update(
     let old_override = read_opt(&inst.dir.join("compose.override.yaml"))?;
     let new_override = runner::override_yaml(t);
 
+    // A third-party template's newer version must not reach server folders the app did not have:
+    // updates ask no password.
+    if t.source.is_some() {
+        let data = backups_root.parent().unwrap_or(backups_root);
+        let env =
+            std::fs::read_to_string(inst.dir.join(".env")).map_err(|e| format!(".env: {e}"))?;
+        let before = crate::hostfolders::reached(data, &old_compose, &env).await?;
+        let after = crate::hostfolders::of_template(data, t, &env)
+            .await
+            .map_err(|e| format!("the new version is refused, nothing was changed: {e}"))?;
+        if let Some(f) = after.difference(&before).next() {
+            return Err(format!(
+                "the new version wants the server folder {}, which this app does not use; nothing was changed. To accept it, delete the app and install it again",
+                f.display()
+            ));
+        }
+    }
+
     let changes = plan(&old_compose, &t.compose, &t.manifest.update.pinned_major)?;
     for c in &changes {
         log(&format!("{}: {} -> {}", c.image, c.from, c.to));
@@ -293,6 +311,36 @@ pub async fn update_instance(
 
 #[cfg(test)]
 mod tests {
+    /// Updates ask no password, so a third-party template's newer version may not reach a server
+    /// folder the app does not have. Needs only `docker compose config`.
+    #[tokio::test]
+    async fn a_third_party_update_cannot_add_a_server_folder() {
+        let data = std::env::temp_dir().join(format!("dockwren-upd3p-{}", std::process::id()));
+        let inst = Instance {
+            name: "x".into(),
+            dir: data.join("instances/x"),
+        };
+        std::fs::create_dir_all(&inst.dir).unwrap();
+        let old = "services:\n  web:\n    image: nginx:1.0\n";
+        std::fs::write(inst.dir.join("compose.yaml"), old).unwrap();
+        std::fs::write(inst.dir.join(".env"), "").unwrap();
+        let mut t = crate::template::catalog(None).unwrap().remove(0);
+        t.source = Some("https://example.test/t@abc".into());
+        t.manifest.update.pre_update.clear();
+        t.manifest.lan_ports.clear();
+        t.compose =
+            "services:\n  web:\n    image: nginx:1.1\n    volumes:\n      - /srv/surprise:/x\n"
+                .into();
+        let err = update(&data.join("backups"), &t, &inst, 1, &mut |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.contains("/srv/surprise"), "{err}");
+        assert!(err.contains("nothing was changed"), "{err}");
+        let kept = std::fs::read_to_string(inst.dir.join("compose.yaml")).unwrap();
+        assert_eq!(kept, old);
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
     use super::*;
 
     const OLD: &str = "services:\n  db:\n    image: postgres:16-alpine\n  app:\n    image: \"gitea/gitea:28.3.0\"\n  x:\n    image: nginx\n";
