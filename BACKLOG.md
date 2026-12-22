@@ -4,7 +4,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Outside security review: brief `docs/SECURITY-REVIEW.md` ready, needs a reviewer; then Docker socket proxy (later). Verified open 2026-12-22
+- Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL: vikunja/kimai, SITE_OWNER: firefly-iii). Waiting for upstream release notes: grafana 13.4.1, dashy 4.10.10 (on Docker Hub 2026-12-22); n8n 3.8.0 is a prerelease.
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
@@ -14,6 +14,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - awesome-selfhosted NOT before 2027-03-13; their rules ban agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce only after asking.
 
 ## Decisions (do not re-propose)
+- Outside security review: DROPPED by the user (2026-12-22); audits stay internal. `docs/SECURITY-REVIEW.md` stays for anyone who wants to look.
 - UX left on purpose (2026-12-21): long Resources page (tabs only if the user asks); third-party templates without `category` show only under All.
 - Password again only for what outlasts a session or reaches the server's files (user, 2026-12-22): 2FA on, passkey add, off-host target, a server folder other than the suggested one, editing an adopted stack. NOT for notification channels, Cloudflare connect, installs or deletes.
 - Phone bottom bar keeps short names (user, 2026-12-22): the full ones do not fit at 390 px (measured).
