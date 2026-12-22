@@ -121,8 +121,13 @@ fn collect(instances_root: &Path) -> Result<Bundle, String> {
             }
         }
     }
-    let entries = std::fs::read_dir(instances_root).map_err(|e| format!("instances: {e}"))?;
-    for e in entries.flatten() {
+    // The directory appears with the first installed app.
+    let entries = match std::fs::read_dir(instances_root) {
+        Ok(d) => Some(d),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(format!("instances: {e}")),
+    };
+    for e in entries.into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         if !crate::runner::valid_name(&name) || !e.path().join("state.toml").is_file() {
             continue;
@@ -354,6 +359,14 @@ mod tests {
         );
         std::fs::remove_dir_all(a.parent().unwrap()).unwrap();
         std::fs::remove_dir_all(b.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_panel_without_apps_says_so_instead_of_an_io_error() {
+        let root = tmp("n").join("never-created");
+        let err = export_bytes(&root, "long enough passphrase", MIN_PASSPHRASE).unwrap_err();
+        assert_eq!(err, "no instances to export");
+        std::fs::remove_dir_all(root.parent().unwrap().parent().unwrap()).unwrap();
     }
 
     #[test]
