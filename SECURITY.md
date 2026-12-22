@@ -24,11 +24,17 @@ Permissions-Policy on every response, plus HSTS when it is reached over HTTPS th
 Dependencies are audited with `cargo audit` on every change and weekly.
 
 Sessions last 12 hours and are stored hashed (never the raw cookie). Settings → Security lists the live
-sessions with the client address as the proxy reports it (a hint, not proof: `Cf-Connecting-Ip` and
-`X-Forwarded-For` are believed only when the connection comes from this machine or a private network,
-where Caddy or `cloudflared` run; from any other address the real peer is shown, so a direct client
-cannot pass itself off as an address that is already known) and can end all but the current one;
-changing the password ends all of them.
+sessions with the client address as the proxy reports it (a hint, not proof) and can end all but the
+current one; changing the password ends all of them.
+
+The client address is the last entry of `X-Forwarded-For`, the one written by the proxy in front of the
+panel, and it is believed only when the connection comes from this machine or a private network, where
+such a proxy runs; from any other address the real peer is shown. `Cf-Connecting-Ip` is not used for
+it, because a proxy other than Cloudflare passes on whatever the client put there. Your own proxy must
+therefore set `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`);
+one that passes the client's header through untouched lets the client choose the address. With a
+second proxy or CDN in front of yours, have yours put the real client address last (nginx: the
+`real_ip` module), or that outer proxy's address is shown.
 
 Wrong passwords and codes are counted per address (an IPv6 address as its /64) and, from a signed-in
 session, per session: 5 in 5 minutes lock that address or session for 60 seconds, each next lock twice as

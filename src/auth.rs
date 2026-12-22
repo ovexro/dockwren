@@ -477,9 +477,9 @@ pub struct LoginForm {
 }
 
 /// Is a connection from this peer one a proxy of ours could make (Caddy or `cloudflared` on this
-/// machine or its Docker network)? Only then is `Cf-Connecting-Ip` / `X-Forwarded-For` believed:
-/// a client that reaches the panel directly could write anything in them, for instance an address
-/// already known, so that a sign-in from somewhere new raises no alert.
+/// machine or its Docker network)? Only then is `X-Forwarded-For` believed: a client that reaches
+/// the panel directly could write anything in it, for instance an address already known, so that a
+/// sign-in from somewhere new raises no alert.
 fn proxy_peer(ip: std::net::IpAddr) -> bool {
     match ip.to_canonical() {
         std::net::IpAddr::V4(a) => a.is_loopback() || a.is_private() || a.is_link_local(),
@@ -487,7 +487,10 @@ fn proxy_peer(ip: std::net::IpAddr) -> bool {
     }
 }
 
-/// What the proxy says the client's address is, when the peer may be a proxy.
+/// What the proxy says the client's address is, when the peer may be a proxy: the last entry of
+/// `X-Forwarded-For`, the one the proxy wrote itself. Everything before it, and `Cf-Connecting-Ip`,
+/// can be what the client sent: only Cloudflare overwrites that header, and Cloudflare also puts the
+/// address it saw at the end of `X-Forwarded-For`.
 fn proxy_claim<'a>(
     info: &Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: &'a header::HeaderMap,
@@ -496,9 +499,9 @@ fn proxy_claim<'a>(
     if !proxy_peer(peer) {
         return None;
     }
-    ["cf-connecting-ip", "x-forwarded-for"]
-        .iter()
-        .find_map(|h| headers.get(*h).and_then(|v| v.to_str().ok()))
+    let line = headers.get_all("x-forwarded-for").iter().next_back()?;
+    let last = line.to_str().ok()?.rsplit(',').next()?.trim();
+    (!last.is_empty()).then_some(last)
 }
 
 /// The peer address, plus the proxy's claim about the client when the peer is a proxy of ours.
@@ -657,7 +660,13 @@ mod tests {
         let v4 = |o: [u8; 4]| IpAddr::V4(Ipv4Addr::from(o));
         let v6 = |s: [u16; 8]| IpAddr::V6(Ipv6Addr::from(s));
         let mut h = header::HeaderMap::new();
-        h.insert("cf-connecting-ip", "203.0.113.7".parse().unwrap());
+        // What a client can forge comes first; the proxy's own entry is the last one.
+        h.insert("cf-connecting-ip", "203.0.113.66".parse().unwrap());
+        h.append("x-forwarded-for", "203.0.113.66".parse().unwrap());
+        h.append(
+            "x-forwarded-for",
+            "203.0.113.67, 203.0.113.7".parse().unwrap(),
+        );
         let proxies = [
             v4([127, 0, 0, 1]),
             v4([172, 18, 0, 4]),
@@ -687,6 +696,11 @@ mod tests {
         }
         // No peer address at all: the claim cannot be checked, so it is not used.
         assert_eq!(source(None, &h), "from unknown");
+        // A proxy that sets no X-Forwarded-For says nothing: `Cf-Connecting-Ip` is not enough.
+        h.remove("x-forwarded-for");
+        let local = v4([127, 0, 0, 1]);
+        assert_eq!(source(conn(local), &h), "from 127.0.0.1");
+        assert_eq!(client_hint(&conn(local), &h), "127.0.0.1");
     }
 
     #[test]
