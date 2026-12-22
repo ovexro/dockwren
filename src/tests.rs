@@ -1186,6 +1186,39 @@ async fn offsite_form_validates_and_turns_off_without_docker() {
 }
 
 #[tokio::test]
+async fn config_export_asks_for_a_code_only_when_two_factor_is_on() {
+    let dir = std::env::temp_dir().join(format!("dockwren-cfg2fa-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    auth::load_or_create(&dir).unwrap();
+    std::fs::write(dir.join("admin.hash"), auth::hash_password(PASSWORD)).unwrap();
+    let app = app(
+        Arc::new(auth::Auth::open(&dir, false).unwrap()),
+        DockerClient::connect().unwrap(),
+        apps::Apps::new(template::catalog(None).unwrap(), dir.join("apps")),
+        metrics::Shared::default(),
+        Arc::new(std::sync::Mutex::new(notify::Store::memory())),
+        Arc::new(terminal::Switch::new(false, None)),
+        Arc::new(osupdate::Control::new(None)),
+        Arc::new(selfupdate::Control::new(&std::env::temp_dir())),
+    );
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let tab = || {
+        let req = Request::get("/settings/tab/backups")
+            .header(header::COOKIE, cookie.clone())
+            .body(Body::empty())
+            .unwrap();
+        app.clone().oneshot(req)
+    };
+    let off = body_of(tab().await.unwrap()).await;
+    assert!(off.contains("/settings/config-export"));
+    assert!(!off.contains("name=\"code\""), "{off}");
+    std::fs::write(dir.join("totp.secret"), totp::base32(&totp::new_secret())).unwrap();
+    let on = body_of(tab().await.unwrap()).await;
+    assert!(on.contains("name=\"code\""), "{on}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
 async fn config_export_download_needs_the_password_and_a_long_passphrase() {
     let root = std::env::temp_dir().join(format!("dockwren-cfgdl-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

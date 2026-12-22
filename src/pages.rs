@@ -15,6 +15,8 @@ pub(super) struct PageTemplate {
     tab_label: &'static str,
     /// Ready-made HTML for pages that are not a plain list (the vulnerability report).
     extra: String,
+    /// Whether re-asking the password also needs a code (Config export).
+    two_factor: bool,
 }
 
 #[derive(Template)]
@@ -57,6 +59,10 @@ pub(super) fn page(active: &'static str) -> Html<String> {
 }
 
 pub(super) fn page_tab(active: &'static str, tab: &'static str) -> Html<String> {
+    shell(active, tab, false)
+}
+
+fn shell(active: &'static str, tab: &'static str, two_factor: bool) -> Html<String> {
     let title = NAV
         .iter()
         .find(|n| n.1 == active)
@@ -74,6 +80,7 @@ pub(super) fn page_tab(active: &'static str, tab: &'static str) -> Html<String> 
             .find(|t| t.0 == tab)
             .map_or("", |t| t.1),
         extra: String::new(),
+        two_factor,
     };
     Html(page.render().expect("page template renders"))
 }
@@ -167,6 +174,7 @@ pub(super) async fn vulns_page(Path(name): Path<String>) -> Response {
         tab: "vulns",
         tab_label: "",
         extra: body,
+        two_factor: false,
     };
     Html(page.render().expect("page template renders")).into_response()
 }
@@ -186,9 +194,12 @@ pub(super) async fn settings_page() -> Html<String> {
     page_tab("settings", SETTINGS_TABS[0].0)
 }
 /// `GET /settings/tab/{tab}`: one tab of Settings; every tab has its own URL.
-pub(super) async fn settings_tab(Path(tab): Path<String>) -> Response {
+pub(super) async fn settings_tab(
+    State(state): State<AppState>,
+    Path(tab): Path<String>,
+) -> Response {
     match SETTINGS_TABS.iter().find(|t| t.0 == tab) {
-        Some(t) => page_tab("settings", t.0).into_response(),
+        Some(t) => shell("settings", t.0, state.auth.two_factor_enabled()).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }

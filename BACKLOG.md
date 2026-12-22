@@ -6,7 +6,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 - Hardening: outside independent review; Docker socket proxy (later). Internal audit done (passes 1-12, v0.1.153-158). (2026-12-20)
 - Reshoot the Overview screenshots before the next release: they show the 12 h clock ("11:38 PM") of v0.1.173; main has the 24 h fix. (2026-12-21)
-- UX leftovers, left on purpose (2026-12-21): phone bottom bar uses short names (7 tabs do not fit at 390 px); Config export always shows "2FA code (if on)" (page.html is static); Resources page is 2263 px (tabs only if the user finds it long); third-party templates without `category` show only under All.
+- UX leftovers, left on purpose (2026-12-21): phone bottom bar uses short names (7 tabs do not fit at 390 px); Resources page is 2263 px (tabs only if the user finds it long); third-party templates without `category` show only under All.
 - After any UI change: `~/work/tools/dockwren_style_audit.py` (`.panel h3` divider margin is intentional); button rule: one-row field+button inline, else Save below; tab shots `dockwren_tabshots.py`.
 - Same-tag rebuilds: `image-updates.py --digests` shows them (wordpress 7.2.0, cli-3.0.1 retested OK 2026-12-21); repeat for the next one.
 - xterm.js is a patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop the patch when upstream ships its own fix (xtermjs/xterm.js issue 4445, PR 6417). (2026-12-20)
