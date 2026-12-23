@@ -728,6 +728,8 @@ async fn main() {
             }
         });
     }
+    // Resumes apps a killed or restarted backup left paused.
+    backup::spawn_resume_checker(apps.root.clone());
     vulnscan::spawn_checker(apps.clone(), notify.clone(), cfg.data_dir.clone());
     backupwatch::spawn_checker(notify.clone());
     smart::spawn_checker(notify.clone(), cfg.data_dir.clone());

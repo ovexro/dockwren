@@ -15,12 +15,15 @@ use crate::runner::{self, Instance};
 use crate::template::Template;
 
 mod cleanup;
+mod pause;
 mod restore;
 mod snapshot;
 mod verify;
 mod volumes;
 
 pub use cleanup::*;
+pub use pause::spawn_resume_checker;
+use pause::while_paused;
 pub use restore::*;
 pub use snapshot::*;
 pub use verify::*;

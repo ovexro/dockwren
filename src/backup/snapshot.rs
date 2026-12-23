@@ -136,7 +136,6 @@ pub async fn snapshot_with(
         ));
     }
     if !paths.is_empty() {
-        log("archiving files");
         let image = helper_image(inst).await?;
         let dir =
             std::fs::canonicalize(&inst.dir).map_err(|e| format!("{}: {e}", inst.dir.display()))?;
@@ -154,28 +153,32 @@ pub async fn snapshot_with(
         {
             cmd.env("DOCKER_CONFIG", data.join("docker-config"));
         }
-        let out = cmd
-            .args([
-                "run",
-                "--rm",
-                "--network",
-                "none",
-                "--user",
-                "0",
-                "--entrypoint",
-                "tar",
-            ])
-            .args(HELPER_LIMITS)
-            .args(data_mounts(&dir, &paths, "/src", true))
-            .args(["-w", "/src", &image, "--numeric-owner", "-czf", "-", "--"])
-            .args(&paths)
-            .stdout(std::process::Stdio::from(archive))
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("cannot run docker: {e}"))?
-            .wait_with_output()
-            .await
-            .map_err(|e| format!("docker: {e}"))?;
+        cmd.args([
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--user",
+            "0",
+            "--entrypoint",
+            "tar",
+        ])
+        .args(HELPER_LIMITS)
+        .args(data_mounts(&dir, &paths, "/src", true))
+        .args(["-w", "/src", &image, "--numeric-owner", "-czf", "-", "--"])
+        .args(&paths)
+        .stdout(std::process::Stdio::from(archive))
+        .stderr(std::process::Stdio::piped());
+        // The image was found above, so the app is paused only for the copy itself.
+        log("archiving files");
+        let out = while_paused(inst, log, async {
+            cmd.spawn()
+                .map_err(|e| format!("cannot run docker: {e}"))?
+                .wait_with_output()
+                .await
+                .map_err(|e| format!("docker: {e}"))
+        })
+        .await??;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);
             let tail: Vec<&str> = err.lines().take(5).collect();

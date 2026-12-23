@@ -5,10 +5,9 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 - Backup audit suspects (61 templates swept 2026-12-23; settle with marker restores, keep the sweep as a script): wikijs anonymous volumes content/repo, stirling /pipeline + /customFiles, seafile folders, firefly oauth keys after recreate, kimai /opt/kimai/var, jellyfin DataProtection keys. Verified open 2026-12-23
-- DEFECT: live SQLite is tarred with BusyBox tar: backup says success with a corrupt DB under writes (memos 8/8 at one write per 0.02 s, 0/8 at 0.3 s; GNU tar fails instead). ~38 templates. Fix in Decisions. Verified open 2026-12-23
 - Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
-- Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL: vikunja/kimai, SITE_OWNER: firefly-iii). Pending bumps (2026-12-23, after v0.1.177; security notes first): navidrome 0.66.0, grafana 13.4.1, joplin 3.8.1, linkwarden 2.18.0, ntfy 2.39.0; also changedetection, dashy, metabase, n8n 3.8.1, tandoor. Verified open 2026-12-23
+- Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. Pending bumps (after v0.1.178, no security notes): changedetection, dashy, metabase, n8n 3.8.1, tandoor. Verified open 2026-12-23
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
 - `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama): drop when askama moves off it. Big files: `install.rs`, `template.rs`. Verified open 2026-12-22
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on.
@@ -16,7 +15,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - awesome-selfhosted NOT before 2027-03-13; their rules ban agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce only after asking.
 
 ## Decisions (do not re-propose)
-- SQLite-safe backups (user, 2026-12-23): `docker pause` the app while its files are archived (dumps first, unpause on every path), not `compose stop`; still to be tested.
+- Backups pause the app (`docker pause`, not `compose stop`) and wait for its health check afterwards (user, 2026-12-23, v0.1.178). Adopted stacks keep stop/start. Live proof: `~/work/tools/dockwren_sqlite_backup_test.py` (test VPS).
 - Outside security review: DROPPED by the user (2026-12-22); audits stay internal. `docs/SECURITY-REVIEW.md` stays for anyone who wants to look.
 - UX left on purpose (2026-12-21): long Resources page (tabs only if the user asks); third-party templates without `category` show only under All.
 - Password again only for what outlasts a session or reaches the server's files (user, 2026-12-22): 2FA on, passkey add, off-host target, a server folder other than the suggested one, editing an adopted stack. NOT for notification channels, Cloudflare connect, installs or deletes.

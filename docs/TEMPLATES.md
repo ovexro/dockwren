@@ -135,6 +135,7 @@ if it matters.
 
 **`[backup]`**
 - `paths`: directories under the instance dir, archived as root. May be empty if you only use dumps.
+  The app's containers are paused while they are archived.
 - `[[backup.dumps]]`: `service`, `run` (writes the dump to stdout), `restore` (reads it on stdin), and
   `output` (plain file name). Use dumps for databases; never archive a live database directory.
 

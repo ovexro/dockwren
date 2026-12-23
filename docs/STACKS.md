@@ -33,7 +33,7 @@ Rules that trip people up:
 
 ## What you get and what you do not
 
-- **Backups** cover `./data` of the stack. Data in named volumes is not included: use `./data/...` bind mounts for what you want backed up.
+- **Backups** cover `./data` of the stack. Data in named volumes is not included: use `./data/...` bind mounts for what you want backed up. The stack is paused while `./data` is copied, so its files are caught in one moment.
 - **Updates**: Dockwren does not update a pasted stack (it has no idea which tag is newer). Edit the
   image tag in the stack's `compose.yaml` and run `docker compose up -d` from its folder, or remove and re-add it.
 - The stack lives in `<data>/instances/<name>/`, like catalog apps, and shows as app `custom`.

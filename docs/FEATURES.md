@@ -23,6 +23,10 @@ Everything Dockwren does today, in detail. The short version is in the [README](
   (it does not exist yet) and says so.
 - Backups (files plus database dumps) and restore, from the UI or the CLI; a safety snapshot is
   taken before a restore (skipped when the data folder is already gone: there is nothing to keep).
+  While the files are copied the app is **paused** (its containers are frozen, not stopped), so a
+  database kept in a file, such as SQLite, is copied whole. It does not answer during that time: a
+  moment for a small app, longer the more data it holds. Database dumps are taken first, with the
+  app running. If the panel is interrupted mid-copy it resumes the app within a minute.
   Database dumps are loaded before the app starts. A data folder that is a symlink to another disk is
   not archived (the backup says so and keeps the databases only): back that disk up separately.
   An app whose images have no shell (a single static binary) is archived with a small `busybox`

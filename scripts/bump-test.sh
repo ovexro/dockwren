@@ -2,6 +2,7 @@
 # Template bump test: install a catalog app with the OLD binary (the installed one), then `dockwren update` it with the
 # NEW binary (target/debug/dockwren, which embeds the edited templates) and check it comes back healthy on the new image.
 #   scripts/bump-test.sh <app> [KEY=VALUE...]      e.g. scripts/bump-test.sh navidrome MUSIC_PATH=/tmp/x
+# A template that asks for ADMIN_EMAIL or SITE_OWNER gets admin@example.org unless one is passed.
 # Env: OLD_BIN (default /usr/local/bin/dockwren), NEW_BIN (default target/debug/dockwren, build it first),
 #      KEEP=1 leaves the test instance running (remove it later with `dockwren remove dockwren-test-<app>`).
 # Everything lives in its own DOCKWREN_DATA (a new dir under target/, left behind and printed as a LEFTOVER line at the end: remove it by that literal path, with sudo if it holds a database folder) and
@@ -31,6 +32,12 @@ case " $* " in *" WEB_PORT="*) ;; *) set -- "WEB_PORT=$((18000 + RANDOM % 2000))
 if grep -q 'key = "SSH_PORT"' "apps/$app/manifest.toml"; then
   case " $* " in *" SSH_PORT="*) ;; *) set -- "SSH_PORT=$((20000 + RANDOM % 2000))" "$@" ;; esac
 fi
+# A required e-mail field has no default, so the install would stop at "Admin e-mail: required".
+for key in ADMIN_EMAIL SITE_OWNER; do
+  if grep -q "key = \"$key\"" "apps/$app/manifest.toml"; then
+    case " $* " in *" $key="*) ;; *) set -- "$key=admin@example.org" "$@" ;; esac
+  fi
+done
 timeout 900 "$old" install "$app" "INSTANCE_NAME=$inst" "$@" 2>&1 | sed -E 's/(\(shown once\):).*/\1 (hidden)/' | tail -12
 img_before=$(images)
 [ -n "$img_before" ] || fail "no container after the old install"
