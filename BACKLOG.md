@@ -4,6 +4,10 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
+- DEFECT, urgent (2026-12-23): n8n runs as root, so it writes to /root/.n8n, not the mounted ./data: nothing is backed up and a container recreate loses all workflows (since fa5a19d). Fix must copy the data out of the old container first. Verified open 2026-12-23
+- Audit suspects to settle: wikijs anonymous volumes content/repo, stirling /pipeline + /customFiles, seafile folders, firefly oauth keys after recreate, kimai /opt/kimai/var, jellyfin DataProtection keys. Verified open 2026-12-23
+- DEFECT (2026-12-23, mechanism reproduced, not yet through the panel): backup tars live SQLite; with BusyBox tar (alpine app image as helper) 24/45 archives had a corrupt DB with exit 0; GNU tar fails the backup instead. Candidate fix: pause the app while archiving files (dumps first). Verified open 2026-12-23
+- Backup coverage audit of the 62 templates (user, 2026-12-23): compose mounts and image VOLUMEs checked; `docker diff` after install + marker restore on a test VPS still to do. Also check: are live SQLite files tarred consistently (no stop)? Verified open 2026-12-23
 - Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]` (ADMIN_EMAIL: vikunja/kimai, SITE_OWNER: firefly-iii). Waiting for upstream release notes: grafana 13.4.1, dashy 4.10.10 (on Docker Hub 2026-12-22); n8n 3.8.0 is a prerelease.
