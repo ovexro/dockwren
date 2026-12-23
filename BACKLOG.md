@@ -6,7 +6,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 - Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
-- Release v0.1.181: the Vikunja admin fix (11bb02c) is on main but in no release; say in the notes how to unlock an installed copy. Alone or with the pending bumps. Verified open 2026-12-23
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.181; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-23
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
 - `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama): drop when askama moves off it. Big files: `install.rs`, `template.rs`. Verified open 2026-12-22
