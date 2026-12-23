@@ -4,12 +4,11 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Release v0.1.179: the Stirling-PDF, Kimai and Wiki.js data folders are fixed on main, not released yet. Verified open 2026-12-23
 - Stirling-PDF: a new install keeps the default login admin / stirling (the note warns); generate the first password (`SECURITY_INITIALLOGIN_PASSWORD`, not tried yet). Verified open 2026-12-23
 - Backup audit, second pass: the sweep sees only what an app writes at first start. Stirling's My Files was found by uploading a file; do the same for other apps with uploads. Verified open 2026-12-23
 - Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
-- Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. Pending bumps (after v0.1.178, no security notes): changedetection, dashy, metabase, n8n 3.8.1, tandoor. Verified open 2026-12-23
+- Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. Pending bumps (after v0.1.179, no security notes): changedetection, dashy, metabase, n8n 3.8.1, tandoor. Verified open 2026-12-23
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
 - `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama): drop when askama moves off it. Big files: `install.rs`, `template.rs`. Verified open 2026-12-22
 - Passkeys: reauth prompts (Passwords, terminal, updates) still take a typed code; passkeys work only on the hostname they were added on.
