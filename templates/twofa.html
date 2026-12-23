@@ -11,7 +11,7 @@
   {% else if enabled %}
   <p>Signing in needs your password and a 6-digit code from your authenticator app (or a recovery code).</p>
   <form class="row" hx-post="/settings/2fa/disable" hx-target="#twofa" hx-swap="outerHTML" autocomplete="off">
-    <label>Current code, to turn it off <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+    <label>Current code, to turn it off <input name="code" inputmode="numeric" autocomplete="one-time-code" required data-reauth-code></label>
     <button type="submit">Turn off</button>
   </form>
   {% else if let Some(s) = setup %}
@@ -21,7 +21,7 @@
   <form class="row" hx-post="/settings/2fa/enable" hx-target="#twofa" hx-swap="outerHTML" autocomplete="off">
     <label>Then type the 6-digit code the app shows <input name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>
     <label>Password, to confirm <input type="password" name="password" required autocomplete="current-password"></label>
-    {% if needs_current %}<label>Recovery code <input name="current" autocomplete="off" required></label>{% endif %}
+    {% if needs_current %}<label>Recovery code <input name="current" autocomplete="off" required data-reauth-code></label>{% endif %}
     <button class="primary" type="submit">Turn on</button>
   </form>
   {% else %}

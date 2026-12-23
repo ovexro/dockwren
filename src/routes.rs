@@ -142,6 +142,14 @@ pub(super) fn app(
             "/settings/sessions/end-others",
             post(auth::sessions_end_others),
         )
+        .route(
+            "/reauth/passkey",
+            get(auth::reauth_factors).post(auth::reauth_options),
+        )
+        .route(
+            "/settings/recovery",
+            get(auth::recovery_show).post(auth::recovery_renew),
+        )
         .route("/settings/passkeys", get(auth::passkeys_show))
         .route("/settings/passkeys/options", post(auth::passkey_options))
         .route("/settings/passkeys/register", post(auth::passkey_register))

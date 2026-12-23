@@ -1,0 +1,16 @@
+{% if on %}
+<h3>Recovery codes</h3>
+{% if let Some(e) = error %}<p role="alert">{{ e }}</p>{% endif %}
+{% if !codes.is_empty() %}
+<p role="status"><strong>New recovery codes.</strong> Save them now; they are shown only once. The old ones no longer work.</p>
+<pre class="codes">{% for c in codes %}{{ c }}
+{% endfor %}</pre>
+{% else %}
+<p>{{ left }} of {{ total }} left. Each works once, in place of the code or passkey.</p>
+<form class="row" hx-post="/settings/recovery" hx-target="#recovery" hx-swap="innerHTML" autocomplete="off" hx-confirm="Make new recovery codes? The old ones stop working.">
+  <label>Password, to confirm <input type="password" name="password" required autocomplete="current-password"></label>
+  <label>Code <input name="code" autocomplete="one-time-code" required data-reauth-code></label>
+  <button type="submit">New recovery codes</button>
+</form>
+{% endif %}
+{% endif %}

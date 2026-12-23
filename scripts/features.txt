@@ -4,6 +4,8 @@ Telegram
 ntfy
 webhook
 passkey
+confirm with passkey
+recovery codes
 two-factor
 drift
 adopt

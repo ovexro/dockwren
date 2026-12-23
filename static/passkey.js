@@ -1,4 +1,5 @@
-// Passkey (WebAuthn) client: registration in Settings, sign-in on the login page.
+// Passkey (WebAuthn) client: registration in Settings, sign-in on the login page, and a passkey in
+// place of the typed code where an action asks to be confirmed.
 (() => {
   const enc = (buf) =>
     btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -47,6 +48,11 @@
       if (!res.ok) return say(msg, res.error);
       const box = document.getElementById('passkeys');
       box.outerHTML = res.html;
+      // Not an htmx swap: wire up the new block and refresh what depends on it.
+      htmx.process(document.getElementById('passkeys'));
+      asked = null;
+      decorate(document.getElementById('passkeys'));
+      htmx.trigger(document.body, 'recovery-changed');
     } catch (e) {
       say(msg, fail(e));
     } finally {
@@ -77,6 +83,104 @@
     }
   }
 
+  // ---------- confirmation prompts: input[data-reauth-code] ----------
+
+  let asked = null;
+  const factors = () =>
+    asked || (asked = fetch('/reauth/passkey').then((r) => r.json()).catch(() => ((asked = null), {})));
+
+  async function decorate(root) {
+    if (!root || !root.querySelectorAll) return;
+    const fields = [...root.querySelectorAll('input[data-reauth-code]:not([data-reauth-ready])')];
+    if (!fields.length) return;
+    fields.forEach((f) => f.setAttribute('data-reauth-ready', ''));
+    const can = await factors();
+    for (const field of fields) {
+      const label = field.parentElement;
+      // Without an authenticator app only a recovery code can be typed, and it has letters.
+      if (can.totp === false) {
+        field.removeAttribute('inputmode');
+        const text = label.firstChild;
+        if (text && text.nodeType === 3 && text.textContent.trim() === 'Code') text.textContent = 'Recovery code ';
+      }
+      if (!can.passkey || !window.PublicKeyCredential) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Confirm with passkey';
+      btn.setAttribute('data-pk-confirm', '');
+      const msg = document.createElement('small');
+      msg.setAttribute('role', 'status');
+      label.after(btn, msg);
+      btn.addEventListener('click', () => confirmWith(btn, field, msg));
+    }
+  }
+
+  async function confirmWith(btn, field, msg) {
+    const form = field.closest('form');
+    const password = form
+      ? form.elements[field.name === 'panel_code' ? 'panel_password' : 'password']
+      : document.querySelector('[data-pk-password]');
+    say(msg, '');
+    if (password && !password.value) {
+      password.focus();
+      return say(msg, 'Type your password first.');
+    }
+    if (form) {
+      // Everything else in the form must be filled; this field is what the passkey fills.
+      const required = field.required;
+      field.required = false;
+      const ok = form.reportValidity();
+      field.required = required;
+      if (!ok) return;
+    }
+    btn.disabled = true;
+    try {
+      const o = await post('/reauth/passkey', {});
+      if (o.ok === false) return say(msg, o.error);
+      const pk = o.publicKey;
+      pk.challenge = dec(pk.challenge);
+      pk.allowCredentials = pk.allowCredentials.map((c) => ({ ...c, id: dec(c.id) }));
+      const cred = await navigator.credentials.get({ publicKey: pk });
+      field.value = 'pk:' + JSON.stringify({
+        pending: o.pending,
+        id: enc(cred.rawId),
+        clientDataJSON: enc(cred.response.clientDataJSON),
+        authenticatorData: enc(cred.response.authenticatorData),
+        signature: enc(cred.response.signature),
+      });
+      if (!form) return say(msg, 'Passkey confirmed. Now add the new one.');
+      form.requestSubmit();
+      // A plain form has read its fields by now; an htmx one may still be asking "are you sure?".
+      if (!form.hasAttribute('hx-post')) field.value = '';
+    } catch (e) {
+      say(msg, fail(e));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // A used or abandoned answer must not stay in the box.
+  const forget = () => {
+    document.querySelectorAll('input[data-reauth-code]').forEach((f) => {
+      if (f.value.startsWith('pk:')) f.value = '';
+    });
+  };
+  document.addEventListener('htmx:afterRequest', (ev) => {
+    forget();
+    const cfg = ev.detail.requestConfig;
+    if (cfg && cfg.verb === 'post' && /^\/settings\/(2fa|passkeys)\//.test(cfg.path)) {
+      asked = null;
+      htmx.trigger(document.body, 'recovery-changed');
+    }
+  });
+  document.addEventListener('close', (ev) => {
+    if (ev.target.matches && ev.target.matches('dialog.confirm') && ev.target.returnValue !== 'ok') forget();
+  }, true);
+  document.addEventListener('focusin', (ev) => {
+    if (ev.target.value && String(ev.target.value).startsWith('pk:')) ev.target.value = '';
+  });
+  document.addEventListener('htmx:load', (ev) => decorate(ev.target));
+
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest('[data-pk-add]');
     if (a) add(a);
@@ -86,5 +190,6 @@
   window.addEventListener('DOMContentLoaded', () => {
     const root = document.getElementById('pk-login');
     if (root) login(root);
+    decorate(document);
   });
 })();

@@ -120,6 +120,68 @@ impl Auth {
     }
 }
 
+/// Unused recovery codes: how many are left, and the way to get a fresh set.
+#[derive(Template)]
+#[template(path = "recovery.html")]
+struct RecoveryTemplate {
+    on: bool,
+    left: usize,
+    total: usize,
+    codes: Vec<String>,
+    error: Option<&'static str>,
+}
+
+fn recovery_html(auth: &Auth, codes: Vec<String>, error: Option<&'static str>) -> Html<String> {
+    let left = auth
+        .file(RECOVERY_FILE)
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map_or(0, |t| t.lines().filter(|l| !l.is_empty()).count());
+    Html(
+        RecoveryTemplate {
+            on: auth.two_factor_enabled(),
+            left,
+            total: RECOVERY_COUNT,
+            codes,
+            error,
+        }
+        .render()
+        .expect("recovery template renders"),
+    )
+}
+
+pub async fn recovery_show(State(auth): State<SharedAuth>) -> Html<String> {
+    recovery_html(&auth, Vec::new(), None)
+}
+
+#[derive(Deserialize)]
+pub struct RecoveryForm {
+    password: String,
+    #[serde(default)]
+    code: String,
+}
+
+/// A new set replaces the old one. Asks for the password and second factor: a code from the
+/// set lasts longer than any session.
+pub async fn recovery_renew(
+    State(auth): State<SharedAuth>,
+    headers: header::HeaderMap,
+    Form(f): Form<RecoveryForm>,
+) -> Html<String> {
+    if !auth.two_factor_enabled() {
+        return recovery_html(&auth, Vec::new(), None);
+    }
+    if !auth.reauth(&headers, f.password, &f.code).await {
+        return recovery_html(&auth, Vec::new(), Some("Wrong password or code."));
+    }
+    match auth.new_recovery() {
+        Ok(codes) => {
+            crate::audit::record("2fa.recovery", "");
+            recovery_html(&auth, codes, None)
+        }
+        Err(_) => recovery_html(&auth, Vec::new(), Some("Could not save the settings.")),
+    }
+}
+
 pub struct Setup {
     svg: String,
     key: String,
@@ -259,7 +321,7 @@ pub async fn turn_off(
             Some("Too many attempts. Try again later."),
         );
     }
-    if !auth.second_factor_ok(&f.code) {
+    if !auth.second_factor(&headers, &f.code) {
         return render(&auth, None, Vec::new(), Some("That code is not right."));
     }
     auth.record_success(&scope);
@@ -269,4 +331,64 @@ pub async fn turn_off(
     auth.drop_recovery_if_unused();
     crate::audit::record("2fa.disable", "");
     render(&auth, None, Vec::new(), None)
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn new_codes_need_the_password_and_replace_the_old_ones() {
+        let dir =
+            std::env::temp_dir().join(format!("dockwren-rc-{}", crate::totp::recovery_code()));
+        let (_, pw) = crate::auth::load_or_create(&dir).unwrap();
+        let pw = pw.unwrap();
+        let auth = Arc::new(Auth::open(&dir, false).unwrap());
+        let mut headers = header::HeaderMap::new();
+        let cookie = format!("{COOKIE_NAME}={}", auth.create_session(""));
+        headers.insert(header::COOKIE, cookie.parse().unwrap());
+        let ask = |password: &str, code: &str| {
+            recovery_renew(
+                State(Arc::clone(&auth)),
+                headers.clone(),
+                Form(RecoveryForm {
+                    password: password.into(),
+                    code: code.into(),
+                }),
+            )
+        };
+
+        // Without a second factor there are no codes to make.
+        assert!(
+            recovery_show(State(Arc::clone(&auth)))
+                .await
+                .0
+                .trim()
+                .is_empty()
+        );
+        assert!(ask(&pw, "").await.0.trim().is_empty());
+
+        let old = auth.turn_on(&totp::new_secret()).unwrap();
+        let shown = recovery_show(State(Arc::clone(&auth))).await.0;
+        assert!(shown.contains("8 of 8 left"), "{shown}");
+        assert!(
+            ask("wrong", &old[0])
+                .await
+                .0
+                .contains("Wrong password or code.")
+        );
+        assert!(ask(&pw, "").await.0.contains("Wrong password or code."));
+        let fresh = ask(&pw, &old[0]).await.0;
+        assert!(fresh.contains("New recovery codes."), "{fresh}");
+        assert!(!auth.second_factor_ok(&old[1]), "the old set is gone");
+        let code = fresh
+            .split("<pre class=\"codes\">")
+            .nth(1)
+            .and_then(|t| t.lines().next())
+            .unwrap();
+        assert!(auth.second_factor_ok(code));
+        let shown = recovery_show(State(Arc::clone(&auth))).await.0;
+        assert!(shown.contains("7 of 8 left"), "{shown}");
+        let _ = fs::remove_dir_all(dir);
+    }
 }

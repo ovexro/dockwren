@@ -32,6 +32,8 @@ pub(super) struct Passkey {
 pub(super) enum Kind {
     Register,
     Login,
+    /// A signed-in session confirms an action: the passkey stands in for the typed code.
+    Reauth,
 }
 
 pub(super) struct Pending {
@@ -39,6 +41,8 @@ pub(super) struct Pending {
     challenge: String,
     rp: String,
     expires: u64,
+    /// Hash of the session that asked (`Reauth` only), so no other session can use it.
+    owner: String,
 }
 
 // ---------- base64url ----------
@@ -315,12 +319,14 @@ impl Auth {
         !self.all_passkeys().is_empty()
     }
 
-    fn new_pending(&self, kind: Kind, rp: &str) -> (String, String) {
+    fn new_pending(&self, kind: Kind, rp: &str, owner: &str) -> (String, String) {
         let id = random_token();
         let challenge = b64u(&rand::random::<[u8; 32]>());
         let now = now_unix();
         let mut map = self.pk_pending.lock().unwrap();
-        map.retain(|_, p| p.expires > now);
+        // One open confirmation per session, so asking again and again cannot push out the
+        // sign-ins that are waiting.
+        map.retain(|_, p| p.expires > now && !(kind == Kind::Reauth && p.owner == owner));
         if map.len() >= MAX_PENDING {
             map.clear();
         }
@@ -331,6 +337,7 @@ impl Auth {
                 challenge: challenge.clone(),
                 rp: rp.to_string(),
                 expires: now + PENDING_TTL,
+                owner: owner.to_string(),
             },
         );
         (id, challenge)
@@ -344,6 +351,7 @@ impl Auth {
             challenge: p.challenge.clone(),
             rp: p.rp.clone(),
             expires: p.expires,
+            owner: p.owner.clone(),
         })
     }
 
@@ -361,7 +369,7 @@ impl Auth {
 
     /// WebAuthn `get()` options for a password-verified sign-in, plus its pending id.
     pub(super) fn login_challenge(&self, rp: &str) -> (String, String) {
-        let (id, challenge) = self.new_pending(Kind::Login, rp);
+        let (id, challenge) = self.new_pending(Kind::Login, rp, "");
         let options = self.login_options(&id, &challenge, rp);
         (id, options)
     }
@@ -398,8 +406,37 @@ impl Auth {
         a: &Assertion,
         host_port: &str,
     ) -> Result<(), &'static str> {
+        self.verify_assertion(a, Kind::Login, "", host_port)
+    }
+
+    /// The second factor of a confirmation: `input` is `pk:` + the assertion for a challenge
+    /// this session asked for, or else a typed code. Each challenge works once.
+    pub(super) fn second_factor(&self, headers: &header::HeaderMap, input: &str) -> bool {
+        let Some(json) = input.strip_prefix("pk:") else {
+            return self.second_factor_ok(input);
+        };
+        let (Some(token), Some((_, host_port))) = (self.session_of(headers), host_of(headers))
+        else {
+            return false;
+        };
+        serde_json::from_str::<Assertion>(json).is_ok_and(|a| {
+            self.verify_assertion(&a, Kind::Reauth, &sha_hex(token), &host_port)
+                .is_ok()
+        })
+    }
+
+    fn verify_assertion(
+        &self,
+        a: &Assertion,
+        kind: Kind,
+        owner: &str,
+        host_port: &str,
+    ) -> Result<(), &'static str> {
         const BAD: &str = "The passkey could not be verified.";
-        let p = self.pending(&a.pending, Kind::Login).ok_or(BAD)?;
+        let p = self.pending(&a.pending, kind).ok_or(BAD)?;
+        if p.owner != owner {
+            return Err(BAD);
+        }
         self.drop_pending(&a.pending);
         let mut list = self.all_passkeys();
         let pk = list.iter_mut().find(|k| k.id == a.id).ok_or(BAD)?;
@@ -411,6 +448,41 @@ impl Auth {
         let count = check_assertion(pk, &client, &ad, &sig, &p, host_port)?;
         pk.count = count;
         self.save_passkeys(&list).map_err(|_| BAD)
+    }
+}
+
+// ---------- confirmation endpoints ----------
+
+/// What a confirmation prompt on this address accepts besides the password.
+pub async fn reauth_factors(
+    State(auth): State<SharedAuth>,
+    headers: header::HeaderMap,
+) -> Json<Value> {
+    let passkey = host_of(&headers).is_some_and(|(rp, _)| !auth.passkeys_for(&rp).is_empty());
+    Json(json!({"passkey": passkey, "totp": auth.totp_enabled()}))
+}
+
+/// The WebAuthn challenge for one confirmation. It proves nothing by itself: the password is
+/// still checked when the form is sent.
+pub async fn reauth_options(
+    State(auth): State<SharedAuth>,
+    headers: header::HeaderMap,
+) -> Response {
+    let found = auth.session_of(&headers).zip(host_of(&headers));
+    match found {
+        Some((token, (rp, _))) if !auth.passkeys_for(&rp).is_empty() => {
+            let (id, challenge) = auth.new_pending(Kind::Reauth, &rp, &sha_hex(token));
+            (
+                [(header::CONTENT_TYPE, "application/json")],
+                auth.login_options(&id, &challenge, &rp),
+            )
+                .into_response()
+        }
+        _ => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": "No passkey works on this address."})),
+        )
+            .into_response(),
     }
 }
 
@@ -628,7 +700,7 @@ pub async fn register_options(
         .filter(|k| k.rp == rp)
         .map(|k| json!({"type": "public-key", "id": k.id}))
         .collect();
-    let (id, challenge) = auth.new_pending(Kind::Register, &rp);
+    let (id, challenge) = auth.new_pending(Kind::Register, &rp, "");
     Json(json!({"pending": id, "publicKey": {
         "challenge": challenge,
         "rp": {"id": rp, "name": "Dockwren"},
@@ -753,7 +825,7 @@ pub async fn remove(
             Some("Too many attempts. Try again later."),
         ));
     }
-    if !auth.second_factor_ok(&f.code) {
+    if !auth.second_factor(&headers, &f.code) {
         return Html(render(
             &auth,
             &headers,
@@ -824,6 +896,7 @@ mod tests {
             challenge: "abc".into(),
             rp: "panel.example.test".into(),
             expires: now_unix() + 60,
+            owner: String::new(),
         }
     }
 
@@ -855,6 +928,85 @@ mod tests {
         out.extend(enc_text("authData"));
         out.extend(enc_bytes(&ad));
         out
+    }
+
+    /// A signed-in session, its headers on the passkey's host, and the panel password.
+    fn confirm_setup() -> (std::path::PathBuf, SharedAuth, header::HeaderMap, String) {
+        let dir = std::env::temp_dir().join(format!("dockwren-pk-{}", random_token()));
+        let (_, pw) = crate::auth::load_or_create(&dir).unwrap();
+        let auth = Arc::new(Auth::open(&dir, false).unwrap());
+        auth.save_passkeys(&[stored(0)]).unwrap();
+        let headers = session_on(&auth, "panel.example.test");
+        (dir, auth, headers, pw.unwrap())
+    }
+
+    fn session_on(auth: &Auth, host: &str) -> header::HeaderMap {
+        let mut h = header::HeaderMap::new();
+        let cookie = format!("{COOKIE_NAME}={}", auth.create_session(""));
+        h.insert(header::COOKIE, cookie.parse().unwrap());
+        h.insert(header::HOST, host.parse().unwrap());
+        h
+    }
+
+    /// What the browser script puts in the code field for a fresh challenge.
+    async fn answer(auth: &SharedAuth, headers: &header::HeaderMap, count: u32) -> String {
+        let res = reauth_options(State(Arc::clone(auth)), headers.clone()).await;
+        let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+        let v: Value = serde_json::from_slice(&body).unwrap();
+        let challenge = v["publicKey"]["challenge"].as_str().unwrap();
+        let client = client_json("webauthn.get", challenge, "https://panel.example.test");
+        let (ad, sig) = assertion(&key(), &host(), count, &client);
+        let sent = json!({"pending": v["pending"], "id": "x", "clientDataJSON": b64u(&client),
+            "authenticatorData": b64u(&ad), "signature": b64u(&sig)});
+        format!("pk:{sent}")
+    }
+
+    #[tokio::test]
+    async fn a_passkey_stands_in_for_the_code_once_and_for_that_session_only() {
+        let (dir, auth, me, pw) = confirm_setup();
+        let codes = auth.ensure_recovery().unwrap();
+
+        let a = answer(&auth, &me, 0).await;
+        assert!(auth.reauth(&me, pw.clone(), &a).await);
+        assert!(!auth.reauth(&me, pw.clone(), &a).await, "used twice");
+
+        let a = answer(&auth, &me, 0).await;
+        assert!(!auth.reauth(&me, "wrong".into(), &a).await, "no password");
+
+        // Another session cannot use it, and does not spoil it for the owner.
+        let a = answer(&auth, &me, 0).await;
+        let other = session_on(&auth, "panel.example.test");
+        assert!(!auth.reauth(&other, pw.clone(), &a).await, "other session");
+        assert!(auth.reauth(&me, pw.clone(), &a).await, "still the owner's");
+
+        // The owner's own failed check spends the challenge.
+        let a = answer(&auth, &me, 0).await;
+        let mut moved = me.clone();
+        moved.insert(header::HOST, "elsewhere.example.test".parse().unwrap());
+        assert!(!auth.reauth(&moved, pw.clone(), &a).await, "other address");
+        assert!(!auth.reauth(&me, pw.clone(), &a).await, "spent");
+
+        // Far more confirmations than there are recovery codes, and none was used up.
+        for _ in 0..codes.len() + 1 {
+            let a = answer(&auth, &me, 0).await;
+            assert!(auth.reauth(&me, pw.clone(), &a).await);
+        }
+        assert!(auth.reauth(&me, pw.clone(), &codes[0]).await);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Asking again replaces this session's open challenge and nobody else's.
+    #[tokio::test]
+    async fn repeated_asking_does_not_push_out_a_waiting_sign_in() {
+        let (dir, auth, me, pw) = confirm_setup();
+        let (login, _) = auth.login_challenge(&host());
+        let first = answer(&auth, &me, 0).await;
+        for _ in 0..MAX_PENDING * 2 {
+            answer(&auth, &me, 0).await;
+        }
+        assert!(auth.login_pending_ok(&login));
+        assert!(!auth.reauth(&me, pw, &first).await);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

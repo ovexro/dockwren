@@ -19,7 +19,7 @@
       <p>Opening a shell inside this container needs your password again.</p>
       <label>Password <input type="password" name="password" required autofocus autocomplete="current-password"></label>
       {% if two_factor %}
-      <label>Code <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <label>Code <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required data-reauth-code></label>
       {% endif %}
       <button type="submit" class="primary">Open terminal</button>
     </form>
@@ -31,5 +31,6 @@
   <script src="/static/xterm.js?v={{ assets }}"></script>
   <script src="/static/addon-fit.js?v={{ assets }}"></script>
   <script src="/static/terminal.js?v={{ assets }}"></script>
+  <script src="/static/passkey.js?v={{ assets }}"></script>
 </body>
 </html>

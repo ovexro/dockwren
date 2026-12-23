@@ -48,7 +48,10 @@ when configured.
 each open), OS updates (switching on and each run), panel self-update, showing or rotating an app's
 password, config export download, turning two-factor on, adding a passkey, changing the off-host backup
 target, giving an app a server folder other than the suggested one, any change to an adopted stack.
-Turning two-factor off or removing a passkey asks for a current or recovery code.
+Turning two-factor off or removing a passkey asks for a current or recovery code. Making new recovery
+codes asks for the password and second factor. Where a code is asked for, a passkey assertion is
+accepted instead (`Auth::second_factor`): its challenge is single-use, tied to the session and the
+hostname, and it replaces the code only, never the password.
 
 **A session alone is enough**, by design today, for everything else. Worth weighing: installing apps and
 pasted or adopted stacks, adding third-party templates, stopping and deleting apps with their data,

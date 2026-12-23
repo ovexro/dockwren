@@ -19,7 +19,7 @@
       <strong>{{ k.name }}</strong> <small>on {{ k.rp }}</small>
       <form class="row" hx-post="/settings/passkeys/remove" hx-target="#passkeys" hx-swap="outerHTML" autocomplete="off" hx-confirm="Remove this passkey?">
         <input type="hidden" name="id" value="{{ k.id }}">
-        <label>Current or recovery code, to remove it <input name="code" autocomplete="one-time-code" required></label>
+        <label>Current or recovery code, to remove it <input name="code" autocomplete="one-time-code" required data-reauth-code></label>
         <button type="submit">Remove</button>
       </form>
     </li>
@@ -30,7 +30,7 @@
   <div class="row">
     <label>Name <input data-pk-name maxlength="40" placeholder="Laptop fingerprint"></label>
     <label>Password, to confirm <input type="password" data-pk-password autocomplete="current-password"></label>
-    {% if two_factor %}<label>Current or recovery code <input data-pk-code autocomplete="one-time-code"></label>{% endif %}
+    {% if two_factor %}<label>Current or recovery code <input data-pk-code autocomplete="one-time-code" data-reauth-code></label>{% endif %}
     <button class="primary" type="button" data-pk-add>Add a passkey on {{ host }}</button>
   </div>
   <p role="status" data-pk-msg></p>

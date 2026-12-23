@@ -30,12 +30,12 @@ mod passkey;
 mod twofa;
 use limiter::{Scope, Verdict};
 pub use passkey::{
-    login_code, login_passkey, register as passkey_register, register_options as passkey_options,
-    remove as passkey_remove, show as passkeys_show,
+    login_code, login_passkey, reauth_factors, reauth_options, register as passkey_register,
+    register_options as passkey_options, remove as passkey_remove, show as passkeys_show,
 };
 pub use twofa::{
-    disable as disable_two_factor, enable as twofa_enable, show as twofa_show,
-    start as twofa_start, turn_off as twofa_disable,
+    disable as disable_two_factor, enable as twofa_enable, recovery_renew, recovery_show,
+    show as twofa_show, start as twofa_start, turn_off as twofa_disable,
 };
 
 const HASH_FILE: &str = "admin.hash";
@@ -383,7 +383,7 @@ impl Auth {
         let ok = tokio::task::spawn_blocking(move || me.verify(&password))
             .await
             .unwrap_or(false);
-        if ok && self.second_factor_ok(code) {
+        if ok && self.second_factor(headers, code) {
             self.record_success(&scope);
             true
         } else {

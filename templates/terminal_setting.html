@@ -12,7 +12,7 @@
   <form class="row" hx-post="/settings/terminal" hx-target="#terminal-setting" hx-swap="outerHTML" autocomplete="off">
     <input type="hidden" name="on" value="{% if on %}0{% else %}1{% endif %}">
     <label>Password, to confirm <input type="password" name="password" required autocomplete="current-password"></label>
-    {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>{% endif %}
+    {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required data-reauth-code></label>{% endif %}
     <button type="submit"{% if !on %} class="primary"{% endif %}>{% if on %}Turn off{% else %}Turn on{% endif %}</button>
   </form>
   {% endif %}

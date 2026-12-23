@@ -19,7 +19,7 @@
   <p>It runs <code>apt-get update</code> and <code>apt-get full-upgrade</code> as root, never reboots, and logs each start. Each start asks for your password again.</p>
   <form class="row" hx-post="/host/os-updates/run" hx-target="#osupdate" hx-swap="outerHTML" autocomplete="off">
     <label>Password, to confirm <input type="password" name="password" required autocomplete="current-password"></label>
-    {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>{% endif %}
+    {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required data-reauth-code></label>{% endif %}
     <button type="submit" class="primary">Install updates now</button>
   </form>
   <div id="osupdate-log" hx-get="/host/os-updates/log" hx-trigger="load" hx-swap="outerHTML"></div>
@@ -30,7 +30,7 @@
   <form class="row" hx-post="/settings/osupdates" hx-target="#osupdate" hx-swap="outerHTML" autocomplete="off">
     <input type="hidden" name="on" value="{% if on %}0{% else %}1{% endif %}">
     <label>Password, to confirm <input type="password" name="password" required autocomplete="current-password"></label>
-    {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>{% endif %}
+    {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required data-reauth-code></label>{% endif %}
     <button type="submit"{% if !on %} class="primary"{% endif %}>{% if on %}Turn off{% else %}Turn on{% endif %}</button>
   </form>
   {% if on %}</details>{% endif %}

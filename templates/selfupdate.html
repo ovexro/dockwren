@@ -10,7 +10,7 @@
     {% if installed %}
     <form class="row" hx-post="/settings/selfupdate/run" hx-target="#selfupdate" hx-swap="outerHTML" autocomplete="off">
       <label>Password, to confirm <input type="password" name="password" required autocomplete="current-password"></label>
-      {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>{% endif %}
+      {% if two_factor %}<label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" required data-reauth-code></label>{% endif %}
       <button type="submit" class="primary">Update Dockwren now</button>
     </form>
     <p><small>Downloads the release from GitHub, checks it against the published SHA256 sums, restarts the panel (a few seconds) and keeps the old binary as <code>dockwren.prev</code>. Your apps keep running.</small></p>
