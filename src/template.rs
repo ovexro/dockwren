@@ -1210,6 +1210,31 @@ mod tests {
         assert!(validate(&t.manifest, &t.compose).is_ok());
     }
 
+    /// n8n ran as root with its data mounted under `/home/node`, so it wrote to `/root` inside
+    /// the container and nothing was backed up. A service told to run as root must not have its
+    /// data mounted under another user's home.
+    #[test]
+    fn a_root_service_mounts_nothing_under_a_home_folder() {
+        for app in load_all(&apps()).expect("bundled templates are valid") {
+            let id = &app.manifest.app.id;
+            let mut root = false;
+            for line in app.compose.lines() {
+                let t = line.trim();
+                if line.starts_with("  ") && !line.starts_with("   ") && t.ends_with(':') {
+                    root = false; // next service
+                }
+                if let Some(u) = t.strip_prefix("user:") {
+                    let u = u.trim().trim_matches('"');
+                    root = u == "root" || u == "0" || u.starts_with("0:");
+                }
+                assert!(
+                    !(root && t.starts_with("- ") && t.contains(":/home/")),
+                    "{id}: a service running as root mounts {t}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_bundled_template_has_an_svg_icon() {
         for t in catalog(None).unwrap() {

@@ -13,6 +13,7 @@ services:
       GENERIC_TIMEZONE: ${TIME_ZONE}
       TZ: ${TIME_ZONE}
     volumes:
-      - ./data:/home/node/.n8n
+      # n8n runs as root (see user: above), so its folder is /root/.n8n, not /home/node/.n8n.
+      - ./data:/root/.n8n
     ports:
       - "127.0.0.1:${WEB_PORT}:5678"

@@ -606,6 +606,7 @@ pub async fn run_post_start(
 /// so a container that exits right after `up -d` is not reported as installed).
 /// `log` receives one line per step.
 pub async fn bring_up(inst: &Instance, log: &mut (dyn FnMut(&str) + Send)) -> Result<(), String> {
+    crate::repair::before_containers_change(inst, log).await?;
     log("capping container logs");
     crate::logcap::ensure(inst).await?;
     log("checking compose file");
@@ -620,6 +621,7 @@ pub async fn bring_up(inst: &Instance, log: &mut (dyn FnMut(&str) + Send)) -> Re
 
 /// Stop and remove containers; data directories are kept.
 pub async fn take_down(inst: &Instance) -> Result<(), String> {
+    crate::repair::before_containers_change(inst, &mut |_| {}).await?;
     compose(inst, &["down"]).await.map(|_| ())
 }
 

@@ -37,6 +37,7 @@ mod power;
 mod public;
 mod registry;
 mod release;
+mod repair;
 mod resources;
 mod restoretest;
 mod routes;

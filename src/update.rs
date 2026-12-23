@@ -79,7 +79,7 @@ pub fn plan(old: &str, new: &str, pinned_major: &[String]) -> Result<Vec<Change>
 }
 
 /// Replace `path` atomically (write a sibling file, rename over it).
-fn replace_file(path: &Path, content: &str, mode: u32) -> Result<(), String> {
+pub(crate) fn replace_file(path: &Path, content: &str, mode: u32) -> Result<(), String> {
     let tmp = path.with_extension("dockwren-new");
     let err = |e: std::io::Error| format!("{}: {e}", path.display());
     let mut f = std::fs::OpenOptions::new()
@@ -189,6 +189,8 @@ pub async fn update(
     from: u32,
     log: &mut (dyn FnMut(&str) + Send),
 ) -> Result<Outcome, String> {
+    // Before the old Compose file is read: a repair changes it, and a rollback must keep that.
+    crate::repair::before_containers_change(inst, log).await?;
     let old_compose = std::fs::read_to_string(inst.dir.join("compose.yaml"))
         .map_err(|e| format!("compose.yaml: {e}"))?;
     let old_override = read_opt(&inst.dir.join("compose.override.yaml"))?;

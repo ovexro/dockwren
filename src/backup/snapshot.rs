@@ -38,6 +38,7 @@ pub async fn snapshot_with(
     if b.paths.is_empty() && b.dumps.is_empty() {
         return Err("this app declares nothing to back up".into());
     }
+    crate::repair::before_containers_change(inst, log).await?;
     let mut wanted: Vec<String> = Vec::new();
     let mut not_yet: Vec<String> = Vec::new();
     for p in &b.paths {
