@@ -6,7 +6,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 - RELEASE pending: the n8n data-loss fix (src/repair.rs) is committed and proven on a VPS, not released; users lose data until they update. Release notes must say: update n8n after updating the panel. Verified open 2026-12-23
 - Audit suspects to settle: wikijs anonymous volumes content/repo, stirling /pipeline + /customFiles, seafile folders, firefly oauth keys after recreate, kimai /opt/kimai/var, jellyfin DataProtection keys. Verified open 2026-12-23
-- DEFECT (2026-12-23, proven through the panel on memos: 8/8 backups "success" with a corrupt DB at a write every 0.02 s, 8/8 intact at 0.3 s): live SQLite is tarred with BusyBox tar; GNU tar fails the backup instead. ~38 templates keep SQLite in backup paths. Candidate fix: pause the app while archiving files (dumps first); user decides. Verified open 2026-12-23
+- DEFECT (2026-12-23, proven through the panel on memos: 8/8 backups "success" with a corrupt DB at a write every 0.02 s, 8/8 intact at 0.3 s): live SQLite is tarred with BusyBox tar; GNU tar fails the backup instead. ~38 templates keep SQLite in backup paths. Fix (decided, see Decisions): pause the app while archiving files. Verified open 2026-12-23
 - Backup coverage audit (user, 2026-12-23): 61 templates installed and backed up on a VPS, `docker diff` + anonymous volumes checked; left: the suspects below and marker restores for them. Keep the sweep as a script (bump-test could fail on a database outside the mounts). Verified open 2026-12-23
 - Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
@@ -18,6 +18,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - awesome-selfhosted NOT before 2027-03-13; their rules ban agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce only after asking.
 
 ## Decisions (do not re-propose)
+- SQLite-safe backups (user, 2026-12-23): `docker pause` the app while its files are archived (dumps first, unpause on every path), not `compose stop`; still to be tested. Release v0.1.177 with the n8n fix FIRST, alone.
 - Outside security review: DROPPED by the user (2026-12-22); audits stay internal. `docs/SECURITY-REVIEW.md` stays for anyone who wants to look.
 - UX left on purpose (2026-12-21): long Resources page (tabs only if the user asks); third-party templates without `category` show only under All.
 - Password again only for what outlasts a session or reaches the server's files (user, 2026-12-22): 2FA on, passkey add, off-host target, a server folder other than the suggested one, editing an adopted stack. NOT for notification channels, Cloudflare connect, installs or deletes.
