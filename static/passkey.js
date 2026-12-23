@@ -1,5 +1,5 @@
 // Passkey (WebAuthn) client: registration in Settings, sign-in on the login page, and a passkey in
-// place of the typed code where an action asks to be confirmed.
+// place of the typed code where an action asks to be confirmed. Also the code fields' keyboard.
 (() => {
   const enc = (buf) =>
     btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -83,6 +83,37 @@
     }
   }
 
+  // ---------- code fields on a phone ----------
+
+  const relabel = (field) => {
+    const text = field.parentElement.firstChild;
+    if (!text || text.nodeType !== 3) return;
+    if (text.textContent.trim() === 'Code') text.textContent = 'Recovery code ';
+    else text.textContent = text.textContent.replace('Current code', 'Recovery code');
+  };
+  const fullKeyboard = (field) => {
+    field.removeAttribute('inputmode');
+    field.setAttribute('autocapitalize', 'off');
+    field.setAttribute('spellcheck', 'false');
+    relabel(field);
+  };
+  // A numeric keypad suits the app's code, but a recovery code has letters: offer the switch where the keypad shows.
+  function keypad(field) {
+    if (field.getAttribute('inputmode') !== 'numeric' || !window.matchMedia('(pointer: coarse)').matches) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Use a recovery code';
+    btn.setAttribute('data-full-keyboard', '');
+    field.parentElement.after(btn);
+    btn.addEventListener('click', () => {
+      fullKeyboard(field);
+      btn.remove();
+      // A phone keeps the old keyboard while the field stays focused.
+      field.blur();
+      field.focus();
+    });
+  }
+
   // ---------- confirmation prompts: input[data-reauth-code] ----------
 
   let asked = null;
@@ -97,12 +128,9 @@
     const can = await factors();
     for (const field of fields) {
       const label = field.parentElement;
-      // Without an authenticator app only a recovery code can be typed, and it has letters.
-      if (can.totp === false) {
-        field.removeAttribute('inputmode');
-        const text = label.firstChild;
-        if (text && text.nodeType === 3 && text.textContent.trim() === 'Code') text.textContent = 'Recovery code ';
-      }
+      // Without an authenticator app only a recovery code can be typed.
+      if (can.totp === false) fullKeyboard(field);
+      else keypad(field);
       if (!can.passkey || !window.PublicKeyCredential) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -191,5 +219,6 @@
     const root = document.getElementById('pk-login');
     if (root) login(root);
     decorate(document);
+    document.querySelectorAll('input[data-recovery-code]').forEach(keypad);
   });
 })();

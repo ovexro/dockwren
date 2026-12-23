@@ -9,7 +9,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.181; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-23
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
 - `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama): drop when askama moves off it. Big files: `install.rs`, `template.rs`. Verified open 2026-12-22
-- Authenticator-app users on a phone get a numeric keypad on code fields (login and confirm prompts), so a recovery code (has letters) cannot be typed there, only pasted. Verified open 2026-12-23
 - UPS (NUT), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, `dockwren setup-ups` on fresh/Ubuntu/older NUT.
 - awesome-selfhosted NOT before 2027-03-13; their rules ban agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce only after asking.
 
