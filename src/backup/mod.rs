@@ -32,6 +32,8 @@ pub use volumes::*;
 /// File inside a snapshot listing backup paths that were symlinks to another place and so were
 /// NOT archived (one `path<TAB>target` per line).
 const EXTERNAL: &str = "external.txt";
+/// The folders a snapshot archived, one per line. Snapshots made before v0.1.179 do not have it.
+const PATHS: &str = "paths.txt";
 
 /// Backup paths of `inst` that are symlinks (for example `data` pointing at another disk), with
 /// their targets. `tar` would archive only the link itself, which looks like a backup but holds
@@ -54,8 +56,17 @@ pub fn external_paths(inst: &Instance, paths: &[String]) -> Vec<(String, String)
         .collect()
 }
 
-/// The backup paths that this snapshot really archived (all, minus those it recorded as external).
+/// The backup paths that this snapshot should hold: those it listed, or for a snapshot without a
+/// list (see `records_paths`) all of them minus the ones it recorded as external.
 fn archived_paths(snap: &Path, paths: &[String]) -> Vec<String> {
+    if let Ok(list) = std::fs::read_to_string(snap.join(PATHS)) {
+        let held: Vec<&str> = list.lines().collect();
+        return paths
+            .iter()
+            .filter(|p| held.contains(&p.as_str()))
+            .cloned()
+            .collect();
+    }
     let skipped: Vec<String> = std::fs::read_to_string(snap.join(EXTERNAL))
         .unwrap_or_default()
         .lines()
@@ -66,6 +77,12 @@ fn archived_paths(snap: &Path, paths: &[String]) -> Vec<String> {
         .filter(|p| !skipped.contains(p))
         .cloned()
         .collect()
+}
+
+/// Whether the snapshot says which folders it holds. An older one does not: a folder missing from
+/// its archive was added to the backups after it was taken.
+fn records_paths(snap: &Path) -> bool {
+    snap.join(PATHS).is_file()
 }
 
 /// Snapshots kept per instance; older ones are pruned after a successful run.
@@ -244,6 +261,19 @@ mod tests {
         assert_eq!(archived_paths(&snap, &paths), paths);
         std::fs::write(snap.join(EXTERNAL), "data\tx\n").unwrap();
         assert_eq!(archived_paths(&snap, &paths), vec!["real".to_string()]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_snapshot_is_held_to_the_folders_it_listed() {
+        let root = tmp();
+        std::fs::create_dir_all(&root).unwrap();
+        let paths = vec!["config".to_string(), "storage".to_string()];
+        assert!(!records_paths(&root));
+        // Taken before the template added "storage": only what it listed is expected of it.
+        std::fs::write(root.join(PATHS), "config\n").unwrap();
+        assert!(records_paths(&root));
+        assert_eq!(archived_paths(&root, &paths), vec!["config".to_string()]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

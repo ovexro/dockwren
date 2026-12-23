@@ -29,5 +29,8 @@ services:
       ADMIN_PASS: ${ADMIN_PASS}
     volumes:
       - ./data:/wiki/data
+      # The image declares these two as volumes: without these lines they are not in the backups.
+      - ./data/content:/wiki/data/content
+      - ./data/repo:/wiki/data/repo
     ports:
       - "127.0.0.1:${WEB_PORT}:3000"

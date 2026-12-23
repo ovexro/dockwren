@@ -30,5 +30,8 @@ services:
     volumes:
       - ./data:/opt/kimai/var/data
       - ./plugins:/opt/kimai/var/plugins
+      # Invoice and export templates the user uploads or adds.
+      - ./invoices:/opt/kimai/var/invoices
+      - ./export:/opt/kimai/var/export
     ports:
       - "127.0.0.1:${WEB_PORT}:8001"

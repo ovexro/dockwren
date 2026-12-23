@@ -8,5 +8,8 @@ services:
       TZ: ${TIME_ZONE}
     volumes:
       - ./config:/configs
+      # Saved signatures and logos, and the files kept under My Files.
+      - ./custom-files:/customFiles
+      - ./storage:/storage
     ports:
       - "127.0.0.1:${WEB_PORT}:8080"

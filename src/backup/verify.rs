@@ -21,9 +21,60 @@ pub(super) fn tar_entry_matches(entry: &str, want: &str) -> bool {
     e == w || e.strip_prefix(w).is_some_and(|r| r.starts_with('/'))
 }
 
+/// Reads `files.tar.gz` end to end; returns which of `paths` it holds and how many entries it has.
+pub(super) async fn read_archive(
+    inst: &Instance,
+    tar: &Path,
+    paths: &[String],
+) -> Result<(std::collections::HashSet<String>, u64), String> {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt};
+
+    let archive = std::fs::File::open(tar).map_err(|_| "snapshot is missing files.tar.gz")?;
+    let image = helper_image(inst).await?;
+    let mut child = docker_cmd(inst)
+        .args([
+            "run",
+            "--rm",
+            "-i",
+            "--network",
+            "none",
+            "--entrypoint",
+            "tar",
+            image.as_str(),
+            "-tzf",
+            "-",
+        ])
+        .stdin(std::process::Stdio::from(archive))
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot run docker: {e}"))?;
+    let mut lines = tokio::io::BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
+    let mut found = std::collections::HashSet::new();
+    let mut count = 0u64;
+    while let Some(line) = lines.next_line().await.map_err(|e| format!("tar: {e}"))? {
+        count += 1;
+        for p in paths {
+            if !found.contains(p) && tar_entry_matches(&line, p) {
+                found.insert(p.clone());
+            }
+        }
+    }
+    let mut err = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut err).await;
+    }
+    let status = child.wait().await.map_err(|e| format!("docker: {e}"))?;
+    if !status.success() {
+        let tail: Vec<&str> = err.lines().take(3).collect();
+        return Err(format!("files.tar.gz is damaged: {}", tail.join("; ")));
+    }
+    Ok((found, count))
+}
+
 /// Check a snapshot without touching the running app: every dump is present and
 /// non-empty and has a restore command, and `files.tar.gz` reads end to end
-/// (gzip checksum and tar structure) and holds every path the template backs up.
+/// (gzip checksum and tar structure) and holds every folder the snapshot says it archived.
 /// Records the time in the snapshot on success. Returns the snapshot directory.
 pub async fn verify(
     backups_root: &Path,
@@ -32,7 +83,6 @@ pub async fn verify(
     name: Option<&str>,
     log: &mut (dyn FnMut(&str) + Send),
 ) -> Result<PathBuf, String> {
-    use std::collections::HashSet;
     use tokio::io::{AsyncBufReadExt, AsyncReadExt};
 
     let b = &t.manifest.backup;
@@ -55,50 +105,15 @@ pub async fn verify(
     }
     let paths = archived_paths(&snap, &b.paths);
     if !paths.is_empty() {
-        let tar = snap.join("files.tar.gz");
-        let archive = std::fs::File::open(&tar).map_err(|_| "snapshot is missing files.tar.gz")?;
         log("reading files.tar.gz end to end");
-        let image = helper_image(inst).await?;
-        let mut child = docker_cmd(inst)
-            .args([
-                "run",
-                "--rm",
-                "-i",
-                "--network",
-                "none",
-                "--entrypoint",
-                "tar",
-                image.as_str(),
-                "-tzf",
-                "-",
-            ])
-            .stdin(std::process::Stdio::from(archive))
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("cannot run docker: {e}"))?;
-        let mut lines = tokio::io::BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
-        let mut found: HashSet<&str> = HashSet::new();
-        let mut count = 0u64;
-        while let Some(line) = lines.next_line().await.map_err(|e| format!("tar: {e}"))? {
-            count += 1;
-            for p in &paths {
-                if !found.contains(p.as_str()) && tar_entry_matches(&line, p) {
-                    found.insert(p.as_str());
-                }
+        let (found, count) = read_archive(inst, &snap.join("files.tar.gz"), &paths).await?;
+        for p in paths.iter().filter(|p| !found.contains(*p)) {
+            if records_paths(&snap) {
+                return Err(format!("files.tar.gz does not contain {p}"));
             }
-        }
-        let mut err = String::new();
-        if let Some(mut e) = child.stderr.take() {
-            let _ = e.read_to_string(&mut err).await;
-        }
-        let status = child.wait().await.map_err(|e| format!("docker: {e}"))?;
-        if !status.success() {
-            let tail: Vec<&str> = err.lines().take(3).collect();
-            return Err(format!("files.tar.gz is damaged: {}", tail.join("; ")));
-        }
-        if let Some(p) = paths.iter().find(|p| !found.contains(p.as_str())) {
-            return Err(format!("files.tar.gz does not contain {p}"));
+            log(&format!(
+                "{p} is not in this snapshot (it was taken before {p} was part of the backup)"
+            ));
         }
         log(&format!("files.tar.gz ok ({count} entries)"));
     }

@@ -5,7 +5,7 @@ description = "Merge, split, compress, convert and OCR PDFs on your own server"
 category = "files"
 homepage = "https://www.stirlingpdf.com/"
 changelog = "https://github.com/Stirling-Tools/Stirling-PDF/releases"
-version = 3
+version = 4
 note = "A toolbox for PDF files; your documents never leave your server. IMPORTANT: the first login is admin / stirling and you must change the password right away, before you publish the app on the internet. Needs about 1.5 GB of RAM."
 accepts_public_host = true
 needs_public_https = false
@@ -40,7 +40,7 @@ main = true
 health = { source = "image" }
 
 [backup]
-paths = ["config"]
+paths = ["config", "custom-files", "storage"]
 
 [update]
 image_pins = ["stirlingtools/stirling-pdf"]

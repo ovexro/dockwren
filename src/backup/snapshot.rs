@@ -135,6 +135,9 @@ pub async fn snapshot_with(
             tmp.display()
         ));
     }
+    // Verify and restore read this: a later template may back up more folders than this one holds.
+    let held: String = paths.iter().map(|p| format!("{p}\n")).collect();
+    write_private(&tmp.join(PATHS), held.as_bytes()).map_err(|e| format!("{PATHS}: {e}"))?;
     if !paths.is_empty() {
         let image = helper_image(inst).await?;
         let dir =

@@ -5,7 +5,7 @@ description = "Time tracking for freelancers and teams, with customers, projects
 category = "work"
 homepage = "https://www.kimai.org"
 changelog = "https://github.com/kimai/kimai/releases"
-version = 2
+version = 3
 note = "Track your working hours per customer and project, then export or invoice them. Sign in with your e-mail and the generated password shown once after the install."
 public_url_field = "PUBLIC_URL"
 needs_public_https = false
@@ -78,7 +78,7 @@ main = true
 health = { source = "panel", test = ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8001/en/login"], interval = "30s", start_period = "2m" }
 
 [backup]
-paths = ["data", "plugins"]
+paths = ["data", "plugins", "invoices", "export"]
 [[backup.dumps]]
 service = "db"
 run = ["sh", "-c", "mariadb-dump --single-transaction --add-drop-table -u root -p\"$MARIADB_ROOT_PASSWORD\" kimai"]

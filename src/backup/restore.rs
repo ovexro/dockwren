@@ -56,9 +56,18 @@ pub async fn restore(
             return Err(format!("this app has no restore command for {}", d.output));
         }
     }
-    let paths = archived_paths(&snap, &b.paths);
+    let mut paths = archived_paths(&snap, &b.paths);
     if !paths.is_empty() && !snap.join("files.tar.gz").is_file() {
         return Err("snapshot is missing files.tar.gz".into());
+    }
+    // An older snapshot does not list its folders: one the template added since is not in it, and
+    // must be left alone rather than moved aside and replaced by nothing.
+    if !paths.is_empty() && !records_paths(&snap) {
+        let (found, _) = read_archive(inst, &snap.join("files.tar.gz"), &paths).await?;
+        for p in paths.iter().filter(|p| !found.contains(*p)) {
+            log(&format!("{p} is not in this snapshot: left as it is"));
+        }
+        paths.retain(|p| found.contains(p));
     }
     let vols = snapshot_volumes(&snap);
     let vol_names: Vec<(String, String)> = if vols.is_empty() {
