@@ -5,8 +5,8 @@ description = "Merge, split, compress, convert and OCR PDFs on your own server"
 category = "files"
 homepage = "https://www.stirlingpdf.com/"
 changelog = "https://github.com/Stirling-Tools/Stirling-PDF/releases"
-version = 4
-note = "A toolbox for PDF files; your documents never leave your server. IMPORTANT: the first login is admin / stirling and you must change the password right away, before you publish the app on the internet. Needs about 1.5 GB of RAM."
+version = 5
+note = "A toolbox for PDF files; your documents never leave your server. Sign in as admin with the password shown once after the install. An app installed with an older version of this template started with admin / stirling: if you never changed that password, change it now. Needs about 1.5 GB of RAM."
 accepts_public_host = true
 needs_public_https = false
 
@@ -33,6 +33,12 @@ type = "string"
 default = "UTC"
 pattern = "^[A-Za-z][A-Za-z0-9_/+-]{1,40}$"
 help = "Your region, so dates and times are right. For example Europe/Bucharest."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
 
 [[services]]
 name = "stirling-pdf"

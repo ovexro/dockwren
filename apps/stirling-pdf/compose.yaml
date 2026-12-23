@@ -6,6 +6,10 @@ services:
       DISABLE_ADDITIONAL_FEATURES: "true"
       LANGS: en_GB
       TZ: ${TIME_ZONE}
+      # Read only when the user database is empty: the first admin gets this password instead of
+      # admin / stirling. Empty on installs made before this existed.
+      SECURITY_INITIALLOGIN_USERNAME: admin
+      SECURITY_INITIALLOGIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - ./config:/configs
       # Saved signatures and logos, and the files kept under My Files.

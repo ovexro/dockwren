@@ -95,7 +95,7 @@ pub(super) async fn instance_views(apps: &Apps) -> Vec<InstanceView> {
         let limitable = apps.template(&state.template).is_some();
         let has_passwords = apps
             .template(&state.template)
-            .is_some_and(|t| t.manifest.secrets.iter().any(is_viewable));
+            .is_some_and(|t| runner::read_env(&dir).is_ok_and(|env| !viewable(t, &env).is_empty()));
         // One lock, taken and released here: a guard left alive inside the struct literal below
         // would still be held by a second `lock()` in the same statement (self-deadlock, v0.1.111).
         let upstream = apps

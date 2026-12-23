@@ -336,6 +336,19 @@ pub(super) fn is_viewable(s: &crate::template::Secret) -> bool {
     s.reveal && matches!(s.kind, crate::template::SecretKind::Password)
 }
 
+/// The passwords this instance really has. A newer template may name one that an older install
+/// never got: updates keep `.env` as it is.
+pub(super) fn viewable<'a>(
+    t: &'a crate::template::Template,
+    env: &std::collections::BTreeMap<String, String>,
+) -> Vec<&'a crate::template::Secret> {
+    t.manifest
+        .secrets
+        .iter()
+        .filter(|s| is_viewable(s) && env.get(&s.key).is_some_and(|v| !v.is_empty()))
+        .collect()
+}
+
 #[derive(Template)]
 #[template(path = "passwords.html")]
 pub(super) struct PasswordsPage {
@@ -361,11 +374,9 @@ pub(super) fn passwords_view(
     let t = apps
         .template(&state.template)
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
-    let secrets: Vec<(String, bool)> = t
-        .manifest
-        .secrets
-        .iter()
-        .filter(|s| is_viewable(s))
+    let env = runner::read_env(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let secrets: Vec<(String, bool)> = viewable(t, &env)
+        .into_iter()
         .map(|s| (s.key.clone(), s.rotate))
         .collect();
     if secrets.is_empty() {
@@ -430,21 +441,16 @@ pub async fn passwords_submit(
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     let old = runner::read_env(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if form.action == "show" {
-        let shown: Vec<(String, String)> = t
-            .manifest
-            .secrets
-            .iter()
-            .filter(|s| is_viewable(s))
+        let shown: Vec<(String, String)> = viewable(t, &old)
+            .into_iter()
             .filter_map(|s| old.get(&s.key).map(|v| (s.key.clone(), v.clone())))
             .collect();
         crate::audit::record("app.passwords_shown", &name);
         return Ok(render(passwords_view(&apps, &name, None, shown)?));
     }
-    let Some(secret) = t
-        .manifest
-        .secrets
-        .iter()
-        .find(|s| s.key == form.key && is_viewable(s) && s.rotate)
+    let Some(secret) = viewable(t, &old)
+        .into_iter()
+        .find(|s| s.key == form.key && s.rotate)
     else {
         return Ok(render(page("This password cannot be rotated here.")?));
     };
@@ -705,7 +711,7 @@ pub async fn logcap_submit(
 
 #[cfg(test)]
 mod tests {
-    use super::used_by;
+    use super::{used_by, viewable};
 
     /// A setting nobody reads would be saved and change nothing.
     #[test]
@@ -728,5 +734,20 @@ mod tests {
         assert!(!used_by(&t, old, "SMTP_HOST"));
         assert!(!used_by(&t, old, "SMTP_SECURITY"));
         assert!(used_by(&t, "x: ${SMTP_SSL:-False}", "SMTP_SECURITY"));
+    }
+
+    #[test]
+    fn only_passwords_the_install_has_are_offered() {
+        let catalog = crate::template::catalog(None).unwrap();
+        let t = catalog
+            .iter()
+            .find(|t| t.manifest.app.id == "stirling-pdf")
+            .unwrap();
+        // Installed before the template had a password: `.env` never got one.
+        let mut env = std::collections::BTreeMap::new();
+        assert!(viewable(t, &env).is_empty());
+        env.insert("ADMIN_PASSWORD".to_string(), "x".to_string());
+        let keys: Vec<&str> = viewable(t, &env).iter().map(|s| s.key.as_str()).collect();
+        assert_eq!(keys, ["ADMIN_PASSWORD"]);
     }
 }
