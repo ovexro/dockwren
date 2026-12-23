@@ -137,6 +137,14 @@ name = "create-admin"
 service = "vikunja"
 run = ["/app/vikunja/vikunja", "user", "create", "--username", "${ADMIN_USER}", "--email", "${ADMIN_EMAIL}", "--password", "${ADMIN_PASSWORD}"]
 
+# With e-mail configured Vikunja creates the account unconfirmed and refuses the shown password until
+# the mailed link is clicked; the link points at PUBLIC_URL, and wrong SMTP settings mean no mail at all.
+# The first account of a new install is the admin the owner just asked for, so it starts active.
+[[post_start]]
+name = "activate-admin"
+service = "vikunja"
+run = ["/app/vikunja/vikunja", "user", "change-status", "1", "--enable"]
+
 [mail_test]
 service = "vikunja"
 run = ["/app/vikunja/vikunja", "testmail", "${TEST_EMAIL}"]
