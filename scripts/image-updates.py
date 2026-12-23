@@ -18,6 +18,10 @@ components count, so release candidates and other variants are never offered. Fo
 the same major line (a normal template bump) and, separately, the newest of a higher major (a decision, not a
 bump). A pin with ONE number (postgres:16-alpine, valkey:9) is a rolling tag: only a higher major is reported.
 
+A tag whose GitHub release is marked pre-release is not offered either (n8n publishes its next minor that way while
+its stable tag stays behind); it is named as skipped, and a pin that is itself a pre-release is called out. This needs
+a GitHub changelog in the manifest and `gh`.
+
 "SECURITY?" next to an update means a GitHub release note between the pin and the newest tag mentions security,
 CVE, GHSA or vulnerability (needs `gh`; best effort, read the notes before trusting it either way). It does NOT
 see base-image problems (the mariadb gosu / Go version, PHP inside nextcloud): those stay manual.
@@ -149,7 +153,17 @@ def digest_report(refs):
     return rebuilt, same, skipped
 
 
-def candidates(tags, pin):
+def prerelease_versions(rel):
+    """Versions that GitHub lists only as pre-release; a tag name with a suffix (v2.0.0-rc.1) says nothing about 2.0.0."""
+    pre, stable = set(), set()
+    for r in rel or []:
+        m = re.search(r"\d+(?:\.\d+)+$", r.get("tag_name", ""))
+        if m:
+            (pre if r.get("prerelease") else stable).add(vtuple(m[0]))
+    return pre - stable
+
+
+def candidates(tags, pin, skip=frozenset()):
     m = PIN_RE.match(pin)
     if not m:
         return None
@@ -162,7 +176,7 @@ def candidates(tags, pin):
         if not c or c["pre"] != pre or c["suf"] != suf or c["num"].count(".") + 1 != n:
             continue
         v = vtuple(c["num"])
-        if v <= cur:
+        if v <= cur or v in skip:
             continue
         if v[0] == cur[0]:
             if n > 1 and (best_same is None or v > best_same[0]):
@@ -178,7 +192,7 @@ def gh_releases(changelog):
     if not m:
         return None
     try:
-        out = subprocess.run(["gh", "api", f"repos/{m[1]}/releases?per_page=40"], capture_output=True, text=True, timeout=40)
+        out = subprocess.run(["gh", "api", f"repos/{m[1]}/releases?per_page=100"], capture_output=True, text=True, timeout=40)
         rel = json.loads(out.stdout)
         return rel if isinstance(rel, list) else None
     except Exception:
@@ -265,15 +279,20 @@ def main():
         if res is None:
             lines_err.append(f"{app:16} {ref}: tag shape not understood, check by hand")
             continue
-        same, major, rolling = res
-        if not same and not major:
+        rel = gh_cache.get(changelog)
+        pre = prerelease_versions(rel)
+        same, major, rolling = candidates(tagcache[ref], tag, pre)
+        held = [r[1] for r, kept in zip(res[:2], (same, major)) if r and r != kept]
+        note = f"  (pre-release skipped: {', '.join(held)})" if held else ""
+        pinned_pre = vtuple(PIN_RE.match(tag)["num"]) in pre
+        if not same and not major and not pinned_pre:
             current += 1
-            lines_ok.append(f"{app:16} {ref}  up to date{' (rolling tag)' if rolling else ''}")
+            lines_ok.append(f"{app:16} {ref}  up to date{' (rolling tag)' if rolling else ''}{note}")
             continue
-        parts = []
+        parts = ["PIN IS A PRE-RELEASE"] if pinned_pre else []
         if same:
-            sec = security_notes(gh_cache.get(changelog), vtuple(PIN_RE.match(tag)["num"]), same[0])
-            flag = "  SECURITY? " + ",".join(t for t, _ in sec) if sec else ("" if sec is not None else "  (notes not checked)")
+            sec = security_notes(rel, vtuple(PIN_RE.match(tag)["num"]), same[0])
+            flag = "  SECURITY? " + ",".join(t for t, _ in sec) if sec else ("" if sec is not None else "  (notes and pre-release flag not checked)")
             parts.append(f"-> {same[1]}{flag}")
             updates += 1
         elif major:
@@ -281,7 +300,7 @@ def main():
         if major and (show_majors or same):
             parts.append(f"newer major: {major[1]}")
         if parts:
-            lines_up.append(f"{app:16} {ref}  " + "  |  ".join(parts))
+            lines_up.append(f"{app:16} {ref}  " + "  |  ".join(parts) + note)
             if verbose:
                 lines_up += [f"{'':16}   {t}: {snip}" for t, snip in (sec or [])] if same else []
 

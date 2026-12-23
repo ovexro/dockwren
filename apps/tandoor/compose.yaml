@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
   tandoor:
-    image: vabene1111/recipes:2.7.11
+    image: vabene1111/recipes:2.7.12
     restart: unless-stopped
     depends_on:
       db:

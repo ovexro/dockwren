@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo fmt --check
+python3 -I -B scripts/test_image_updates.py -q
 cargo clippy --all-targets -- -D warnings
 # Tests must clean up after themselves (src/testdir.rs): a run may not add a dockwren-* or dw-* folder to the temp dir.
 tmp_before=$(find "${TMPDIR:-/tmp}" -maxdepth 1 \( -name 'dockwren-*' -o -name 'dw-*' \) | sort)
