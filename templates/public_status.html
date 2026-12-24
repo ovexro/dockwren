@@ -1,0 +1,5 @@
+<div id="pubstatus"{% if let Some(n) = next %} hx-get="/instances/{{ instance }}/public/status?n={{ n }}" hx-trigger="load delay:15s" hx-swap="outerHTML"{% endif %}>
+  <p><strong>{% if online %}Online{% else %}Not online yet{% endif %}</strong></p>
+  <ul>{% for l in lines %}<li><span class="st" data-state="{{ l.state }}">{{ l.text }}</span></li>{% endfor %}</ul>
+  <p><button type="button" hx-get="/instances/{{ instance }}/public/status" hx-target="#pubstatus" hx-swap="outerHTML">Check again</button>{% if next.is_some() %} <small>Checks again by itself every 15 seconds.</small>{% endif %}</p>
+</div>

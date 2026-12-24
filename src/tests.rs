@@ -1678,6 +1678,8 @@ async fn app_routes_need_a_session() {
         ("POST", "/instances/gt/public"),
         ("POST", "/instances/gt/public/publish"),
         ("POST", "/instances/gt/public/direct"),
+        ("GET", "/instances/gt/public/plan"),
+        ("GET", "/instances/gt/public/status"),
         ("GET", "/notifications"),
         ("GET", "/notifications/list"),
         ("GET", "/notifications/count"),

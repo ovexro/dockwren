@@ -81,9 +81,9 @@ pub fn valid_token(t: &str) -> bool {
 }
 
 /// Names of the domains the token can see (read-only).
-pub async fn zone_names(s: &Settings) -> Result<Vec<String>, String> {
+pub async fn zone_names(token: &str) -> Result<Vec<String>, String> {
     let api = Api {
-        token: s.token.clone(),
+        token: token.to_string(),
     };
     let z = api.call("GET", "/zones?per_page=50", None).await?;
     Ok(z["result"]
@@ -98,6 +98,11 @@ pub async fn zone_names(s: &Settings) -> Result<Vec<String>, String> {
 /// True when no domain in `zones` can hold `host` (so publishing it would fail).
 pub fn outside_zones(host: &str, zones: &[String]) -> bool {
     !zone_candidates(host).iter().any(|c| zones.contains(c))
+}
+
+/// Like [`outside_zones`], but the domain itself is inside its own zone.
+pub fn outside_zones_or_apex(host: &str, zones: &[String]) -> bool {
+    !zones.iter().any(|z| z == host) && outside_zones(host, zones)
 }
 
 /// New ingress list with a rule for `host` inserted before the catch-all.
@@ -197,6 +202,204 @@ impl Api {
         }
         Ok(v)
     }
+
+    /// (id, name) of the zone in this account that holds `host`.
+    async fn zone_of(&self, host: &str) -> Result<(String, String), String> {
+        for cand in zone_candidates(host) {
+            let r = self
+                .call("GET", &format!("/zones?name={cand}"), None)
+                .await?;
+            if let Some(z) = r["result"][0]["id"].as_str() {
+                return Ok((z.to_string(), cand));
+            }
+        }
+        Err(format!(
+            "no Cloudflare zone found for {host} (does the token cover it?)"
+        ))
+    }
+
+    async fn records(&self, zone_id: &str, host: &str) -> Result<Vec<Value>, String> {
+        let r = self
+            .call(
+                "GET",
+                &format!("/zones/{zone_id}/dns_records?name={host}"),
+                None,
+            )
+            .await?;
+        Ok(r["result"].as_array().cloned().unwrap_or_default())
+    }
+
+    async fn delete_record(&self, zone_id: &str, record: &Value) -> Result<(), String> {
+        let id = record["id"].as_str().ok_or("DNS record without an id")?;
+        self.call(
+            "DELETE",
+            &format!("/zones/{zone_id}/dns_records/{id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+}
+
+/// Comment on the address records direct HTTPS creates, so they are recognised as ours.
+pub const DIRECT_COMMENT: &str = "Dockwren direct HTTPS";
+
+fn is_direct_record(r: &Value) -> bool {
+    r["comment"] == DIRECT_COMMENT && matches!(r["type"].as_str(), Some("A" | "AAAA"))
+}
+
+fn describe(r: &Value) -> String {
+    format!(
+        "{} {}",
+        r["type"].as_str().unwrap_or("?"),
+        r["content"].as_str().unwrap_or("?")
+    )
+}
+
+fn conflict(host: &str, records: &[&Value]) -> String {
+    let list: Vec<String> = records.iter().map(|r| describe(r)).collect();
+    format!(
+        "{DNS_CONFLICT}{host} already exists ({}); not overwriting",
+        list.join(", ")
+    )
+}
+
+/// What has to change so that `host` is one DNS-only A record to `ip`.
+#[derive(Debug)]
+struct AddressPlan<'a> {
+    delete: Vec<&'a Value>,
+    create: bool,
+}
+
+/// Only address records (A, AAAA, CNAME) matter: TXT, MX and the like live beside an A record.
+/// Records we made (our comment, or a CNAME to our tunnel) are changed freely; anything else
+/// only with `replace`.
+fn plan_address<'a>(
+    records: &'a [Value],
+    host: &str,
+    ip: &str,
+    tunnel_target: Option<&str>,
+    replace: bool,
+) -> Result<AddressPlan<'a>, String> {
+    let address: Vec<&Value> = records
+        .iter()
+        .filter(|r| matches!(r["type"].as_str(), Some("A" | "AAAA" | "CNAME")))
+        .collect();
+    let good = |r: &Value| r["type"] == "A" && r["content"] == ip && r["proxied"] != true;
+    let ours = |r: &Value| {
+        is_direct_record(r)
+            || (r["type"] == "CNAME" && tunnel_target.is_some_and(|t| r["content"] == t))
+    };
+    let foreign: Vec<&Value> = address
+        .iter()
+        .copied()
+        .filter(|r| !good(r) && !ours(r))
+        .collect();
+    if !foreign.is_empty() && !replace {
+        return Err(conflict(host, &foreign));
+    }
+    let keep = address.iter().copied().find(|r| good(r));
+    Ok(AddressPlan {
+        delete: address
+            .iter()
+            .copied()
+            .filter(|r| keep.is_none_or(|k| !std::ptr::eq(k, *r)))
+            .collect(),
+        create: keep.is_none(),
+    })
+}
+
+/// Make `host` a DNS-only A record to `ip`. With `apply` false only reads and reports.
+/// Returns true when a record was (or would be) created.
+pub async fn address_record(
+    token: &str,
+    host: &str,
+    ip: std::net::Ipv4Addr,
+    tunnel_target: Option<&str>,
+    replace: bool,
+    apply: bool,
+    log: &mut (dyn FnMut(&str) + Send),
+) -> Result<bool, String> {
+    let api = Api {
+        token: token.to_string(),
+    };
+    let (zone_id, _) = api.zone_of(host).await?;
+    let records = api.records(&zone_id, host).await?;
+    let ip = ip.to_string();
+    let plan = plan_address(&records, host, &ip, tunnel_target, replace)?;
+    for r in &plan.delete {
+        if apply {
+            log(&format!("DNS: remove old record {host} -> {}", describe(r)));
+            api.delete_record(&zone_id, r).await?;
+        }
+    }
+    if !apply {
+        return Ok(plan.create);
+    }
+    if plan.create {
+        log(&format!("DNS: add A record {host} -> {ip} (DNS only)"));
+        let body = json!({"type": "A", "name": host, "content": ip, "proxied": false, "comment": DIRECT_COMMENT});
+        api.call(
+            "POST",
+            &format!("/zones/{zone_id}/dns_records"),
+            Some(&body),
+        )
+        .await?;
+    } else {
+        log(&format!("DNS: {host} already points at {ip}"));
+    }
+    Ok(plan.create)
+}
+
+/// Delete the address record direct HTTPS made for `host`; records made by hand stay.
+pub async fn remove_address_record(
+    token: &str,
+    host: &str,
+    log: &mut (dyn FnMut(&str) + Send),
+) -> Result<(), String> {
+    let api = Api {
+        token: token.to_string(),
+    };
+    let (zone_id, _) = api.zone_of(host).await?;
+    for r in api.records(&zone_id, host).await? {
+        if is_direct_record(&r) {
+            log(&format!("DNS: remove {host} -> {}", describe(&r)));
+            api.delete_record(&zone_id, &r).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Drop the tunnel route for `host` before it is published directly. A route that leads to
+/// something else than `service` was not made for this app and stops the switch.
+pub async fn release_tunnel(
+    s: &Settings,
+    host: &str,
+    service: &str,
+    apply: bool,
+    log: &mut (dyn FnMut(&str) + Send),
+) -> Result<(), String> {
+    let api = Api {
+        token: s.token.clone(),
+    };
+    let cfg_path = format!(
+        "/accounts/{}/cfd_tunnel/{}/configurations",
+        s.account, s.tunnel
+    );
+    let cur = api.call("GET", &cfg_path, None).await?;
+    let mut config = cur["result"]["config"].clone();
+    let existing: Vec<Value> = config["ingress"].as_array().cloned().unwrap_or_default();
+    // Same rule test as publishing: refuses a route that goes elsewhere.
+    plan_ingress(&existing, host, service)?;
+    if let Some(new) = plan_removal(&existing, host)
+        && apply
+    {
+        log(&format!("tunnel route: remove {host}"));
+        config["ingress"] = Value::Array(new);
+        api.call("PUT", &cfg_path, Some(&json!({"config": config})))
+            .await?;
+    }
+    Ok(())
 }
 
 /// Name of the Access application we create for `host`; used to recognise our own on removal.
@@ -416,6 +619,12 @@ pub async fn publish_after_install(
         log(&format!("could not record hostname: {e}"));
         return;
     }
+    if crate::direct::is_direct(dir) {
+        log(&format!(
+            "{host} is published directly: Caddy serves it from this server. Point its DNS record here (the app's Public URL page shows it)."
+        ));
+        return;
+    }
     let Some(settings) = Settings::from_env() else {
         log(&format!(
             "hostname recorded; Cloudflare is not configured here. Publish it with: dockwren expose {name} --yes"
@@ -468,20 +677,10 @@ pub async fn expose(
         token: s.token.clone(),
     };
 
-    let mut zone = None;
-    for cand in zone_candidates(host) {
-        let r = api
-            .call("GET", &format!("/zones?name={cand}"), None)
-            .await?;
-        if let Some(z) = r["result"][0]["id"].as_str() {
-            zone = Some((z.to_string(), cand));
-            break;
-        }
-    }
-    let (zone_id, zone_name) = zone
-        .ok_or_else(|| format!("no Cloudflare zone found for {host} (does the token cover it?)"))?;
+    let (zone_id, zone_name) = api.zone_of(host).await?;
     log(&format!("zone {zone_name}"));
 
+    // Everything is read and judged first: a refusal must leave nothing half configured.
     let cfg_path = format!(
         "/accounts/{}/cfd_tunnel/{}/configurations",
         s.account, s.tunnel
@@ -492,7 +691,33 @@ pub async fn expose(
         config = json!({});
     }
     let existing: Vec<Value> = config["ingress"].as_array().cloned().unwrap_or_default();
-    match plan_ingress(&existing, host, service)? {
+    let ingress = plan_ingress(&existing, host, service)?;
+
+    let target = format!("{}.cfargotunnel.com", s.tunnel);
+    let records = api.records(&zone_id, host).await?;
+    let ours = |r: &Value| r["type"] == "CNAME" && r["content"] == target.as_str();
+    let others: Vec<&Value> = records.iter().filter(|r| !ours(r)).collect();
+    // A record direct HTTPS made is ours to remove; anything else needs a yes.
+    let foreign: Vec<&Value> = others
+        .iter()
+        .copied()
+        .filter(|r| !is_direct_record(r))
+        .collect();
+    if !foreign.is_empty() && !replace_dns {
+        return Err(conflict(host, &foreign));
+    }
+
+    let access_plan = if access.is_empty() {
+        None
+    } else {
+        let apps = api
+            .call("GET", &format!("/accounts/{}/access/apps", s.account), None)
+            .await?;
+        let apps: Vec<Value> = apps["result"].as_array().cloned().unwrap_or_default();
+        Some(plan_access(&apps, host)?)
+    };
+
+    match ingress {
         None => log("tunnel route: already in place"),
         Some(new) => {
             log(&format!("tunnel route: add {host} -> {service}"));
@@ -505,60 +730,26 @@ pub async fn expose(
     }
 
     // Access goes in before the DNS record so the app is never reachable unprotected.
-    if !access.is_empty() {
-        let apps = api
-            .call("GET", &format!("/accounts/{}/access/apps", s.account), None)
-            .await?;
-        let apps: Vec<Value> = apps["result"].as_array().cloned().unwrap_or_default();
-        match plan_access(&apps, host)? {
-            AccessPlan::Present => log("Access: application already in place (not changed)"),
-            AccessPlan::Create => {
-                log(&format!("Access: only {} may sign in", access.join(", ")));
-                if apply {
-                    api.call(
-                        "POST",
-                        &format!("/accounts/{}/access/apps", s.account),
-                        Some(&access_body(host, access)),
-                    )
-                    .await?;
-                }
+    match access_plan {
+        None => {}
+        Some(AccessPlan::Present) => log("Access: application already in place (not changed)"),
+        Some(AccessPlan::Create) => {
+            log(&format!("Access: only {} may sign in", access.join(", ")));
+            if apply {
+                api.call(
+                    "POST",
+                    &format!("/accounts/{}/access/apps", s.account),
+                    Some(&access_body(host, access)),
+                )
+                .await?;
             }
         }
     }
 
-    let target = format!("{}.cfargotunnel.com", s.tunnel);
-    let dns = api
-        .call(
-            "GET",
-            &format!("/zones/{zone_id}/dns_records?name={host}"),
-            None,
-        )
-        .await?;
-    let records: Vec<Value> = dns["result"].as_array().cloned().unwrap_or_default();
-    let ours = |r: &Value| r["type"] == "CNAME" && r["content"] == target.as_str();
-    let others: Vec<&Value> = records.iter().filter(|r| !ours(r)).collect();
-    if !others.is_empty() && !replace_dns {
-        let r = others[0];
-        return Err(format!(
-            "{DNS_CONFLICT}{host} already exists ({} {}); not overwriting",
-            r["type"].as_str().unwrap_or("?"),
-            r["content"].as_str().unwrap_or("?")
-        ));
-    }
     for r in &others {
-        let (ty, content) = (
-            r["type"].as_str().unwrap_or("?"),
-            r["content"].as_str().unwrap_or("?"),
-        );
-        log(&format!("DNS: remove old {ty} record {host} -> {content}"));
+        log(&format!("DNS: remove old record {host} -> {}", describe(r)));
         if apply {
-            let id = r["id"].as_str().ok_or("DNS record without an id")?;
-            api.call(
-                "DELETE",
-                &format!("/zones/{zone_id}/dns_records/{id}"),
-                None,
-            )
-            .await?;
+            api.delete_record(&zone_id, r).await?;
         }
     }
     if records.iter().any(ours) {
@@ -598,18 +789,7 @@ pub async fn unexpose(
         token: s.token.clone(),
     };
 
-    let mut zone = None;
-    for cand in zone_candidates(host) {
-        let r = api
-            .call("GET", &format!("/zones?name={cand}"), None)
-            .await?;
-        if let Some(z) = r["result"][0]["id"].as_str() {
-            zone = Some((z.to_string(), cand));
-            break;
-        }
-    }
-    let (zone_id, zone_name) = zone
-        .ok_or_else(|| format!("no Cloudflare zone found for {host} (does the token cover it?)"))?;
+    let (zone_id, zone_name) = api.zone_of(host).await?;
     log(&format!("zone {zone_name}"));
 
     let cfg_path = format!(
@@ -821,6 +1001,65 @@ mod tests {
             b["policies"][0]["include"][1]["email"]["email"],
             "y@example.com"
         );
+    }
+
+    fn record(kind: &str, content: &str, proxied: bool, comment: Option<&str>) -> Value {
+        json!({"id": "r", "type": kind, "content": content, "proxied": proxied, "comment": comment})
+    }
+
+    #[test]
+    fn a_txt_record_does_not_block_an_address_record() {
+        let r = [
+            record("TXT", "verify=1", false, None),
+            record("MX", "mail", false, None),
+        ];
+        let p = plan_address(&r, "a.example.com", "203.0.113.7", None, false).unwrap();
+        assert!(p.create && p.delete.is_empty());
+    }
+
+    #[test]
+    fn a_matching_address_is_kept_and_a_foreign_one_needs_replace() {
+        let good = [record("A", "203.0.113.7", false, None)];
+        let p = plan_address(&good, "a.example.com", "203.0.113.7", None, false).unwrap();
+        assert!(!p.create && p.delete.is_empty());
+        for other in [
+            record("A", "198.51.100.1", false, None),
+            record("A", "203.0.113.7", true, None),
+            record("CNAME", "elsewhere.example.net", false, None),
+        ] {
+            let r = [other, record("TXT", "keep", false, None)];
+            let e = plan_address(&r, "a.example.com", "203.0.113.7", None, false).unwrap_err();
+            assert!(e.starts_with(DNS_CONFLICT) && !e.contains("TXT"), "{e}");
+            let p = plan_address(&r, "a.example.com", "203.0.113.7", None, true).unwrap();
+            assert!(p.create && p.delete.len() == 1);
+        }
+    }
+
+    #[test]
+    fn our_own_records_are_changed_without_asking() {
+        for ours in [
+            record("A", "198.51.100.1", false, Some(DIRECT_COMMENT)),
+            record("CNAME", "t1.cfargotunnel.com", true, None),
+        ] {
+            let r = [ours];
+            let p = plan_address(
+                &r,
+                "a.example.com",
+                "203.0.113.7",
+                Some("t1.cfargotunnel.com"),
+                false,
+            )
+            .unwrap();
+            assert!(p.create && p.delete.len() == 1);
+        }
+    }
+
+    #[test]
+    fn a_conflict_names_every_record() {
+        let a = record("TXT", "x", false, None);
+        let b = record("MX", "mail", false, None);
+        let e = conflict("a.example.com", &[&a, &b]);
+        assert!(e.contains("(TXT x, MX mail)"), "{e}");
     }
 
     #[test]

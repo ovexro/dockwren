@@ -7,7 +7,6 @@
 //! instance folders stay the single source of truth. Certificates live in `data/caddy/data`.
 
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::process::Command;
@@ -231,21 +230,23 @@ fn port_busy(ss: &str, port: u16) -> bool {
     })
 }
 
-async fn public_ip() -> Option<String> {
-    let out = Command::new("curl")
-        .args(["-sS", "--max-time", "5", "-4", "https://api.ipify.org"])
-        .stderr(Stdio::null())
-        .output()
-        .await
-        .ok()?;
-    let ip = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    ip.parse::<std::net::Ipv4Addr>().is_ok().then_some(ip)
+/// What a direct publish is about to do, for the checks.
+pub struct Target<'a> {
+    pub host: &'a str,
+    pub port: Option<u16>,
+    /// The address the DNS record points (or will point) at.
+    pub ip: std::net::Ipv4Addr,
+    /// Certificate through a DNS challenge instead of port 80.
+    pub dns_challenge: bool,
+    /// Dockwren writes the DNS record itself.
+    pub writes_dns: bool,
 }
 
 /// Things that must hold for Let's Encrypt to succeed. Read-only.
-pub async fn preflight(data_dir: &Path, host: &str, port: Option<u16>, dns: bool) -> Vec<Check> {
+pub async fn preflight(data_dir: &Path, t: &Target<'_>, view: &crate::dnslook::View) -> Vec<Check> {
+    let (host, dns) = (t.host, t.dns_challenge);
     let mut v: Vec<Check> = Vec::new();
-    v.push(match port {
+    v.push(match t.port {
         Some(p) => (true, false, format!("App listens on 127.0.0.1:{p}.")),
         None => (
             false,
@@ -273,52 +274,30 @@ pub async fn preflight(data_dir: &Path, host: &str, port: Option<u16>, dns: bool
             (true, false, format!("Port {p} is free for Caddy."))
         });
     }
-    let resolved: Vec<String> =
-        match tokio::time::timeout(Duration::from_secs(5), tokio::net::lookup_host((host, 443)))
-            .await
-        {
-            Ok(Ok(it)) => it
-                .filter(|a| a.is_ipv4())
-                .map(|a| a.ip().to_string())
-                .collect(),
-            _ => Vec::new(),
-        };
-    let mine = public_ip().await;
-    v.push(match (resolved.is_empty(), &mine) {
-        (false, _) if dns => (
-            true,
-            false,
-            format!("{host} resolves to {}. With the DNS challenge it may point anywhere, for example a LAN or Tailscale address.", resolved.join(", ")),
-        ),
-        (true, _) => (
-            false,
-            false,
-            if dns {
-                format!("{host} has no DNS record yet. The certificate will work, but nobody can open the address until you create an A record for it.")
-            } else {
-                format!("{host} has no DNS A record yet. Point it at this server's public IP before publishing, or the certificate will fail.")
-            },
-        ),
-        (false, Some(ip)) if resolved.iter().any(|r| r == ip) => {
-            (true, false, format!("{host} points at this server ({ip})."))
+    if !t.writes_dns {
+        let found: Vec<String> = view.a.iter().map(ToString::to_string).collect();
+        v.push(if view.a.is_empty() {
+            (false, true, format!("{host} has no DNS record yet. Add the record shown below, then publish."))
+        } else if view.a.contains(&t.ip) {
+            (true, false, format!("{host} points at this server ({}).", t.ip))
+        } else {
+            (
+                false,
+                false,
+                format!(
+                    "{host} points at {}, but this server's address is {}. If it is a proxy address (Cloudflare's orange cloud), switch the record to DNS only; otherwise fix the record.",
+                    found.join(", "),
+                    t.ip
+                ),
+            )
+        });
+        if !view.aaaa.is_empty() {
+            v.push((false, false, format!("{host} also has an IPv6 (AAAA) record. Let's Encrypt tries it first: remove it unless it reaches this server.")));
         }
-        (false, Some(ip)) => (
-            false,
-            false,
-            format!(
-                "{host} points at {}, but this server's public IP is {ip}. If it is a Cloudflare address, switch the record to DNS only (grey cloud) and remove the tunnel route. Otherwise fix the A record.",
-                resolved.join(", ")
-            ),
-        ),
-        (false, None) => (
-            true,
-            false,
-            format!("{host} resolves to {}; could not look up this server's public IP to compare.", resolved.join(", ")),
-        ),
-    });
+    }
     if dns {
         v.push(match crate::public::dns_token() {
-            Some(_) => (true, false, "Cloudflare token found; the certificate is requested with a DNS challenge, so port 80 is not needed.".to_string()),
+            Some(_) => (true, false, "The certificate is requested with a DNS challenge, so port 80 is not needed.".to_string()),
             None => (false, true, "No Cloudflare token: paste one in the Cloudflare tab (it needs Zone / DNS / Edit).".to_string()),
         });
     }
@@ -340,13 +319,19 @@ pub async fn preflight(data_dir: &Path, host: &str, port: Option<u16>, dns: bool
         true,
         false,
         if dns {
-            "To open the app from the internet, port 443 must be forwarded to this server (and allowed in ufw if it is active); for LAN or Tailscale only, nothing needs forwarding.".to_string()
+            "To open the app from the internet, port 443 must be forwarded to this server (and allowed in ufw if it is active); for your own network or Tailscale only, nothing needs forwarding.".to_string()
         } else {
             "Ports 80 and 443 must also be forwarded to this server on your router or firewall."
                 .to_string()
         },
     ));
     v
+}
+
+/// Stop publishing an app directly: Caddy drops the name (and goes away with the last one).
+pub async fn turn_off(data_dir: &Path, instances_root: &Path, dir: &Path) -> Result<(), String> {
+    set_direct(dir, false)?;
+    reconcile(data_dir, instances_root).await
 }
 
 /// `notAfter=Feb 15 13:35:21 2027 GMT` (openssl output) -> `Feb 15 2027`.

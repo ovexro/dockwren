@@ -1,20 +1,29 @@
 <div id="public">
-  <h3>Public URL for {{ instance }}</h3>
+  <h3>Public address for {{ instance }}</h3>
   {% if https_note %}<p><em>This app only works in a browser over HTTPS, so it needs a public hostname (or localhost).</em></p>{% endif %}
   {% if let Some(msg) = error %}<p role="alert">{{ msg }}</p>{% endif %}
   {% if saved %}<p>Saved.</p>{% endif %}
-  {% if let Some(w) = zone_warning %}<p role="alert">{{ w }}</p>{% endif %}
   {% if let Some((ok, lines)) = result %}
   <div role="status">
     <p><strong>{% if *ok %}Success{% else %}Failed{% endif %}</strong></p>
+    {% if !checks.is_empty() %}<ul>{% for (good, t) in checks %}<li>{% if *good %}OK{% else %}Problem{% endif %}: {{ t }}</li>{% endfor %}</ul>{% endif %}
     <ul>{% for l in lines %}<li>{{ l }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
   {% if offer_replace %}
   <form hx-post="/instances/{{ instance }}/public/publish" hx-target="#install" hx-swap="innerHTML show:#install:top">
     <input type="hidden" name="replace" value="yes">
-    <p>Replacing deletes the old DNS record(s) named above and points {{ hostname }} at this app instead. Whatever used that address (an old website, for example) stops working. The old values are listed in the result.</p>
+    <p>Replacing <strong>deletes the DNS record(s) named above</strong> and points {{ hostname }} at this app. Whatever used them stops working: an old website, or for TXT and MX records a domain verification or e-mail.</p>
     <button type="submit" class="primary">Replace it</button>
+  </form>
+  {% endif %}
+  {% if let Some((address, via_dns)) = replace_direct %}
+  <form hx-post="/instances/{{ instance }}/public/direct" hx-target="#install" hx-swap="innerHTML show:#install:top">
+    <input type="hidden" name="replace" value="yes">
+    <input type="hidden" name="address" value="{{ address }}">
+    {% if *via_dns %}<input type="hidden" name="via_dns" value="on">{% endif %}
+    <p>Replacing <strong>deletes the address record(s) named above</strong> and points {{ hostname }} at this server. Whatever used that address stops working.</p>
+    <button type="submit" class="primary" name="action" value="on">Replace it</button>
   </form>
   {% endif %}
   <form class="row" hx-post="/instances/{{ instance }}/public" hx-target="#install" hx-swap="innerHTML show:#install:top">
@@ -22,36 +31,11 @@
       <input name="hostname" value="{{ hostname }}" placeholder="blog.example.com"></label>
     <button type="submit" class="primary">Save</button>
     <button type="button" data-clear="install">Close</button>
-    <p><small>The web address people type in their browser to open this app. The domain must already be in your Cloudflare account. Leave empty to clear. Saving only records it; press Publish to make it reachable.</small></p>
   </form>
-  {% if command.is_some() %}
-  <p><strong>Cloudflare:</strong> {% if cf_ready %}<span class="st" data-state="running">Connected</span>{% else %}<span class="st" data-state="exited">Not connected</span> see the guide below.{% endif %}</p>
-  {% if cf_ready %}
-  <form hx-post="/instances/{{ instance }}/public/publish" hx-target="#install" hx-swap="innerHTML show:#install:top">
-    <button type="submit" class="primary">Publish https://{{ hostname }}</button>
-    <small>Adds the tunnel route and DNS record. It never overwrites an existing record.</small>
-  </form>
+  <p><small>The address people type to open this app, on a domain you own. Saving only records it; publishing is the next step. Leave empty to clear.</small></p>
+  {% if valid %}
+  <div hx-get="/instances/{{ instance }}/public/plan" hx-trigger="load" hx-swap="innerHTML">
+    <p role="status">Looking up the domain&#8230;</p>
+  </div>
   {% endif %}
-  {% endif %}
-  {% if command.is_some() %}
-  <h4>Or publish directly, without Cloudflare</h4>
-  <p><small>A Caddy container on this server answers on ports 80/443 and gets a free Let's Encrypt certificate. The hostname's A record must point at this server's public IP and ports 80/443 must reach it. Use either this or the Cloudflare tunnel for a hostname, never both. The DNS challenge variant uses your Cloudflare token to prove the domain instead, so port 80 is not needed and the address can be LAN or Tailscale only; the first time it builds a Caddy image with the Cloudflare plugin, which takes a few minutes.</small></p>
-  {% if !checks.is_empty() %}<ul>{% for (good, t) in checks %}<li>{% if *good %}OK{% else %}Problem{% endif %}: {{ t }}</li>{% endfor %}</ul>{% endif %}
-  <form hx-post="/instances/{{ instance }}/public/direct" hx-target="#install" hx-swap="innerHTML show:#install:top">
-    <button type="submit" name="action" value="check">Check</button>
-    <button type="submit" class="primary" name="action" value="on">Publish directly</button>
-    <button type="submit" name="action" value="check-dns">Check (DNS challenge)</button>
-    <button type="submit" class="primary" name="action" value="on-dns">Publish with DNS challenge</button>
-    {% if direct %}<button type="submit" name="action" value="off">Turn direct HTTPS off</button>{% endif %}
-  </form>
-  {% if direct %}<p><strong>Direct HTTPS is on for this app.</strong>{% if let Some(d) = cert_expiry %} Certificate valid until {{ d }} (Caddy renews it by itself).{% else %} No certificate served yet; it can take a minute after publishing.{% endif %}</p>{% endif %}
-  {% endif %}
-  {% if let Some(s) = snippet %}
-  <p>Add this rule to your Cloudflare Tunnel (ingress, above the catch-all):</p>
-  <pre>{{ s }}</pre>
-  {% endif %}
-  {% if command.is_some() %}
-  <p><small>To connect Cloudflare, open the <a href="/cloudflare">Cloudflare</a> tab and paste a token; the guide there explains how to create one. From the command line you can also run <code>dockwren expose {{ instance }}</code>.</small></p>
-  {% endif %}
-  <p><small>Do not put Cloudflare Access in front of apps used by mobile or desktop clients (for example Vaultwarden); the app's own login protects it.</small></p>
 </div>

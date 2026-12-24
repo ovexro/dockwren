@@ -106,6 +106,15 @@ main details:not(.crow, .field-group) { margin-bottom: .75rem; }
 main details.about { margin: .4rem 0 .75rem; }
 details.about > summary { font-weight: 400; font-size: var(--fs-md); color: var(--muted); }
 details.about > p { margin: .4rem 0 0; font-size: var(--fs-md); color: var(--muted); }
+/* The "?" beside a choice: tap to read what it means; works without a mouse */
+.hint-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin: 1rem 0 .35rem; }
+.hint-row > h4, .hint-row > p { margin: 0; }
+main details.hint, details.hint { margin: 0; }
+details.hint[open] { flex-basis: 100%; }
+details.hint > summary { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--muted); font-size: var(--fs-md); }
+details.hint > summary::before, details.hint[open] > summary::before { content: none; }
+details.hint > p { margin: .4rem 0 0; max-width: 34rem; font-size: var(--fs-md); color: var(--muted); }
+#pubstatus ul { list-style: none; padding: 0; margin: .35rem 0 .6rem; }
 
 textarea { resize: vertical; font-family: var(--mono); font-size: var(--fs-md); }
 fieldset.target { border: 1px solid var(--border); border-radius: var(--r); margin: .75rem 0; padding: .25rem 1rem .75rem; }

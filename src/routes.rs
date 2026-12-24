@@ -125,6 +125,8 @@ pub(super) fn app(
             post(apps::public_publish),
         )
         .route("/instances/{name}/public/direct", post(apps::public_direct))
+        .route("/instances/{name}/public/plan", get(apps::public_plan))
+        .route("/instances/{name}/public/status", get(apps::public_status))
         .route("/settings/notifications", get(notify::kinds_show))
         .route("/settings/notifications/{kind}", post(notify::kind_set))
         .route("/settings/channels", get(deliver::show).post(deliver::save))

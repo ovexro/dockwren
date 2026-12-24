@@ -1,0 +1,24 @@
+<div class="hint-row">
+  <p>{% if case == "unknown" %}No DNS servers found for <code>{{ hostname }}</code>. Check the spelling and that the domain is registered.{% else %}DNS of <code>{{ zone }}</code> is managed by <strong>{{ provider }}</strong>.{% endif %}</p>
+  <details class="hint"><summary aria-label="What is DNS?">?</summary>
+    <p>DNS is the phone book that turns a name into an address. It is managed where the domain's name servers are, which is not always where you bought the domain.</p></details>
+</div>
+<div id="pubstatus" hx-get="/instances/{{ instance }}/public/status" hx-trigger="load" hx-swap="outerHTML">
+  <p role="status">Checking the address&#8230;</p>
+</div>
+{% if port.is_none() %}
+<p role="alert">This app has no web port to publish.</p>
+{% else %}
+{% if tunnel_ready %}
+{% include "public_tunnel.html" %}
+<details{% if direct %} open{% endif %}><summary>Or publish directly, without Cloudflare's tunnel</summary>
+{% include "public_direct.html" %}
+</details>
+{% else %}
+{% include "public_direct.html" %}
+<details><summary>Or publish through a Cloudflare Tunnel (no open ports)</summary>
+{% include "public_tunnel.html" %}
+</details>
+{% endif %}
+{% endif %}
+<p><small>Do not put Cloudflare Access in front of apps used by mobile or desktop clients (for example Vaultwarden); the app's own login protects it.</small></p>

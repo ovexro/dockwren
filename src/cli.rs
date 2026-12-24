@@ -48,7 +48,13 @@ pub(super) async fn cli_expose(cfg: &config::Config, args: &[String]) -> Result<
         replace_dns,
         &mut |s| println!("  {s}"),
     )
-    .await
+    .await?;
+    // One method per name: the tunnel took over.
+    if apply && direct::is_direct(&dir) {
+        direct::turn_off(&cfg.data_dir, &cfg.instances_dir(), &dir).await?;
+        println!("  direct HTTPS turned off for {host}");
+    }
+    Ok(())
 }
 
 /// `dockwren unexpose <instance> [--yes]`: remove the tunnel route and DNS record, then forget the hostname.
@@ -66,6 +72,18 @@ pub(super) async fn cli_unexpose(cfg: &config::Config, args: &[String]) -> Resul
         return Err(format!("no instance named {name}"));
     }
     let host = public::read(&dir).ok_or("this instance has no public hostname")?;
+    if direct::is_direct(&dir) {
+        if !apply {
+            println!("  would turn off direct HTTPS for {host}; re-run with --yes to apply");
+            return Ok(());
+        }
+        direct::turn_off(&cfg.data_dir, &cfg.instances_dir(), &dir).await?;
+        println!("  direct HTTPS turned off for {host}");
+        if let Some(token) = public::dns_token() {
+            public::remove_address_record(&token, &host, &mut |s| println!("  {s}")).await?;
+        }
+        return public::write(&dir, "");
+    }
     let settings = public::Settings::from_env().ok_or(
         "Cloudflare is not connected: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and DOCKWREN_TUNNEL_ID, or paste a token in the panel's Cloudflare tab (and run this with the same DOCKWREN_DATA)",
     )?;

@@ -1,0 +1,25 @@
+<div class="hint-row">
+  <h4>Through Cloudflare Tunnel</h4>
+  <details class="hint"><summary aria-label="About the Cloudflare Tunnel">?</summary>
+    <p>This server opens the connection to Cloudflare itself, and visitors come through it. No router or firewall changes, and it works behind a provider that shares addresses (CGNAT). Cloudflare provides the certificate and can see the traffic. The free certificate covers one level: app.example.com, not a.app.example.com.</p></details>
+</div>
+{% if tunnel_ready %}
+<form hx-post="/instances/{{ instance }}/public/publish" hx-target="#install" hx-swap="innerHTML show:#install:top"{% if direct %} hx-confirm="Publish {{ hostname }} through the tunnel? Direct HTTPS for this name is turned off."{% endif %}>
+  <button type="submit" class="primary">Publish https://{{ hostname }}</button>
+  <p><small>Adds the tunnel route and the DNS record by itself. An existing record is never overwritten without asking.</small></p>
+</form>
+{% else %}
+{% if case == "auto" %}
+<p>Cloudflare is connected, but no tunnel is chosen yet. Open the <a href="/cloudflare">Cloudflare</a> tab.</p>
+{% elif case == "notoken" %}
+<p>Your domain is on Cloudflare. Connect it once in the <a href="/cloudflare">Cloudflare</a> tab (the guide there takes about 2 minutes); after that one button creates everything.</p>
+{% elif case == "tokenerror" %}
+<p role="alert">The connected Cloudflare token could not be used: {{ token_problem }} Check the <a href="/cloudflare">Cloudflare</a> tab.</p>
+{% elif case == "notcovered" %}
+<p>Cloudflare is connected, but the token covers only {{ zones }}. Make a token that includes this domain and paste it in the <a href="/cloudflare">Cloudflare</a> tab.</p>
+{% elif case == "notdelegated" %}
+<p>The domain is in your Cloudflare account but its name servers still point elsewhere. Change them where you bought the domain to the two Cloudflare shows you; it can take a few hours.</p>
+{% else %}
+<p>The tunnel needs the domain's DNS on Cloudflare. It is free and the domain stays registered where you bought it: add the domain in Cloudflare, change the name servers at your registrar to the two Cloudflare shows, then <a href="/cloudflare">connect</a>.</p>
+{% endif %}
+{% endif %}

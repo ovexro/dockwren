@@ -4,6 +4,8 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
+
+- Publishing flow built (2026-12-24), UNRELEASED: at the release add it to `scripts/features.txt` + `site/index.html`. Not tested with a real Let's Encrypt issue after the change (needs a test VPS and a DNS record under a real domain: ask). Live UI test: `~/work/tools/dockwren_publish_ui.py`. Renaming a tunnel-published hostname still leaves the old route (`dockwren unexpose` before renaming).
 - More catalog templates (64 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-24
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.183; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-24
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22

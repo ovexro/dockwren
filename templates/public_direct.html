@@ -1,0 +1,23 @@
+<div class="hint-row">
+  <h4>Directly to this server</h4>
+  <details class="hint"><summary aria-label="About direct HTTPS">?</summary>
+    <p>Visitors connect straight to this server. A small web server (Caddy) gets a free Let's Encrypt certificate and renews it by itself. From the internet, ports 80 and 443 must reach this server (router forwarding and firewall). It works with any DNS provider. Tip: one record named * points every name of the domain here, so further apps need no new record.</p></details>
+</div>
+{% if case != "auto" %}
+<p>Add this record, then press Publish directly. {{ where_to_add }}</p>
+<div class="table-wrap"><table>
+  <tr><th>Type</th><th>Name (or Host)</th><th>Value</th></tr>
+  <tr><td>A</td><td><code>{{ label }}</code></td><td><code>{% if public_ip.is_empty() %}this server's public address{% else %}{{ public_ip }}{% endif %}</code></td></tr>
+</table></div>
+{% endif %}
+<form hx-post="/instances/{{ instance }}/public/direct" hx-target="#install" hx-swap="innerHTML show:#install:top">
+  {% if case == "auto" %}
+  <label>Point the name at
+    <select name="address">{% for a in addresses %}<option value="{{ a.0 }}">{{ a.1 }}</option>{% endfor %}</select></label>
+  <label><input type="checkbox" name="via_dns"> My provider blocks port 80 (prove the domain through DNS instead)</label>
+  <p><small>Dockwren adds the DNS record itself. A private address always uses the DNS proof; the first time, that takes a few minutes.</small></p>
+  {% endif %}
+  <button type="submit" name="action" value="check">Check</button>
+  <button type="submit" class="primary" name="action" value="on">Publish directly</button>
+  {% if direct %}<button type="submit" name="action" value="off">Turn direct HTTPS off</button>{% endif %}
+</form>
