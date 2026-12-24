@@ -38,7 +38,7 @@ pub(super) async fn cli_expose(cfg: &config::Config, args: &[String]) -> Result<
     };
     let port = public::web_port(&dir).ok_or("this app has no WEB_PORT to publish")?;
     let settings = public::Settings::from_env().ok_or(
-        "Cloudflare is not connected: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and DOCKWREN_TUNNEL_ID, or paste a token in the panel's Cloudflare tab (and run this with the same DOCKWREN_DATA)",
+        "Cloudflare is not connected: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and DOCKWREN_TUNNEL_ID, or paste a token in Settings → Cloudflare in the panel (and run this with the same DOCKWREN_DATA)",
     )?;
     // The old name stops being served before the app forgets it.
     if let Some(old) = old.as_ref().filter(|o| **o != host) {
@@ -102,7 +102,7 @@ pub(super) async fn cli_unexpose(cfg: &config::Config, args: &[String]) -> Resul
         return public::write(&dir, "");
     }
     let settings = public::Settings::from_env().ok_or(
-        "Cloudflare is not connected: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and DOCKWREN_TUNNEL_ID, or paste a token in the panel's Cloudflare tab (and run this with the same DOCKWREN_DATA)",
+        "Cloudflare is not connected: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and DOCKWREN_TUNNEL_ID, or paste a token in Settings → Cloudflare in the panel (and run this with the same DOCKWREN_DATA)",
     )?;
     let service = public::web_port(&dir).map(public::service_url);
     public::unexpose(

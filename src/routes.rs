@@ -31,6 +31,7 @@ pub(super) fn app(
         .route("/apps/{id}/vulns", get(vulns_page))
         .route("/containers", get(containers_page))
         .route("/resources", get(resources_page))
+        .route("/resources/tab/{tab}", get(resources_tab))
         .route("/settings", get(settings_page))
         .route("/settings/tab/{tab}", get(settings_tab))
         .route("/settings/audit", get(audit::show))

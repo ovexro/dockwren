@@ -28,6 +28,7 @@ tbody tr:last-child td { border-bottom: 0; }
 /* Cells are left-aligned; .r right-aligns (action buttons, sizes); .num right-aligns a column of numbers (header too) and keeps the digits in line */
 td.r { text-align: right; white-space: nowrap; }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { white-space: nowrap; }
 @media (max-width: 40rem) {
   .table-wrap { overflow-x: auto; }
   td.r { white-space: normal; text-align: left; }

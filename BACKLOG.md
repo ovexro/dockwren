@@ -6,7 +6,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 
 UX audit (user, 2026-12-24: do all of it, in order, over several sessions; shared classes, not per-page rules):
-- UX menu (variants first): Cloudflare under Settings (phone bar 7 → 6); Disk usage + cleanup to Resources. Verified open 2026-12-24
 - UX audit round 2: not looked at yet: Public URL, Restore, install form, app Settings, dark theme, phone with real data. Verified open 2026-12-24
 
 - Direct HTTPS through the DNS challenge (port 80 blocked) not tried with a real certificate since v0.1.184; HTTP-01 and the record write/remove were (live UI test: `~/work/tools/dockwren_publish_ui.py`). Verified open 2026-12-24
@@ -22,7 +21,8 @@ UX audit (user, 2026-12-24: do all of it, in order, over several sessions; share
 - A passkey confirms an action in place of the code only; the password stays (user, 2026-12-23).
 - Backups pause the app (`docker pause`, not `compose stop`) and wait for its health check afterwards (user, 2026-12-23, v0.1.178). Adopted stacks keep stop/start. Live proof: `~/work/tools/dockwren_sqlite_backup_test.py` (test VPS).
 - Outside security review: DROPPED by the user (2026-12-22); audits stay internal. `docs/SECURITY-REVIEW.md` stays for anyone who wants to look.
-- UX left on purpose (2026-12-21): long Resources page (tabs only if the user asks); third-party templates without `category` show only under All.
+- Menu (user picked from variants, 2026-12-24): Cloudflare is a Settings tab of its own, Disk usage a second tab of Resources (the graphs stay one long page).
+- UX left on purpose (2026-12-21): third-party templates without `category` show only under All.
 - Password again only for what outlasts a session or reaches the server's files (user, 2026-12-22): 2FA on, passkey add, off-host target, a server folder other than the suggested one, editing an adopted stack. NOT for notification channels, Cloudflare connect, installs or deletes.
 - Phone bottom bar keeps short names (user, 2026-12-22): the full ones do not fit at 390 px (measured).
 - Sign-in with a passkey stays two-step (user, 2026-12-20): right password leads to the passkey page, wrong one gets 401; hiding it would reveal passkeys and weaken the attempt limit.

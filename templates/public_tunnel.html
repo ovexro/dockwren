@@ -10,16 +10,16 @@
 </form>
 {% else %}
 {% if case == "auto" %}
-<p>Cloudflare is connected, but no tunnel is chosen yet. Open the <a href="/cloudflare">Cloudflare</a> tab.</p>
+<p>Cloudflare is connected, but no tunnel is chosen yet. Open the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a>.</p>
 {% elif case == "notoken" %}
-<p>Your domain is on Cloudflare. Connect it once in the <a href="/cloudflare">Cloudflare</a> tab (the guide there takes about 2 minutes); after that one button creates everything.</p>
+<p>Your domain is on Cloudflare. Connect it once in the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a> (the guide there takes about 2 minutes); after that one button creates everything.</p>
 {% elif case == "tokenerror" %}
-<p role="alert">The connected Cloudflare token could not be used: {{ token_problem }} Check the <a href="/cloudflare">Cloudflare</a> tab.</p>
+<p role="alert">The connected Cloudflare token could not be used: {{ token_problem }} Check the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a>.</p>
 {% elif case == "notcovered" %}
-<p>Cloudflare is connected, but the token covers only {{ zones }}. Make a token that includes this domain and paste it in the <a href="/cloudflare">Cloudflare</a> tab.</p>
+<p>Cloudflare is connected, but the token covers only {{ zones }}. Make a token that includes this domain and paste it in the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a>.</p>
 {% elif case == "notdelegated" %}
 <p>The domain is in your Cloudflare account but its name servers still point elsewhere. Change them where you bought the domain to the two Cloudflare shows you; it can take a few hours.</p>
 {% else %}
-<p>The tunnel needs the domain's DNS on Cloudflare. It is free and the domain stays registered where you bought it: add the domain in Cloudflare, change the name servers at your registrar to the two Cloudflare shows, then <a href="/cloudflare">connect</a>.</p>
+<p>The tunnel needs the domain's DNS on Cloudflare. It is free and the domain stays registered where you bought it: add the domain in Cloudflare, change the name servers at your registrar to the two Cloudflare shows, then <a href="/settings/tab/cloudflare">connect</a>.</p>
 {% endif %}
 {% endif %}

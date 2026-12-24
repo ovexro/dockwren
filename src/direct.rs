@@ -158,7 +158,7 @@ pub async fn reconcile(data_dir: &Path, instances_root: &Path) -> Result<(), Str
     let env_path = dir.join("cloudflare.env");
     if dns {
         let token = crate::public::dns_token()
-            .ok_or("Cloudflare is not connected: paste a token in the Cloudflare tab first")?;
+            .ok_or("Cloudflare is not connected: paste a token in Settings → Cloudflare first")?;
         write_private(&env_path, &format!("CLOUDFLARE_API_TOKEN={token}\n"))?;
         std::fs::write(dir.join("Dockerfile"), dockerfile())
             .map_err(|e| format!("cannot write Dockerfile: {e}"))?;
@@ -298,7 +298,7 @@ pub async fn preflight(data_dir: &Path, t: &Target<'_>, view: &crate::dnslook::V
     if dns {
         v.push(match crate::public::dns_token() {
             Some(_) => (true, false, "The certificate is requested with a DNS challenge, so port 80 is not needed.".to_string()),
-            None => (false, true, "No Cloudflare token: paste one in the Cloudflare tab (it needs Zone / DNS / Edit).".to_string()),
+            None => (false, true, "No Cloudflare token: paste one in Settings → Cloudflare (it needs Zone / DNS / Edit).".to_string()),
         });
     }
     let ufw = !dns

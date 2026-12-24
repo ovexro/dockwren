@@ -1,6 +1,7 @@
 //! Page shell, navigation and the simple pages.
 
 use super::*;
+use axum::response::Redirect;
 
 #[derive(Template)]
 #[template(path = "page.html")]
@@ -31,26 +32,30 @@ struct VulnsTemplate {
 }
 
 /// Tabs of the Settings page: (key, label). The first is the default.
-pub(super) const SETTINGS_TABS: [(&str, &str); 6] = [
+pub(super) const SETTINGS_TABS: [(&str, &str); 7] = [
     ("general", "General"),
     ("notifications", "Notifications"),
     ("security", "Security"),
     ("backups", "Backups"),
     ("updates", "Updates"),
     ("system", "System"),
+    ("cloudflare", "Cloudflare"),
 ];
 
 /// Tabs of the Apps page: (key, label). The first is the default.
 pub(super) const APPS_TABS: [(&str, &str); 2] = [("installed", "Installed"), ("add", "Add an app")];
 
+/// Tabs of the Resources page: (key, label). The first is the default.
+pub(super) const RESOURCES_TABS: [(&str, &str); 2] =
+    [("graphs", "Live graphs"), ("disk", "Disk usage")];
+
 /// (href, key, label, short label for the narrow bottom bar) of the sidebar entries.
-pub(super) const NAV: [(&str, &str, &str, &str); 7] = [
+pub(super) const NAV: [(&str, &str, &str, &str); 6] = [
     ("/", "overview", "Overview", "Overview"),
     ("/apps", "apps", "Apps", "Apps"),
     ("/containers", "containers", "Containers", "Docker"),
     ("/resources", "resources", "Resources", "Stats"),
     ("/notifications", "notifications", "Notifications", "Alerts"),
-    ("/cloudflare", "cloudflare", "Cloudflare", "Cloud"),
     ("/settings", "settings", "Settings", "Settings"),
 ];
 
@@ -77,6 +82,7 @@ fn shell(active: &'static str, tab: &'static str, two_factor: bool) -> Html<Stri
         tab_label: SETTINGS_TABS
             .iter()
             .chain(APPS_TABS.iter())
+            .chain(RESOURCES_TABS.iter())
             .find(|t| t.0 == tab)
             .map_or("", |t| t.1),
         extra: String::new(),
@@ -182,10 +188,18 @@ pub(super) async fn containers_page() -> Html<String> {
     page("containers")
 }
 pub(super) async fn resources_page() -> Html<String> {
-    page("resources")
+    page_tab("resources", RESOURCES_TABS[0].0)
 }
-pub(super) async fn cloudflare_page() -> Html<String> {
-    page("cloudflare")
+/// `GET /resources/tab/{tab}`: one tab of Resources; every tab has its own URL.
+pub(super) async fn resources_tab(Path(tab): Path<String>) -> Response {
+    match RESOURCES_TABS.iter().find(|t| t.0 == tab) {
+        Some(t) => page_tab("resources", t.0).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+/// `GET /cloudflare`: Cloudflare is a Settings tab; old bookmarks land there.
+pub(super) async fn cloudflare_page() -> Redirect {
+    Redirect::to("/settings/tab/cloudflare")
 }
 pub(super) async fn notifications_page() -> Html<String> {
     page("notifications")

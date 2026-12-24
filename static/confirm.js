@@ -79,3 +79,11 @@ document.addEventListener("htmx:responseError", function (e) {
   clearTimeout(t._timer);
   t._timer = setTimeout(function () { t.remove(); }, 9000);
 });
+
+// On a narrow screen the tab bar scrolls sideways: bring the open tab into view (scripts are deferred, so the bar is there).
+(() => {
+  const cur = document.querySelector('.tabs a[aria-current="page"]');
+  if (!cur) return;
+  const over = cur.getBoundingClientRect().right - cur.parentElement.getBoundingClientRect().right;
+  if (over > 0) cur.parentElement.scrollLeft += over;
+})();

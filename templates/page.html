@@ -67,10 +67,18 @@
     <section id="logs"></section>
     {% else if active == "notifications" %}
     <div id="notifications" hx-get="/notifications/list" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
-    {% else if active == "cloudflare" %}
-    <div id="cloudflare" hx-get="/settings/cloudflare" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
     {% else if active == "resources" %}
+    <nav class="tabs" aria-label="Resources">
+      <a href="/resources/tab/graphs"{% if tab == "graphs" %} aria-current="page"{% endif %}>{{ icons::ic("resources") }}Live graphs</a>
+      <a href="/resources/tab/disk"{% if tab == "disk" %} aria-current="page"{% endif %}>{{ icons::ic("backups") }}Disk usage</a>
+    </nav>
+    {% if tab == "disk" %}
+    <section class="panel">
+    <div id="disk" hx-get="/settings/disk" hx-trigger="load" hx-swap="outerHTML">Measuring…</div>
+    </section>
+    {% else %}
     <div id="metrics" hx-get="/metrics" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
+    {% endif %}
     {% else %}
     <nav class="tabs" aria-label="Settings">
       <a href="/settings/tab/general"{% if tab == "general" %} aria-current="page"{% endif %}>{{ icons::ic("general") }}General</a>
@@ -79,6 +87,7 @@
       <a href="/settings/tab/backups"{% if tab == "backups" %} aria-current="page"{% endif %}>{{ icons::ic("backups") }}Backups</a>
       <a href="/settings/tab/updates"{% if tab == "updates" %} aria-current="page"{% endif %}>{{ icons::ic("updates") }}Updates</a>
       <a href="/settings/tab/system"{% if tab == "system" %} aria-current="page"{% endif %}>{{ icons::ic("system") }}System</a>
+      <a href="/settings/tab/cloudflare"{% if tab == "cloudflare" %} aria-current="page"{% endif %}>{{ icons::ic("cloudflare") }}Cloudflare</a>
     </nav>
     {% if tab == "notifications" %}
     <section class="panel">
@@ -147,6 +156,8 @@
     <h2>Third-party templates</h2>
     <div id="thirdparty" hx-get="/settings/templates" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
     </section>
+    {% else if tab == "cloudflare" %}
+    <div id="cloudflare" hx-get="/settings/cloudflare" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
     {% else if tab == "system" %}
     <section class="panel">
     <h2>Health</h2>
@@ -155,10 +166,6 @@
     <section class="panel">
     <h2>UPS <span id="b-ups" class="h-badge"></span></h2>
     <div id="ups" hx-get="/settings/ups" hx-trigger="load, every 30s" hx-swap="outerHTML">Checking…</div>
-    </section>
-    <section class="panel">
-    <h2>Disk usage</h2>
-    <div id="disk" hx-get="/settings/disk" hx-trigger="load" hx-swap="outerHTML">Measuring…</div>
     </section>
     <section class="panel">
     <h2>Registry logins</h2>

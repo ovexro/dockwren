@@ -64,7 +64,7 @@ servers; to find its public address it asks `api.ipify.org`.
 
 ## Public hostnames (Cloudflare Tunnel)
 
-With a token pasted in the panel's Cloudflare tab, **Publish** creates the tunnel route and the proxied
+With a token pasted in Settings → Cloudflare in the panel, **Publish** creates the tunnel route and the proxied
 DNS record. The same from the command line:
 
 ```
@@ -80,7 +80,7 @@ Create the token in the Cloudflare dashboard (My Profile, API Tokens, Create Tok
 Account / Cloudflare Tunnel / Edit, Zone / DNS / Edit and Zone / Zone / Read, limited to your account and
 the one zone (add Account / Access: Apps and Policies / Edit only for `--access`). The Account ID is on
 any zone's Overview page; the Tunnel ID is under Zero Trust, Networks, Tunnels (a remotely managed tunnel).
-The same steps are on the panel's Cloudflare tab. Existing routes and DNS records are never overwritten
+The same steps are on Settings → Cloudflare in the panel. Existing routes and DNS records are never overwritten
 without `--replace-dns` (the Replace button). Do not put Cloudflare Access in front of
 apps used by mobile or desktop clients.
 

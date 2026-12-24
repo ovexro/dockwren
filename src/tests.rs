@@ -996,8 +996,8 @@ async fn every_page_renders_with_its_nav_entry_active() {
         assert_eq!(res.status(), StatusCode::OK, "{path}");
         let html = body_of(res).await;
         assert!(html.contains(&format!("<h1>{title}</h1>")), "{path}");
-        // Settings and Apps also mark their active tab.
-        let expected = if path == "/settings" || path == "/apps" {
+        // Settings, Apps and Resources also mark their active tab.
+        let expected = if ["/settings", "/apps", "/resources"].contains(&path) {
             2
         } else {
             1
@@ -1057,6 +1057,37 @@ async fn apps_tabs_have_their_own_urls() {
 }
 
 #[tokio::test]
+async fn resources_tabs_and_the_old_cloudflare_address() {
+    let app = test_app();
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let get = |path: &'static str| {
+        let app = app.clone();
+        let cookie = cookie.clone();
+        async move {
+            let req = Request::get(path)
+                .header(header::COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap();
+            app.oneshot(req).await.unwrap()
+        }
+    };
+    let graphs = body_of(get("/resources/tab/graphs").await).await;
+    assert!(graphs.contains("hx-get=\"/metrics\"") && !graphs.contains("/settings/disk"));
+    assert!(graphs.contains("href=\"/resources/tab/graphs\" aria-current"));
+    assert!(!graphs.contains("href=\"/cloudflare\""), "not in the menu");
+    let disk = body_of(get("/resources/tab/disk").await).await;
+    assert!(disk.contains("hx-get=\"/settings/disk\"") && !disk.contains("hx-get=\"/metrics\""));
+    assert!(disk.contains("href=\"/resources/tab/disk\" aria-current"));
+    assert_eq!(
+        get("/resources/tab/nope").await.status(),
+        StatusCode::NOT_FOUND
+    );
+    let old = get("/cloudflare").await;
+    assert_eq!(old.status(), StatusCode::SEE_OTHER);
+    assert_eq!(old.headers()[header::LOCATION], "/settings/tab/cloudflare");
+}
+
+#[tokio::test]
 async fn settings_tabs_have_their_own_urls_and_only_their_own_sections() {
     let app = test_app();
     let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
@@ -1077,7 +1108,8 @@ async fn settings_tabs_have_their_own_urls_and_only_their_own_sections() {
         ("security", "/settings/terminal", "/settings/osupdates"),
         ("backups", "/settings/offsite", "/settings/osupdates"),
         ("updates", "/settings/osupdates", "/settings/offsite"),
-        ("system", "/settings/ups", "/settings/osupdates"),
+        ("system", "/settings/ups", "/settings/disk"),
+        ("cloudflare", "/settings/cloudflare", "/settings/ups"),
     ] {
         let path: &'static str = Box::leak(format!("/settings/tab/{tab}").into_boxed_str());
         let res = get(path).await;
@@ -1731,6 +1763,7 @@ async fn app_routes_need_a_session() {
         ("POST", "/notifications/dismiss-all"),
         ("POST", "/notifications/1/dismiss"),
         ("GET", "/cloudflare"),
+        ("GET", "/resources/tab/disk"),
         ("GET", "/settings/channels"),
         ("POST", "/settings/channels"),
         ("POST", "/settings/channels/test"),

@@ -442,7 +442,7 @@ pub async fn public_publish(
             return Err("save a hostname first".to_string());
         }
         let settings = crate::public::Settings::from_env()
-            .ok_or("Cloudflare is not connected: open the Cloudflare tab and paste a token")?;
+            .ok_or("Cloudflare is not connected: open Settings → Cloudflare and paste a token")?;
         let port = crate::public::web_port(&dir).ok_or("this app has no web port to publish")?;
         crate::public::expose(
             &settings,

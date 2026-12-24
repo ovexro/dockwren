@@ -140,7 +140,7 @@ pub fn check_host(shared: &Shared, m: &Metrics) {
                 metrics::fmt_bytes(d.used as f64),
                 metrics::fmt_bytes(d.total as f64)
             ))
-            .link("/resources")
+            .link("/resources/tab/disk")
             .key(key),
         );
     }
@@ -173,7 +173,7 @@ pub fn check_host(shared: &Shared, m: &Metrics) {
                 "At the pace of the last week, {} ({pct:.0}% used now) fills up soon. Free space or old snapshots, or add disk.",
                 d.label
             ))
-            .link("/resources")
+            .link("/resources/tab/disk")
             .key(key),
         );
     }

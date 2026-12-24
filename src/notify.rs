@@ -1332,7 +1332,7 @@ mod tests {
             "/containers",
             "/resources",
             "/notifications",
-            "/cloudflare",
+            "/resources/tab/disk",
             "/settings",
             "/settings/doctor",
             "/settings/audit",

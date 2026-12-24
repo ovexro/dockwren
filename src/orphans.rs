@@ -1,4 +1,4 @@
-//! Unused Docker volumes and networks: listed with sizes on Settings → Disk usage and removed
+//! Unused Docker volumes and networks: listed with sizes on Resources → Disk usage and removed
 //! only when the admin clicks the button.
 //!
 //! What counts as unused: a volume no container (running or stopped) mounts, a network with no
