@@ -1,4 +1,5 @@
-//! Panel-wide settings: backup schedule, config export, off-host copy, registries.
+//! Panel-wide settings: backup schedule, automatic updates, config export, off-host copy,
+//! registries.
 
 use super::*;
 
@@ -8,9 +9,6 @@ pub(super) struct SchedulePage {
     pub(super) mode: &'static str,
     pub(super) hour: u8,
     pub(super) keep: usize,
-    pub(super) auto_update: bool,
-    pub(super) update_from: u8,
-    pub(super) update_to: u8,
     pub(super) restore_test: bool,
     pub(super) last: Option<String>,
     pub(super) note: Option<&'static str>,
@@ -28,9 +26,6 @@ pub(super) fn schedule_html(
         mode: s.mode.as_str(),
         hour: s.hour,
         keep: s.keep,
-        auto_update: s.auto_update,
-        update_from: s.update_from,
-        update_to: s.update_to,
         restore_test: s.restore_test,
         last: (s.mode != crate::schedule::Mode::Off && last > 0).then(|| utc_stamp(last)),
         note,
@@ -48,9 +43,6 @@ pub struct ScheduleForm {
     hour: String,
     keep: String,
     /// A checkbox: present only when ticked.
-    auto_update: Option<String>,
-    update_from: Option<String>,
-    update_to: Option<String>,
     restore_test: Option<String>,
 }
 
@@ -62,22 +54,15 @@ pub async fn schedule_save(
     if !crate::same_origin(&headers) {
         return Err(StatusCode::FORBIDDEN);
     }
-    let s = match crate::schedule::Settings::from_form(
-        &f.mode,
-        &f.hour,
-        &f.keep,
-        f.auto_update.is_some(),
-        (
-            &f.update_from
-                .unwrap_or_else(|| apps.schedule.get().update_from.to_string()),
-            &f.update_to
-                .unwrap_or_else(|| apps.schedule.get().update_to.to_string()),
-        ),
-        f.restore_test.is_some(),
-    ) {
-        Ok(s) => s,
-        Err(e) => return Ok(schedule_html(&apps, None, Some(e))),
-    };
+    let s =
+        match apps
+            .schedule
+            .get()
+            .with_backups(&f.mode, &f.hour, &f.keep, f.restore_test.is_some())
+        {
+            Ok(s) => s,
+            Err(e) => return Ok(schedule_html(&apps, None, Some(e))),
+        };
     if apps.schedule.set(s).is_err() {
         return Ok(schedule_html(
             &apps,
@@ -87,6 +72,73 @@ pub async fn schedule_save(
     }
     crate::audit::record("settings.backup-schedule", "changed");
     Ok(schedule_html(&apps, Some("Saved."), None))
+}
+
+#[derive(Template)]
+#[template(path = "auto_update.html")]
+struct AutoUpdatePage {
+    auto_update: bool,
+    update_from: u8,
+    update_to: u8,
+    note: Option<&'static str>,
+    error: Option<&'static str>,
+}
+
+fn auto_update_html(
+    apps: &Apps,
+    note: Option<&'static str>,
+    error: Option<&'static str>,
+) -> Html<String> {
+    let s = apps.schedule.get();
+    render(AutoUpdatePage {
+        auto_update: s.auto_update,
+        update_from: s.update_from,
+        update_to: s.update_to,
+        note,
+        error,
+    })
+}
+
+pub async fn auto_update_show(State(apps): State<Apps>) -> Html<String> {
+    auto_update_html(&apps, None, None)
+}
+
+#[derive(Deserialize)]
+pub struct AutoUpdateForm {
+    /// A checkbox: present only when ticked.
+    auto_update: Option<String>,
+    update_from: String,
+    update_to: String,
+}
+
+pub async fn auto_update_save(
+    State(apps): State<Apps>,
+    headers: HeaderMap,
+    Form(f): Form<AutoUpdateForm>,
+) -> Result<Response, StatusCode> {
+    if !crate::same_origin(&headers) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let s = match apps
+        .schedule
+        .get()
+        .with_updates(f.auto_update.is_some(), (&f.update_from, &f.update_to))
+    {
+        Ok(s) => s,
+        Err(e) => return Ok(auto_update_html(&apps, None, Some(e)).into_response()),
+    };
+    if apps.schedule.set(s).is_err() {
+        return Ok(
+            auto_update_html(&apps, None, Some("Could not save the setting.")).into_response(),
+        );
+    }
+    crate::audit::record("settings.auto-update", "changed");
+    // The summary card below shows the switch: tell it to reload.
+    Ok((
+        [("HX-Trigger", "updates-changed")],
+        auto_update_html(&apps, Some("Saved."), None),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]

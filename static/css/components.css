@@ -126,9 +126,10 @@ form:has(select[name=kind] option[value=sftp]:checked) fieldset.s3 { display: no
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .actions form { margin: 0; }
 /* A checkbox with a long, wrapping label: box on the first line, text beside it. */
-#backup-schedule label:has(> input[type=checkbox]) { display: flex; align-items: flex-start; gap: .5rem; margin: .6rem 0 0; font-weight: 400; }
-#backup-schedule p.opt-hint { margin: -.25rem 0 .4rem 1.6rem; max-width: 62ch; }  /* the explanation sits under its checkbox, in line with the label text */
-#backup-schedule input[type=checkbox] { flex: none; width: var(--check); height: var(--check); margin: .1rem 0 0; }
+/* form.opts: a form of switches; each tick box sits beside its label, its explanation underneath in line with the label text */
+form.opts label:has(> input[type=checkbox]) { display: flex; align-items: flex-start; gap: .5rem; margin: .6rem 0 0; font-weight: 400; }
+form.opts p.opt-hint { margin: -.25rem 0 .4rem 1.6rem; max-width: 62ch; }
+form.opts input[type=checkbox] { flex: none; width: var(--check); height: var(--check); margin: .1rem 0 0; }
 
 /* Confirm dialog (static/confirm.js) */
 dialog.confirm { max-width: min(26rem, calc(100vw - 2rem)); padding: 1.25rem 1.4rem; color: var(--text); box-shadow: 0 12px 40px rgba(0,0,0,.35); }

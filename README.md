@@ -109,7 +109,7 @@ Light and dark follow your GitHub theme. Click an image for full size.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-backups-dark.png">
-  <img src="docs/screenshots/settings-backups-light.png" alt="Settings, Backups tab: scheduled snapshots, automatic updates and test restores" width="100%">
+  <img src="docs/screenshots/settings-backups-light.png" alt="Settings, Backups tab: scheduled snapshots and test restores" width="100%">
 </picture>
 </details>
 

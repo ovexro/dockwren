@@ -99,23 +99,15 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Build settings from submitted form text; `Err` is a message for the user.
-    pub fn from_form(
+    /// These settings with the backup fields replaced by submitted form text; the update
+    /// fields are kept. `Err` is a message for the user.
+    pub fn with_backups(
+        &self,
         mode: &str,
         hour: &str,
         keep: &str,
-        auto_update: bool,
-        window: (&str, &str),
         restore_test: bool,
     ) -> Result<Self, &'static str> {
-        let hour_of = |t: &str| {
-            t.trim()
-                .parse::<u8>()
-                .ok()
-                .filter(|h| *h < 24)
-                .ok_or("The update window hours must be 0 to 23.")
-        };
-        let (update_from, update_to) = (hour_of(window.0)?, hour_of(window.1)?);
         let mode = Mode::parse(mode).ok_or("Pick off, daily or weekly.")?;
         let hour: u8 = hour
             .trim()
@@ -133,10 +125,30 @@ impl Settings {
             mode,
             hour,
             keep,
-            auto_update,
-            update_from,
-            update_to,
             restore_test,
+            ..*self
+        })
+    }
+
+    /// These settings with the automatic-update switch and window replaced; the backup fields
+    /// are kept.
+    pub fn with_updates(
+        &self,
+        auto_update: bool,
+        window: (&str, &str),
+    ) -> Result<Self, &'static str> {
+        let hour_of = |t: &str| {
+            t.trim()
+                .parse::<u8>()
+                .ok()
+                .filter(|h| *h < 24)
+                .ok_or("The update window hours must be 0 to 23.")
+        };
+        Ok(Self {
+            auto_update,
+            update_from: hour_of(window.0)?,
+            update_to: hour_of(window.1)?,
+            ..*self
         })
     }
 }
@@ -316,17 +328,24 @@ mod tests {
 
     #[test]
     fn form_is_validated() {
-        assert!(Settings::from_form("daily", "3", "7", false, ("3", "6"), false).is_ok());
-        assert!(
-            Settings::from_form("daily", "3", "7", true, ("3", "6"), false)
-                .unwrap()
-                .auto_update
-        );
-        assert!(Settings::from_form("hourly", "3", "7", false, ("3", "6"), false).is_err());
-        assert!(Settings::from_form("daily", "24", "7", false, ("3", "6"), false).is_err());
-        assert!(Settings::from_form("daily", "3", "0", false, ("3", "6"), false).is_err());
-        assert!(Settings::from_form("daily", "3", "61", false, ("3", "6"), false).is_err());
-        assert!(Settings::from_form("daily", "x", "7", false, ("3", "6"), false).is_err());
+        let s = Settings::default();
+        assert!(s.with_backups("daily", "3", "7", false).is_ok());
+        assert!(s.with_backups("hourly", "3", "7", false).is_err());
+        assert!(s.with_backups("daily", "24", "7", false).is_err());
+        assert!(s.with_backups("daily", "3", "0", false).is_err());
+        assert!(s.with_backups("daily", "3", "61", false).is_err());
+        assert!(s.with_backups("daily", "x", "7", false).is_err());
+    }
+
+    #[test]
+    fn each_form_keeps_the_other_forms_fields() {
+        let updates = Settings::default().with_updates(true, ("22", "2")).unwrap();
+        let both = updates.with_backups("weekly", "5", "3", false).unwrap();
+        assert!(both.auto_update);
+        assert_eq!((both.update_from, both.update_to), (22, 2));
+        let off = both.with_updates(false, ("22", "2")).unwrap();
+        assert!(off.mode == Mode::Weekly);
+        assert_eq!((off.hour, off.keep, off.restore_test), (5, 3, false));
     }
 
     #[test]
@@ -334,7 +353,8 @@ mod tests {
         assert!(in_window(3, 3, 6) && in_window(5, 3, 6) && !in_window(6, 3, 6));
         assert!(in_window(23, 22, 2) && in_window(1, 22, 2) && !in_window(2, 22, 2));
         assert!(in_window(0, 4, 4) && in_window(13, 4, 4));
-        assert!(Settings::from_form("daily", "3", "7", true, ("3", "25"), false).is_err());
+        let s = Settings::default();
+        assert!(s.with_updates(true, ("3", "25")).is_err());
     }
 
     #[test]

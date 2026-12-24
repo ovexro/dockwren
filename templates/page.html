@@ -28,6 +28,7 @@
       {% for n in nav %}<li><a href="{{ n.0 }}"{% if n.1 == active %} aria-current="page"{% endif %} aria-label="{{ n.2 }}">{{ icons::ic(n.1) }}<span class="full">{{ n.2 }}</span><span class="short" aria-hidden="true">{{ n.3 }}</span></a>{% if n.1 == "notifications" %}<span id="bell" hx-get="/notifications/count" hx-trigger="load, every 30s" hx-swap="outerHTML"></span>{% endif %}</li>
       {% endfor %}
     </ul>
+    <form class="signout" method="post" action="/logout"><button type="submit">{{ icons::ic("signout") }}Sign out</button></form>
   </nav>
   <main id="main" tabindex="-1">
     {% if active == "overview" %}
@@ -131,8 +132,12 @@
     </section>
     {% else if tab == "updates" %}
     <section class="panel">
+    <h2>Automatic app updates <span id="b-autoupdate" class="h-badge"></span></h2>
+    <div id="auto-update" hx-get="/settings/auto-update" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
+    </section>
+    <section class="panel">
     <h2>What updates by itself</h2>
-    <div id="updatepolicy" hx-get="/settings/updatepolicy" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
+    <div id="updatepolicy" hx-get="/settings/updatepolicy" hx-trigger="load, updates-changed from:body" hx-swap="innerHTML">Loading…</div>
     </section>
     <section class="panel">
     <h2>OS updates <span id="b-osupdate" class="h-badge"></span></h2>
@@ -170,7 +175,7 @@
     <h2>Weather on Overview</h2>
     <div id="weather-setting" hx-get="/settings/weather" hx-trigger="load" hx-swap="outerHTML">Loading…</div>
     </section>
-    <section class="panel">
+    <section class="panel phone-only">
     <h2>Session</h2>
     <form method="post" action="/logout"><button type="submit">Sign out</button></form>
     <p><small>Ends this browser session. Your apps keep running.</small></p>

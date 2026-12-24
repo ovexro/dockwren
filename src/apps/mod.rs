@@ -290,7 +290,7 @@ mod tests {
             error: Some("loop".into()),
         })
         .0;
-        assert!(html.contains("What does web need?"));
+        assert!(html.contains("What does web depend on?"));
         assert!(html.contains("value=\"db\" checked"));
         assert!(html.contains("value=\"cache\">"));
         assert!(html.contains("loop"));
@@ -339,7 +339,7 @@ mod tests {
             note: None,
         })
         .0;
-        assert!(page.contains("needs "));
+        assert!(page.contains("depends on "));
         assert!(page.contains("db (not running)"));
         assert!(!page.contains("cache (not running)"));
         assert!(page.contains("/instances/db/start"));

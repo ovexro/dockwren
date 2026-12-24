@@ -124,5 +124,5 @@ pre.codes { padding: var(--pad-card); user-select: all; }
 .server dd { margin: .1rem 0 0; font-weight: 500; overflow-wrap: anywhere; }
 
 
-/* Backups: the update window only matters when "Update apps automatically" is ticked (the fields still submit) */
+/* Updates: the update window only matters when "Update apps automatically" is ticked (the fields still submit) */
 form:has(input[name="auto_update"]:not(:checked)) .upd-window { display: none; }

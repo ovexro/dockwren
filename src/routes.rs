@@ -106,6 +106,10 @@ pub(super) fn app(
             get(apps::schedule_show).post(apps::schedule_save),
         )
         .route(
+            "/settings/auto-update",
+            get(apps::auto_update_show).post(apps::auto_update_save),
+        )
+        .route(
             "/settings/offsite",
             get(apps::offsite_show).post(apps::offsite_save),
         )

@@ -2,7 +2,7 @@
 /* Shell: sidebar on desktop, bottom bar on phones */
 .shell { display: grid; grid-template-columns: 13rem minmax(0, 1fr); min-height: 100vh; }
 .shell main { width: 100%; margin: 0; max-width: none; padding-inline: clamp(1.25rem, 2.5vw, 3rem); }
-.side { position: sticky; top: 0; height: 100vh; padding: 1.5rem 1rem; background: var(--surface); border-right: 1px solid var(--border); }
+.side { position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; padding: 1.5rem 1rem; background: var(--surface); border-right: 1px solid var(--border); }
 .side ul { margin: 1.5rem 0 0; padding: 0; list-style: none; }
 .side li { display: block; position: relative; padding: 0; margin: 0 0 .15rem; }
 .brand { display: flex; align-items: center; gap: .55rem; font-size: 1.2rem; font-weight: 600; letter-spacing: -.01em; color: var(--text); text-decoration: none; padding: 0 .6rem; }
@@ -10,10 +10,14 @@
 .side li a:hover { color: var(--text); background: var(--bg); }
 .side li a[aria-current="page"] { color: var(--text); background: var(--bg); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .side .short { display: none; }
+.side .signout { margin: auto 0 0; }
+.side .signout button { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .5rem .6rem; background: none; border: 0; color: var(--muted); font-size: var(--fs-lg); }
+.side .signout button:hover { color: var(--text); background: var(--bg); }
+@media (min-width: 48.001rem) { main .phone-only { display: none; } }
 @media (max-width: 48rem) {
   .shell { display: block; padding-bottom: 4rem; }
   .side { position: fixed; z-index: 10; inset: auto 0 0 0; height: auto; padding: 0; border-right: 0; border-top: 1px solid var(--border); }
-  .side .brand { display: none; }
+  .side .brand, .side .signout { display: none; }
   .side ul { display: flex; margin: 0; overflow-x: auto; }
   .side li { flex: 1 1 0; min-width: 0; margin: 0; }
   .side li a { text-align: center; padding: .85rem .1rem; font-size: .72rem; border-radius: 0; overflow: hidden; text-overflow: ellipsis; }

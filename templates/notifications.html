@@ -1,5 +1,5 @@
 <div id="notifications" hx-get="/notifications/list" hx-trigger="every 15s" hx-swap="outerHTML">
-  <p class="muted"><small>Things that need your attention: updates, failed backups and other warnings. They close by themselves when the problem is fixed.</small></p>
+  <p class="muted"><small>Things that need your attention: updates, failed backups and other warnings. They close by themselves when the problem is fixed. <a href="/settings/tab/notifications">Choose what notifies you</a></small></p>
   {% if open.is_empty() %}
   <p class="muted">Nothing needs your attention.</p>
   {% else %}

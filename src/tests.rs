@@ -1234,11 +1234,56 @@ async fn backup_schedule_form_validates_and_saves() {
     );
     assert!(ok.contains("<option value=\"daily\" selected>"), "{ok}");
     assert!(
-        !ok.contains("checked"),
-        "auto-update is off by default: {ok}"
+        !ok.contains("auto_update"),
+        "the update switch lives under Updates: {ok}"
     );
-    let on = post("mode=daily&hour=4&keep=5&auto_update=1").await;
+}
+
+#[tokio::test]
+async fn auto_update_form_saves_and_keeps_the_backup_schedule() {
+    let app = test_app();
+    let cookie = cookie_of(&app.clone().oneshot(login_req(PASSWORD)).await.unwrap());
+    let send = |method: &'static str, uri: &'static str, body: &'static str| {
+        let app = app.clone();
+        let cookie = cookie.clone();
+        async move {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::COOKIE, cookie)
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(body))
+                .unwrap();
+            app.oneshot(req).await.unwrap()
+        }
+    };
+    let off = body_of(send("GET", "/settings/auto-update", "").await).await;
+    assert!(!off.contains("checked"), "off by default: {off}");
+    send("POST", "/settings/backups", "mode=weekly&hour=4&keep=5").await;
+    let saved = send(
+        "POST",
+        "/settings/auto-update",
+        "auto_update=1&update_from=22&update_to=2",
+    )
+    .await;
+    assert_eq!(saved.headers()["HX-Trigger"], "updates-changed");
+    let on = body_of(saved).await;
     assert!(on.contains("type=\"checkbox\" value=\"1\" checked"), "{on}");
+    let schedule = body_of(send("GET", "/settings/backups", "").await).await;
+    assert!(
+        schedule.contains("<option value=\"weekly\" selected>"),
+        "{schedule}"
+    );
+    let bad = body_of(
+        send(
+            "POST",
+            "/settings/auto-update",
+            "update_from=25&update_to=2",
+        )
+        .await,
+    )
+    .await;
+    assert!(bad.contains("update window hours must be 0 to 23"), "{bad}");
 }
 
 #[tokio::test]

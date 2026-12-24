@@ -50,11 +50,11 @@ fn describe(auto: Option<(u8, u8)>, os: (bool, bool), self_installed: bool) -> V
     let auto_apps = match auto {
         Some((from, to)) if from == to => "Any time of day".to_string(),
         Some((from, to)) => format!("Between {from:02}:00 and {to:02}:00 UTC"),
-        None => "Turn on under Scheduled backups".to_string(),
+        None => "Turn it on above".to_string(),
     };
     let os_button = match os {
         (true, true) => "Install button",
-        (true, false) => "Turn the install button on above",
+        (true, false) => "Turn the install button on below",
         (false, _) => "Install button not set up on this server",
     }
     .to_string();
@@ -97,10 +97,10 @@ mod tests {
             "Any time of day"
         );
         let off = describe(None, (false, false), false);
-        assert!(!off.auto_on && !off.os_on && off.auto_apps.starts_with("Turn on"));
+        assert!(!off.auto_on && !off.os_on && off.auto_apps.starts_with("Turn it on"));
         assert!(off.os_button.contains("not set up"));
         assert!(off.self_button.contains("self-update"));
         let d = describe(None, (true, false), false);
-        assert!(!d.os_on && d.os_button.contains("on above"));
+        assert!(!d.os_on && d.os_button.contains("on below"));
     }
 }

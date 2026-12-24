@@ -5,6 +5,11 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 
+UX audit (user, 2026-12-24: do all of it, over several sessions if needed; work in order, keep what belongs together grouped: shared classes, not per-page rules). Delete each line when delivered. All verified open 2026-12-24.
+- UX look (show 2-3 rendered variants first): opened app row grouped into daily / configure / dangerous, no "More" menu (removed in v0.1.161); Overview server facts below the live tiles or compressed (phone: half the first screen); list backup date relative like Overview ("32m ago").
+- UX menu (variants first): Cloudflare under Settings (phone bar 7 → 6); Disk usage + cleanup to Resources.
+- UX audit round 2: not looked at yet: Public URL, Restore, install form, app Settings, dark theme, phone with real data.
+
 - Direct HTTPS through the DNS challenge (port 80 blocked) not tried with a real certificate since v0.1.184; HTTP-01 and the record write/remove were (live UI test: `~/work/tools/dockwren_publish_ui.py`). Verified open 2026-12-24
 - More catalog templates (64 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-24
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.185; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-24

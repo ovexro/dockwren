@@ -1,0 +1,12 @@
+<div id="auto-update">
+  {% if let Some(e) = error %}<p role="alert">{{ e }}</p>{% endif %}
+  {% if let Some(n) = note %}<p role="status">{{ n }}</p>{% endif %}
+  <span id="b-autoupdate" class="h-badge" hx-swap-oob="true">{% if auto_update %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %}</span>
+  <form class="row opts" hx-post="/settings/auto-update" hx-target="#auto-update" hx-swap="outerHTML" autocomplete="off">
+    <label><input name="auto_update" type="checkbox" value="1"{% if auto_update %} checked{% endif %}> Update apps automatically</label>
+    <p class="opt-hint"><small>Only when a newer version is bundled and the app is healthy. Each update takes its own snapshot and rolls back if it fails; a failed version is not retried until Dockwren restarts. Use "Skip this version" on an update to leave it out.</small></p>
+    <label class="upd-window">Update window, from hour (UTC) <input name="update_from" type="number" min="0" max="23" value="{{ update_from }}" required></label>
+    <label class="upd-window">to hour (same value = any time) <input name="update_to" type="number" min="0" max="23" value="{{ update_to }}" required></label>
+    <div class="full"><button type="submit" class="primary">Save</button></div>
+  </form>
+</div>

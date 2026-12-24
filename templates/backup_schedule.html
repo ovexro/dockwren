@@ -3,7 +3,7 @@
   {% if let Some(n) = note %}<p role="status">{{ n }}</p>{% endif %}
   <span id="b-schedule" class="h-badge" hx-swap-oob="true">{% if mode != "off" %}<span class="st" data-state="running">On</span>{% else %}<span class="st" data-state="exited">Off</span>{% endif %}</span>
   <p>Takes a snapshot of every installed app (files plus database dumps) on a schedule and keeps the newest ones. Times are UTC. Weekly runs on Sundays.{% if let Some(l) = last %} Last scheduled run: {{ l }}.{% endif %}</p>
-  <form class="row" hx-post="/settings/backups" hx-target="#backup-schedule" hx-swap="outerHTML" autocomplete="off">
+  <form class="row opts" hx-post="/settings/backups" hx-target="#backup-schedule" hx-swap="outerHTML" autocomplete="off">
     <label>How often
       <select name="mode">
         <option value="off"{% if mode == "off" %} selected{% endif %}>Off</option>
@@ -13,10 +13,6 @@
     </label>
     <label>Hour (UTC, 0 to 23) <input name="hour" type="number" min="0" max="23" value="{{ hour }}" required></label>
     <label>Snapshots to keep per app <input name="keep" type="number" min="1" max="60" value="{{ keep }}" required></label>
-    <label><input name="auto_update" type="checkbox" value="1"{% if auto_update %} checked{% endif %}> Update apps automatically</label>
-    <p class="opt-hint"><small>Only when a newer version is bundled and the app is healthy. Each update takes its own snapshot and rolls back if it fails; a failed version is not retried until Dockwren restarts. Use "Skip this version" on an update to leave it out.</small></p>
-    <label class="upd-window">Update window, from hour (UTC) <input name="update_from" type="number" min="0" max="23" value="{{ update_from }}"></label>
-    <label class="upd-window">to hour (same value = any time) <input name="update_to" type="number" min="0" max="23" value="{{ update_to }}"></label>
     <label><input name="restore_test" type="checkbox" value="1"{% if restore_test %} checked{% endif %}> Test restores</label>
     <p class="opt-hint"><small>About once a week, restore each app's newest snapshot into a throwaway copy, check that it starts healthy, then delete the copy. The running app is not touched; skipped when memory is low. You are notified if it fails.</small></p>
     {% if mode != "off" && !restore_test %}<p role="note"><small>Backups are on, but no restore has ever been tried. Tick <strong>Test restores</strong> to find out now, not on the day you need the backup, that a snapshot does not come back.</small></p>{% endif %}
