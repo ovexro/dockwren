@@ -18,6 +18,13 @@ Only the latest release receives fixes while the project is pre-1.0.
 See "Security notes" in the README: keep the default loopback bind, put TLS and an identity layer
 in front, and never expose the panel on a public port without HTTPS.
 
+There is no Docker socket proxy in front of the panel, on purpose: it would not stop a compromised panel.
+The panel has to create and start containers with folders of the server mounted, so a filter on API
+paths allows exactly what an attacker would ask for. A proxy that also checks the request bodies can be
+bypassed: Docker resolves a mounted path when the container starts, so a folder the panel owns can be
+swapped for a link after the check (reproduced on Docker 26.1.5). The protection is keeping others out
+of the panel: the loopback bind, an identity layer in front and two-factor sign-in.
+
 The panel itself sends a strict Content-Security-Policy (scripts only from its own origin, no inline
 scripts, no framing), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin` and a restrictive
 Permissions-Policy on every response, plus HSTS when it is reached over HTTPS through a proxy or tunnel.

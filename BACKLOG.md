@@ -4,7 +4,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 (delete the line in the SAME commit that delivers it; grep this file for the feature's keywords first).
 
 ## Open
-- Docker socket proxy exposing only the API calls the panel needs (the socket is root-equivalent); later, big. Verified open 2026-12-22
 - More catalog templates (62 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-22
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.181; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-23
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
@@ -13,6 +12,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 - awesome-selfhosted NOT before 2027-03-13; their rules ban agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce only after asking.
 
 ## Decisions (do not re-propose)
+- Docker socket proxy DROPPED (user, 2026-12-24). Measured: the panel needs container create + start with folders mounted, so a path filter stops nothing; a body-checking proxy is bypassed by swapping a link in a panel-owned folder between create and start (reproduced, Docker 26.1.5); the panel also opens a shell in any container. Testing rootless Docker was offered and not chosen.
 - A passkey confirms an action in place of the code only; the password stays (user, 2026-12-23).
 - Backups pause the app (`docker pause`, not `compose stop`) and wait for its health check afterwards (user, 2026-12-23, v0.1.178). Adopted stacks keep stop/start. Live proof: `~/work/tools/dockwren_sqlite_backup_test.py` (test VPS).
 - Outside security review: DROPPED by the user (2026-12-22); audits stay internal. `docs/SECURITY-REVIEW.md` stays for anyone who wants to look.
