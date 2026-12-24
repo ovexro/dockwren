@@ -353,8 +353,8 @@ pub(super) fn viewable<'a>(
 #[template(path = "passwords.html")]
 pub(super) struct PasswordsPage {
     pub(super) instance: String,
-    /// (key, can be rotated)
-    pub(super) secrets: Vec<(String, bool)>,
+    /// (key, name on screen, can be rotated)
+    pub(super) secrets: Vec<(String, String, bool)>,
     pub(super) two_factor: bool,
     pub(super) error: Option<String>,
     pub(super) shown: Vec<(String, String)>,
@@ -375,9 +375,15 @@ pub(super) fn passwords_view(
         .template(&state.template)
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     let env = runner::read_env(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let secrets: Vec<(String, bool)> = viewable(t, &env)
+    let secrets: Vec<(String, String, bool)> = viewable(t, &env)
         .into_iter()
-        .map(|s| (s.key.clone(), s.rotate))
+        .map(|s| {
+            (
+                s.key.clone(),
+                crate::install::secret_label(&s.key),
+                s.rotate,
+            )
+        })
         .collect();
     if secrets.is_empty() {
         return Err(StatusCode::NOT_FOUND);
@@ -443,7 +449,10 @@ pub async fn passwords_submit(
     if form.action == "show" {
         let shown: Vec<(String, String)> = viewable(t, &old)
             .into_iter()
-            .filter_map(|s| old.get(&s.key).map(|v| (s.key.clone(), v.clone())))
+            .filter_map(|s| {
+                old.get(&s.key)
+                    .map(|v| (crate::install::secret_label(&s.key), v.clone()))
+            })
             .collect();
         crate::audit::record("app.passwords_shown", &name);
         return Ok(render(passwords_view(&apps, &name, None, shown)?));
@@ -471,7 +480,10 @@ pub async fn passwords_submit(
             apps2.with_job(&id, |j| j.log.push(s.to_string()));
         };
         let result = async {
-            log(&format!("new value for {key}"));
+            log(&format!(
+                "new value for the {}",
+                crate::install::secret_label(&key).to_lowercase()
+            ));
             crate::install::replace_env(&inst.dir, &new).map_err(|e| format!(".env: {e}"))?;
             let up = async {
                 log("recreating containers");

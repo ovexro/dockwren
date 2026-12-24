@@ -1,5 +1,5 @@
 <div id="public">
-  <h3>Public address for {{ instance }}</h3>
+  <h3>Public URL for {{ instance }}</h3>
   {% if https_note %}<p><em>This app only works in a browser over HTTPS, so it needs a public hostname (or localhost).</em></p>{% endif %}
   {% if let Some(msg) = error %}<p role="alert">{{ msg }}</p>{% endif %}
   {% if saved %}<p>Saved.</p>{% endif %}

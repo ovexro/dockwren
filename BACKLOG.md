@@ -6,7 +6,7 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 
 UX audit (user, 2026-12-24: do all of it, in order, over several sessions; shared classes, not per-page rules):
-- UX audit round 2, left: "Public URL" button vs "Public address for" title; "Rotate ADMIN_PASSWORD" shows the variable name; the browser Back button does not close an app dialog; a real phone not tried. Verified open 2026-12-24
+- UX audit: dialogs, the Back button and forms not tried on a real phone (user). Verified open 2026-12-24
 
 - Direct HTTPS through the DNS challenge (port 80 blocked) not tried with a real certificate since v0.1.184; HTTP-01 and the record write/remove were (live UI test: `~/work/tools/dockwren_publish_ui.py`). Verified open 2026-12-24
 - More catalog templates (64 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-24

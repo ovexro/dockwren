@@ -54,6 +54,32 @@ document.addEventListener("htmx:beforeSwap", function (e) {
   var t = e.detail && e.detail.target;
   if (t && t.id === "install" && !t.firstChild) listScroll = window.scrollY;
 });
+// It also gets its own history entry, so the browser's (or the phone's) Back button closes it instead of
+// leaving the page. Watching the element covers every way it fills or empties.
+(() => {
+  const box = document.getElementById("install");
+  if (!box) return;
+  const onEntry = () => !!(history.state && history.state.dialog);
+  new MutationObserver(() => {
+    if (box.firstChild && !onEntry()) {
+      history.scrollRestoration = "manual";  // the list is still hidden when the browser would scroll
+      history.pushState({ dialog: true }, "");
+    } else if (!box.firstChild && onEntry()) {
+      history.back();  // closed on the page: drop its entry
+    }
+  }).observe(box, { childList: true });
+  window.addEventListener("popstate", () => {
+    if (onEntry()) return;
+    if (box.firstChild) {
+      const ask = document.querySelector("dialog.confirm[open]");
+      if (ask) ask.close();
+      box.innerHTML = "";
+      window.scrollTo(0, listScroll);
+    }
+    history.scrollRestoration = "auto";
+  });
+  if (onEntry()) history.back();  // reloaded with a dialog open: it is gone, so is its entry
+})();
 // "Close" buttons and "Back to" links: data-clear="<id>" empties that element.
 document.addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest("[data-clear]");

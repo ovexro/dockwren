@@ -209,7 +209,7 @@ pub fn resolve(
             _ => plain.clone(),
         };
         if s.reveal {
-            revealed.push((s.key.clone(), plain));
+            revealed.push((secret_label(&s.key), plain));
         }
         env.insert(s.key.clone(), stored);
     }
@@ -218,6 +218,21 @@ pub fn resolve(
         revealed,
         public_host,
     })
+}
+
+/// What a generated password is called on screen: `ADMIN_PASSWORD` reads "Admin password".
+pub(crate) fn secret_label(key: &str) -> String {
+    let words = match key.strip_suffix("_PASS") {
+        Some(stem) => format!("{stem}_PASSWORD"),
+        None => key.to_string(),
+    }
+    .to_ascii_lowercase()
+    .replace('_', " ");
+    let mut chars = words.chars();
+    chars
+        .next()
+        .map(|c| c.to_ascii_uppercase().to_string() + chars.as_str())
+        .unwrap_or_default()
 }
 
 /// A fresh random value for a manifest secret (hex or look-alike-free letters and digits).
