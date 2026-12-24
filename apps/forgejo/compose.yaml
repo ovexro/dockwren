@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
   forgejo:
-    image: codeberg.org/forgejo/forgejo:17.0.4
+    image: codeberg.org/forgejo/forgejo:17.0.5
     restart: unless-stopped
     depends_on:
       db:
