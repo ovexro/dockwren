@@ -69,11 +69,12 @@ input, select, textarea { display: block; width: 100%; max-width: 28rem; margin-
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 select { min-height: 2.525rem; }  /* as tall as a text field (40.4px), so a select beside an input lines up */
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-input[type=radio] { display: inline-block; width: var(--check); height: var(--check); margin: 0 .5rem 0 0; }
-#restore label { font-weight: 400; margin: .45rem 0; }
+input[type=checkbox], input[type=radio] { display: inline-block; width: var(--check); height: var(--check); margin: 0 .5rem 0 0; vertical-align: middle; }
+label:has(> input:is([type=checkbox], [type=radio])) { font-weight: 400; }  /* a choice, not a field title */
+#restore label { margin: .45rem 0; }
 #restore form button { margin-top: .75rem; }
 label small { font-weight: 400; }
-form button + button { margin-left: .5rem; }
+form button:has(+ button) { margin-right: .5rem; }  /* on the right, so a wrapped button is not indented */
 #install:not(:empty), #logs:not(:empty) { margin-top: 1rem; padding: 1rem 1.25rem; }
 [role="alert"] { color: var(--bad); font-weight: 600; }
 #toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 20; margin: 0;
@@ -154,6 +155,8 @@ dialog.confirm p { margin: 0 0 1.1rem; overflow-wrap: anywhere; }
 .row select, .row textarea { width: 100%; max-width: none; }
 .row input[type=checkbox], .row input[type=radio] { width: var(--check); height: var(--check); }
 fieldset.row { display: flex; }
+/* A phone: with two buttons after it a field takes the whole line, so the buttons stay together under it (one button stays beside it) */
+@media (max-width: 40rem) { .row > label:has(~ button ~ button) { flex-basis: 100%; } }
 
 :is(h2, h3, h4):has(> .h-badge) { display: flex; align-items: center; gap: .5rem; }
 .h-badge { display: inline-flex; align-items: center; font-size: var(--fs-md); font-weight: 400; color: var(--muted); }  /* a status next to a title, not a second title */

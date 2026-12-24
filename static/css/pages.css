@@ -56,7 +56,6 @@ ul.kinds li:first-child { border-top: 0; }
 .kgroup .cbody { padding-left: 1.1rem; }
 .cstatus .st { font-size: var(--fs-md); }
 ul.kinds label { font-weight: 600; }
-ul.kinds input[type=checkbox], p.confirm input[type=checkbox] { display: inline-block; width: var(--check); height: var(--check); margin: 0 .5rem 0 0; vertical-align: middle; }
 ul.kinds small { display: block; margin: .25rem 0 0 1.6rem; }
 
 /* Two-factor setup */
