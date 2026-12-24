@@ -117,7 +117,7 @@ pub(super) async fn overview(
             icon: metrics::ICON_BACKUP,
             label: "Last backup",
             value: match apps::latest_backup(&state.apps) {
-                Some(t) => format!("{} ago", metrics::short_span(now.saturating_sub(t))),
+                Some(t) => metrics::since(t, now),
                 None => "none yet".to_string(),
             },
             link: Some("/apps"),

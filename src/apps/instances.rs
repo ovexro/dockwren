@@ -85,9 +85,10 @@ pub(super) async fn instance_views(apps: &Apps) -> Vec<InstanceView> {
         let last_backup_at = snaps
             .last()
             .and_then(|p| p.file_name()?.to_str()?.parse::<u64>().ok());
-        let last_backup = last_backup_at.map(|e| utc_stamp(e).trim_end_matches(" UTC").to_string());
         let name_for_upstream = name.clone();
         let now_epoch = crate::schedule::now();
+        let last_backup =
+            last_backup_at.map(|e| (crate::metrics::since(e, now_epoch), utc_stamp(e)));
         let editable = apps
             .template(&state.template)
             .is_some_and(|t| t.manifest.fields.iter().any(|f| f.editable));

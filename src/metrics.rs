@@ -1193,7 +1193,12 @@ fn proc_rows(m: &Metrics, sort: &str) -> (Vec<ProcRow>, usize) {
 /// Used wherever the panel shows a result that was computed earlier, so it never reads as live.
 pub fn age_note(then: u64, now: u64, stale_after: u64) -> (String, bool) {
     let age = now.saturating_sub(then);
-    (format!("{} ago", short_span(age)), age > stale_after)
+    (since(then, now), age > stale_after)
+}
+
+/// A past moment as the panel says it everywhere: "32m ago".
+pub fn since(then: u64, now: u64) -> String {
+    format!("{} ago", short_span(now.saturating_sub(then)))
 }
 
 pub fn short_span(secs: u64) -> String {
@@ -1604,10 +1609,10 @@ mod page_tests {
         o.alerts = vec![alert("warning", "WARN-TITLE")];
         let html = o.render().unwrap();
         let at = |s: &str| html.find(s).unwrap_or_else(|| panic!("{s} missing"));
-        // A critical alert stays on top; graphs, threads, containers, facts; then the rest.
-        assert!(at("CRIT-TITLE") < at("FACT-VALUE"));
-        assert!(at("FACT-VALUE") < at("class=\"tiles\""));
-        assert!(at("class=\"tiles\"") < at("Running containers"));
+        // A critical alert stays on top; live graphs, then the server facts, containers, the rest.
+        assert!(at("CRIT-TITLE") < at("class=\"tiles\""));
+        assert!(at("class=\"tiles\"") < at("FACT-VALUE"));
+        assert!(at("FACT-VALUE") < at("Running containers"));
         // the per-thread CPU card lives on the Resources page now
         assert!(!html.contains("cpucard"));
         assert!(at("Running containers") < at("Notifications"));

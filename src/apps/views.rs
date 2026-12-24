@@ -125,7 +125,8 @@ pub(super) struct InstanceView {
     /// "Upstream has 28.4.0" when a registry has a newer tag (information only).
     pub(super) upstream: Option<String>,
     pub(super) snapshots: usize,
-    pub(super) last_backup: Option<String>,
+    /// The newest snapshot: (how long ago, the UTC time for the tooltip).
+    pub(super) last_backup: Option<(String, String)>,
     /// Epoch of the newest snapshot.
     pub(super) last_backup_at: Option<u64>,
     pub(super) hostname: Option<String>,

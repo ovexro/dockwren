@@ -6,7 +6,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 ## Open
 
 UX audit (user, 2026-12-24: do all of it, over several sessions if needed; work in order, keep what belongs together grouped: shared classes, not per-page rules). Delete each line when delivered. All verified open 2026-12-24.
-- UX look, NEXT (user chose it 2026-12-24; show 2-3 rendered variants first): opened app row grouped into daily / configure / dangerous, no "More" menu (removed in v0.1.161); Overview server facts below the live tiles or compressed (phone: half the first screen); list backup date relative like Overview ("32m ago").
 - UX menu (variants first): Cloudflare under Settings (phone bar 7 → 6); Disk usage + cleanup to Resources.
 - UX audit round 2: not looked at yet: Public URL, Restore, install form, app Settings, dark theme, phone with real data.
 

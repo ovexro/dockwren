@@ -8,11 +8,6 @@
   </ul>
   </section>
   {% endif %}
-  {% if !facts.is_empty() %}
-  <dl class="server" aria-label="This server">
-    {% for f in facts %}<div><dt><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.icon }}"/></svg>{{ f.label }}</dt><dd>{% if let Some(l) = f.link %}<a href="{{ l }}">{{ f.value }}</a>{% else %}{{ f.value }}{% endif %}</dd></div>{% endfor %}
-  </dl>
-  {% endif %}
   {% if tiles.is_empty() %}
   <p class="muted">Collecting the first samples…</p>
   {% else %}
@@ -31,6 +26,11 @@
   <ul class="warnings" role="alert">
     {% for w in warnings %}<li>{{ w }}</li>{% endfor %}
   </ul>
+  {% endif %}
+  {% if !facts.is_empty() %}
+  <dl class="server" aria-label="This server">
+    {% for f in facts %}<div><dt><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.icon }}"/></svg>{{ f.label }}</dt><dd>{% if let Some(l) = f.link %}<a href="{{ l }}">{{ f.value }}</a>{% else %}{{ f.value }}{% endif %}</dd></div>{% endfor %}
+  </dl>
   {% endif %}
   {% if docker_error.is_none() %}
   <section class="panel" aria-label="Running containers">

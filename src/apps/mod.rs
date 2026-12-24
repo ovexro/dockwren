@@ -345,6 +345,21 @@ mod tests {
         assert!(page.contains("/instances/db/start"));
         assert!(!page.contains("/instances/api/start"));
         assert!(page.contains("api needs it and will stop working."));
+        // The open row: three named groups, each button in the right one.
+        let row = &page[page.find("/instances/db/start").unwrap() - 600..];
+        let at = |what: &str| row.find(what).unwrap_or_else(|| panic!("no {what}"));
+        let (use_, configure, remove) = (
+            at("aria-label=\"Use\""),
+            at("aria-label=\"Configure\""),
+            at("aria-label=\"Remove\""),
+        );
+        for daily in [">Start</button>", ">Back up now<"] {
+            assert!(use_ < at(daily) && at(daily) < configure, "{daily}");
+        }
+        for set in [">Public URL<", ">Depends on<", ">Start/stop times<"] {
+            assert!(configure < at(set) && at(set) < remove, "{set}");
+        }
+        assert!(remove < at("Stop &amp; remove containers"));
     }
 
     #[test]

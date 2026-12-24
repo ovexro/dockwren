@@ -16,7 +16,7 @@
       {% if !i.drift.is_empty() %}<span class="flag" title="The running containers no longer match the Compose files">out of sync</span>{% endif %}
       {% if let Some(up) = i.public_up %}{% if !up %}<span class="flag" title="3 checks of the public address in a row failed">unreachable</span>{% endif %}{% endif %}
       {% for (n, up) in i.needs %}{% if !*up %}<span class="flag" title="Not healthy right now">needs {{ n }}</span>{% endif %}{% endfor %}
-      <span class="cstatus muted">{{ i.status }} &middot; backup {% if let Some(b) = i.last_backup %}<span title="UTC">{{ b }}</span>{% else %}never{% endif %}</span>
+      <span class="cstatus muted">{{ i.status }} &middot; backup {% if let Some((ago, at)) = i.last_backup %}<span title="{{ at }}">{{ ago }}</span>{% else %}never{% endif %}</span>
     </summary>
     <div class="cbody">
       <div class="inotes">
@@ -27,23 +27,38 @@
         {% if let Some(v) = i.vulns %}<small title="Image scan (Trivy): HIGH and CRITICAL findings, counted once per CVE. Fixes arrive as image updates.{% if let Some((a, _)) = i.vulns_age %} Scanned {{ a }}.{% endif %}"><a href="/apps/{{ i.name }}/vulns">Security: {{ v }}</a>{% if let Some((a, true)) = i.vulns_age %} <em>(scanned {{ a }})</em>{% endif %}</small>{% endif %}
         {% if let Some(u) = i.upstream %}<small title="Information only: apps are updated through Dockwren releases.{% if let Some((a, _)) = i.upstream_age %} Checked {{ a }}.{% endif %}">{{ u }}{% if let Some((a, true)) = i.upstream_age %} <em>(checked {{ a }})</em>{% endif %}</small>{% endif %}
       </div>
-      <div class="cactions">
-        {% if !i.drift.is_empty() %}<button class="primary" hx-post="/instances/{{ i.name }}/apply" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Recreate the parts of {{ i.name }} that differ from its Compose files? Those containers restart briefly.">Apply</button>{% endif %}
-        {% if i.stopped %}<button class="primary" hx-post="/instances/{{ i.name }}/start" hx-target="#install" hx-swap="innerHTML show:#install:top">Start</button>{% endif %}
-        <button hx-post="/instances/{{ i.name }}/backup" hx-target="#install" hx-swap="innerHTML show:#install:top">Back up now</button>
-        {% if i.editable %}<button hx-get="/instances/{{ i.name }}/settings" hx-target="#install" hx-swap="innerHTML show:#install:top">Settings</button>{% endif %}
-        {% if i.stack_editable %}<button hx-get="/instances/{{ i.name }}/stack" hx-target="#install" hx-swap="innerHTML show:#install:top">Edit stack</button>{% endif %}
-        <button hx-get="/instances/{{ i.name }}/public" hx-target="#install" hx-swap="innerHTML show:#install:top">Public URL</button>
-        {% if i.has_passwords %}<button hx-get="/instances/{{ i.name }}/passwords" hx-target="#install" hx-swap="innerHTML show:#install:top">Passwords</button>{% endif %}
-        {% if i.limitable %}<button hx-get="/instances/{{ i.name }}/limits" hx-target="#install" hx-swap="innerHTML show:#install:top">Limits</button>{% endif %}
-        {% if i.uncapped %}<button hx-post="/instances/{{ i.name }}/logcap" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Cap the logs of {{ i.name }} at 10 MB x 3 files per container? This recreates the containers (a short restart).">Cap logs</button>{% endif %}
-        <button hx-get="/instances/{{ i.name }}/needs" hx-target="#install" hx-swap="innerHTML show:#install:top">Depends on</button>
-        <button hx-get="/instances/{{ i.name }}/power" hx-target="#install" hx-swap="innerHTML show:#install:top">Start/stop times</button>
-        {% if i.snapshots > 0 %}<button hx-get="/instances/{{ i.name }}/restore" hx-target="#install" hx-swap="innerHTML show:#install:top">Restore ({{ i.snapshots }})</button>{% endif %}
-        <button class="danger" hx-post="/instances/{{ i.name }}/remove" hx-target="#instances" hx-swap="innerHTML"
-          hx-confirm="{{ i.stop_confirm }}">Stop &amp; remove containers</button>
-        {% if i.deletable %}<button class="danger" hx-post="/instances/{{ i.name }}/delete" hx-target="#instances" hx-swap="innerHTML"
-          hx-confirm="{{ i.delete_confirm }}">Delete app</button>{% endif %}
+      <div class="agroups">
+        <div class="agroup" role="group" aria-label="Use">
+          <span class="alabel muted" aria-hidden="true">Use</span>
+          <div class="cactions">
+          {% if !i.drift.is_empty() %}<button class="primary" hx-post="/instances/{{ i.name }}/apply" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Recreate the parts of {{ i.name }} that differ from its Compose files? Those containers restart briefly.">Apply</button>{% endif %}
+          {% if i.stopped %}<button class="primary" hx-post="/instances/{{ i.name }}/start" hx-target="#install" hx-swap="innerHTML show:#install:top">Start</button>{% endif %}
+          <button hx-post="/instances/{{ i.name }}/backup" hx-target="#install" hx-swap="innerHTML show:#install:top">Back up now</button>
+          {% if i.has_passwords %}<button hx-get="/instances/{{ i.name }}/passwords" hx-target="#install" hx-swap="innerHTML show:#install:top">Passwords</button>{% endif %}
+          {% if i.snapshots > 0 %}<button hx-get="/instances/{{ i.name }}/restore" hx-target="#install" hx-swap="innerHTML show:#install:top">Restore ({{ i.snapshots }})</button>{% endif %}
+          </div>
+        </div>
+        <div class="agroup" role="group" aria-label="Configure">
+          <span class="alabel muted" aria-hidden="true">Configure</span>
+          <div class="cactions">
+          {% if i.editable %}<button hx-get="/instances/{{ i.name }}/settings" hx-target="#install" hx-swap="innerHTML show:#install:top">Settings</button>{% endif %}
+          {% if i.stack_editable %}<button hx-get="/instances/{{ i.name }}/stack" hx-target="#install" hx-swap="innerHTML show:#install:top">Edit stack</button>{% endif %}
+          <button hx-get="/instances/{{ i.name }}/public" hx-target="#install" hx-swap="innerHTML show:#install:top">Public URL</button>
+          {% if i.limitable %}<button hx-get="/instances/{{ i.name }}/limits" hx-target="#install" hx-swap="innerHTML show:#install:top">Limits</button>{% endif %}
+          {% if i.uncapped %}<button hx-post="/instances/{{ i.name }}/logcap" hx-target="#install" hx-swap="innerHTML show:#install:top" hx-confirm="Cap the logs of {{ i.name }} at 10 MB x 3 files per container? This recreates the containers (a short restart).">Cap logs</button>{% endif %}
+          <button hx-get="/instances/{{ i.name }}/needs" hx-target="#install" hx-swap="innerHTML show:#install:top">Depends on</button>
+          <button hx-get="/instances/{{ i.name }}/power" hx-target="#install" hx-swap="innerHTML show:#install:top">Start/stop times</button>
+          </div>
+        </div>
+        <div class="agroup" role="group" aria-label="Remove">
+          <span class="alabel muted" aria-hidden="true">Remove</span>
+          <div class="cactions">
+          <button class="danger" hx-post="/instances/{{ i.name }}/remove" hx-target="#instances" hx-swap="innerHTML"
+            hx-confirm="{{ i.stop_confirm }}">Stop &amp; remove containers</button>
+          {% if i.deletable %}<button class="danger" hx-post="/instances/{{ i.name }}/delete" hx-target="#instances" hx-swap="innerHTML"
+            hx-confirm="{{ i.delete_confirm }}">Delete app</button>{% endif %}
+          </div>
+        </div>
       </div>
     </div>
   </details>

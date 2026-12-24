@@ -117,7 +117,7 @@ pre.codes { padding: var(--pad-card); user-select: all; }
 .wx strong { display: block; font-size: 1.6rem; font-weight: 600; letter-spacing: -.01em; }
 @media (max-width: 40rem) { .clock { width: 100%; justify-content: space-between; } .clock .when { text-align: left; } }
 .server { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem 1.25rem; margin: .75rem 0 1rem; padding: var(--pad-card); }
-@media (max-width: 40rem) { .server { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1rem; } }  /* a phone: two facts per row, not eight rows above the first graph */
+@media (max-width: 40rem) { .server { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1rem; } }  /* a phone: two facts per row, not eight rows */
 .server > div { min-width: 0; }
 .server dt { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: var(--fs-xs); }
 .server dt svg { flex: none; }
