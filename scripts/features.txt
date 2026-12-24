@@ -28,3 +28,4 @@ catalog search
 category chips
 weather on overview
 filter box
+where your domain's DNS is managed
