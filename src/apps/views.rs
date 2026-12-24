@@ -254,8 +254,23 @@ pub(super) fn form_view(
             (f.group.clone(), view)
         })
         .collect();
+    // The panel fills these in by itself, so they sit in the last, closed section.
+    let (advanced, all): (Vec<_>, Vec<_>) = all.into_iter().partition(|(group, f)| {
+        group.is_none() && !f.required && ["INSTANCE_NAME", "WEB_PORT"].contains(&f.key.as_str())
+    });
     // After a rejected submit the sections open, so nothing the user typed is out of sight.
-    let (mut fields, groups) = grouped(all, error.is_some());
+    let (mut fields, mut groups) = grouped(all, error.is_some());
+    if !advanced.is_empty() {
+        let names: Vec<String> = advanced
+            .iter()
+            .map(|(_, f)| f.label.to_lowercase())
+            .collect();
+        groups.push(FieldGroup {
+            title: format!("Advanced: {}", names.join(", ")),
+            open: error.is_some(),
+            fields: advanced.into_iter().map(|(_, f)| f).collect(),
+        });
+    }
     if url_field.is_some() || t.manifest.app.accepts_public_host {
         let base = "The web address people type in their browser to open this app, for example blog.example.com (the domain must already be in your Cloudflare account). Leave it empty to use the app only on this server.";
         let help = if crate::public::Settings::from_env().is_some() {
@@ -265,9 +280,8 @@ pub(super) fn form_view(
                 "{base} Cloudflare is not connected yet: paste a token in Settings → Cloudflare first, then press Publish on the app's Public URL page."
             )
         };
-        let at = usize::from(fields.first().is_some_and(|f| f.key == "INSTANCE_NAME"));
         fields.insert(
-            at,
+            0,
             FieldView {
                 key: "PUBLIC_HOST".into(),
                 label: "Public hostname".into(),

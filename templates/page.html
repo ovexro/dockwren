@@ -53,11 +53,13 @@
     {{ extra|safe }}
     {% else if tab == "add" %}
     <div id="catalog" hx-get="/catalog" hx-trigger="load" hx-swap="innerHTML">Loading…</div>
+    <p class="back"><a href="/apps/tab/add" data-clear="install">&larr; Back to the catalog</a></p>
     <section id="install"></section>
     {% else %}
     <input type="search" id="list-filter" class="list-filter" data-list="#instances" placeholder="Filter apps" aria-label="Filter apps" autocomplete="off" hidden>
     <p id="list-filter-none" class="muted" role="status" hidden>No app matches.</p>
     <div id="instances" hx-get="/instances/list" hx-trigger="load, every 10s" hx-include="#instances" hx-swap="innerHTML">Loading…</div>
+    <p class="back"><a href="/apps/tab/installed" data-clear="install">&larr; Back to Apps</a></p>
     <section id="install"></section>
     {% endif %}
     {% else if active == "containers" %}

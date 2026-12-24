@@ -47,11 +47,21 @@ document.addEventListener("htmx:beforeSwap", function (e) {
 });
 
 // Inline onclick/<script> are not allowed by the Content-Security-Policy, so these two small behaviours live here.
-// "Close" buttons: data-clear="<id>" empties that element.
+// An app's dialog takes the place of the list or catalog (CSS, pages.css): remember where the page was
+// when it opened and go back there when it closes.
+var listScroll = 0;
+document.addEventListener("htmx:beforeSwap", function (e) {
+  var t = e.detail && e.detail.target;
+  if (t && t.id === "install" && !t.firstChild) listScroll = window.scrollY;
+});
+// "Close" buttons and "Back to" links: data-clear="<id>" empties that element.
 document.addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest("[data-clear]");
   var t = b && document.getElementById(b.getAttribute("data-clear"));
-  if (t) t.innerHTML = "";
+  if (!t) return;
+  e.preventDefault();  // a "Back to" link keeps its href for a page without this script
+  t.innerHTML = "";
+  if (t.id === "install") window.scrollTo(0, listScroll);
 });
 // The self-update "restarting" note reloads the page after data-reload-after milliseconds.
 document.addEventListener("htmx:load", function (e) {

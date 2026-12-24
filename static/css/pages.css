@@ -125,3 +125,9 @@ pre.codes { padding: var(--pad-card); user-select: all; }
 
 /* Updates: the update window only matters when "Update apps automatically" is ticked (the fields still submit) */
 form:has(input[name="auto_update"]:not(:checked)) .upd-window { display: none; }
+
+/* An app's dialog, install form or job takes the place of the list or catalog it came from */
+main .back { display: none; }
+main:has(#install:not(:empty)) .back { display: block; }
+main:has(#install:not(:empty)) :is(#catalog, #instances, #list-filter, #list-filter-none) { display: none; }
+#install { scroll-margin-top: 14rem; }  /* opening one scrolls to the page head, so the tabs and the way back stay in view */
