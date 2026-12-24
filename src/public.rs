@@ -550,6 +550,15 @@ pub struct Probe {
     pub zones: Vec<String>,
     /// (id, name) of remotely managed tunnels in that account.
     pub tunnels: Vec<(String, String)>,
+    /// The token has no right to see tunnels: a DNS-only token, enough for direct HTTPS.
+    pub tunnels_denied: bool,
+}
+
+/// Cloudflare's answer to a call the token has no permission for.
+fn denied(error: &str) -> bool {
+    ["Authentication error", "Unauthorized", "not authorized"]
+        .iter()
+        .any(|m| error.contains(m))
 }
 
 /// Check a token against Cloudflare: list the domains it covers, find the account and
@@ -576,14 +585,18 @@ pub async fn probe(token: &str) -> Result<Probe, String> {
         .as_str()
         .ok_or("could not read the account id from Cloudflare")?
         .to_string();
-    let t = api
+    let (t, tunnels_denied) = match api
         .call(
             "GET",
             &format!("/accounts/{account}/cfd_tunnel?is_deleted=false&per_page=50"),
             None,
         )
         .await
-        .map_err(|e| format!("{e} (the token needs Account / Cloudflare Tunnel / Edit)"))?;
+    {
+        Ok(t) => (t, false),
+        Err(e) if denied(&e) => (Value::Null, true),
+        Err(e) => return Err(e),
+    };
     let tunnels = t["result"]
         .as_array()
         .cloned()
@@ -604,6 +617,7 @@ pub async fn probe(token: &str) -> Result<Probe, String> {
             .filter_map(|z| z["name"].as_str().map(String::from))
             .collect(),
         tunnels,
+        tunnels_denied,
     })
 }
 
@@ -914,6 +928,20 @@ async fn remove_access(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_permission_is_told_apart_from_other_failures() {
+        assert!(denied(
+            "Cloudflare GET /accounts/a/cfd_tunnel: Authentication error"
+        ));
+        assert!(denied(
+            "Cloudflare GET /accounts/a/cfd_tunnel: Unauthorized to access requested resource"
+        ));
+        assert!(!denied("curl: (28) Operation timed out"));
+        assert!(!denied(
+            "Cloudflare GET /accounts/a/cfd_tunnel: internal error"
+        ));
+    }
 
     #[test]
     fn a_token_cannot_break_out_of_the_curl_config_line() {

@@ -357,6 +357,11 @@ fn tunnel_check(v: &mut Vec<Item>) {
             Level::Ok,
             "token, account and tunnel are configured",
         ),
+        None if crate::public::dns_token().is_some() => item(
+            "Cloudflare",
+            Level::Ok,
+            "token without a tunnel: direct HTTPS only",
+        ),
         None => item("Cloudflare", Level::Ok, "not connected (optional)"),
     });
 }

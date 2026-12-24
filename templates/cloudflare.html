@@ -26,6 +26,8 @@
     <button type="submit">Use this tunnel</button>
     <p><small>A tunnel is the secure link between Cloudflare and this server.</small></p>
   </form>
+  {% else if dns_only %}
+  <p>This token manages DNS only: direct HTTPS works, and Dockwren adds the records itself. To publish through a Cloudflare Tunnel too, replace it with a token that also has Account · Cloudflare Tunnel · Edit.</p>
   {% else if tunnel_name.is_none() %}
   <p role="alert">No tunnel found in your account. Create one first: Cloudflare, Zero Trust, Networks, Tunnels, Create a tunnel, then run the connector it shows on this server. Then reload this page.</p>
   {% endif %}
@@ -86,7 +88,7 @@
       <li>Click <strong>Continue to summary</strong>, then <strong>Create Token</strong>. Copy the token now: Cloudflare shows it only once.</li>
       <li>Paste it above and press <strong>Connect</strong>. Dockwren lists the domains the token covers. If the one you want is missing, create a new token that includes it and connect again.</li>
     </ol>
-    <p><small>You also need a Cloudflare Tunnel that is already connected to this server (Zero Trust, Networks, Tunnels). The tunnel is the secure link that lets visitors reach your apps without opening any port. Never share the token in chats or put it in a repository.</small></p>
+    <p><small>For the tunnel you also need a Cloudflare Tunnel that is already connected to this server (Zero Trust, Networks, Tunnels). The tunnel is the secure link that lets visitors reach your apps without opening any port. Only publishing directly, without a tunnel? Then the two Zone permissions are enough. Never share the token in chats or put it in a repository.</small></p>
   </details>
   </section>
   {% endif %}

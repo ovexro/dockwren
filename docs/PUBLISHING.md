@@ -50,9 +50,9 @@ not make is replaced only after you press Replace.
 
 You can point the name at this server's LAN or Tailscale address, so only your own devices reach the app
 and it still has a real certificate. Caddy then proves the domain with a TXT record in your Cloudflare
-account instead of answering on port 80 (token with Zone / DNS / Edit). Tick "My provider blocks port 80"
+account instead of answering on port 80 (token with Zone / DNS / Edit and Zone / Zone / Read; no tunnel right is needed). Tick "My provider blocks port 80"
 to use the same proof with the public address. The first time, Dockwren builds a Caddy image that includes
-the Cloudflare DNS plugin; this takes a few minutes. The token is stored in `caddy/cloudflare.env` (mode
+the Cloudflare DNS plugin; this takes a few minutes. While such a name is published the token is also kept in `caddy/cloudflare.env` (mode
 0600) in the data directory.
 
 ### Two settings for unusual networks

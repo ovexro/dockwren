@@ -10,7 +10,7 @@
 </form>
 {% else %}
 {% if case == "auto" %}
-<p>Cloudflare is connected, but no tunnel is chosen yet. Open the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a>.</p>
+<p>Cloudflare is connected, but no tunnel is chosen yet (the token needs Account · Cloudflare Tunnel · Edit for that). Open the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a>.</p>
 {% elif case == "notoken" %}
 <p>Your domain is on Cloudflare. Connect it once in the <a href="/settings/tab/cloudflare">Settings → Cloudflare</a> (the guide there takes about 2 minutes); after that one button creates everything.</p>
 {% elif case == "tokenerror" %}

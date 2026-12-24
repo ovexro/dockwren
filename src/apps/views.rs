@@ -275,6 +275,8 @@ pub(super) fn form_view(
         let base = "The web address people type in their browser to open this app, for example blog.example.com (the domain must already be in your Cloudflare account). Leave it empty to use the app only on this server.";
         let help = if crate::public::Settings::from_env().is_some() {
             format!("{base} Dockwren will also make it reachable from the internet for you.")
+        } else if crate::public::dns_token().is_some() {
+            format!("{base} After installing, open the app's Public URL page to publish it.")
         } else {
             format!(
                 "{base} Cloudflare is not connected yet: paste a token in Settings → Cloudflare first, then press Publish on the app's Public URL page."

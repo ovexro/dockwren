@@ -147,6 +147,17 @@ pub async fn reconcile(data_dir: &Path, instances_root: &Path) -> Result<(), Str
             )
             .await?;
         }
+        // Nothing is published: keep no copy of the token (the panel can be told to forget it).
+        // The compose file goes too: it names the env file, so it cannot be used without it.
+        for name in ["compose.yaml", "cloudflare.env"] {
+            let path = dir.join(name);
+            match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(format!("cannot remove {}: {e}", path.display()));
+                }
+                _ => {}
+            }
+        }
         return Ok(());
     }
     for sub in ["data", "config"] {
@@ -298,7 +309,7 @@ pub async fn preflight(data_dir: &Path, t: &Target<'_>, view: &crate::dnslook::V
     if dns {
         v.push(match crate::public::dns_token() {
             Some(_) => (true, false, "The certificate is requested with a DNS challenge, so port 80 is not needed.".to_string()),
-            None => (false, true, "No Cloudflare token: paste one in Settings → Cloudflare (it needs Zone / DNS / Edit).".to_string()),
+            None => (false, true, "No Cloudflare token: paste one in Settings → Cloudflare (it needs Zone / DNS / Edit and Zone / Zone / Read).".to_string()),
         });
     }
     let ufw = !dns
@@ -391,6 +402,22 @@ mod tests {
         assert!(port_busy(ss, 443));
         assert!(!port_busy(ss, 8));
         assert!(!port_busy("LISTEN 0 4096 127.0.0.1:8080 0.0.0.0:*", 80));
+    }
+
+    #[tokio::test]
+    async fn no_copy_of_the_token_stays_when_nothing_is_published() {
+        let data = std::env::temp_dir().join(format!("dockwren-direct-{}", std::process::id()));
+        let instances = data.join("instances");
+        std::fs::create_dir_all(caddy_dir(&data)).unwrap();
+        std::fs::create_dir_all(&instances).unwrap();
+        let env = caddy_dir(&data).join("cloudflare.env");
+        std::fs::write(&env, "CLOUDFLARE_API_TOKEN=x\n").unwrap();
+        // No compose file, so Docker is not asked anything.
+        let result = reconcile(&data, &instances).await;
+        let left = env.exists();
+        std::fs::remove_dir_all(&data).unwrap();
+        assert_eq!(result, Ok(()));
+        assert!(!left);
     }
 
     #[test]

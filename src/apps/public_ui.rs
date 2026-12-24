@@ -287,8 +287,12 @@ pub(super) struct CloudflarePanel {
     pub(super) zones: Vec<String>,
     pub(super) tunnel_name: Option<String>,
     pub(super) choose: Vec<(String, String)>,
+    pub(super) dns_only: bool,
     pub(super) message: Option<(bool, String)>,
 }
+
+/// Why a token without tunnel rights cannot take over from one that publishes through a tunnel.
+const TUNNEL_RIGHT_MISSING: &str = "this server publishes through a Cloudflare Tunnel, and this token cannot manage it: add Account / Cloudflare Tunnel / Edit, or press Disconnect first.";
 
 pub(super) async fn cloudflare_panel(message: Option<(bool, String)>) -> CloudflarePanel {
     let env = crate::public::Settings::from_environment();
@@ -304,11 +308,18 @@ pub(super) async fn cloudflare_panel(message: Option<(bool, String)>) -> Cloudfl
         zones: Vec::new(),
         tunnel_name: None,
         choose: Vec::new(),
+        dns_only: false,
         message,
     };
     if let Some(t) = token {
         match crate::public::probe(&t).await {
+            Ok(probe)
+                if probe.tunnels_denied && tunnel.as_deref().is_some_and(|t| !t.is_empty()) =>
+            {
+                p.problem = Some(TUNNEL_RIGHT_MISSING.to_string());
+            }
             Ok(probe) => {
+                p.dns_only = probe.tunnels_denied;
                 p.zones = probe.zones;
                 match tunnel.filter(|id| !id.is_empty()) {
                     Some(id) => {
@@ -354,6 +365,14 @@ pub async fn cloudflare_connect(
     } else {
         match crate::public::probe(token).await {
             Err(e) => (false, e),
+            Ok(p)
+                if p.tunnels_denied
+                    && crate::public::load_saved()
+                        .tunnel
+                        .is_some_and(|t| !t.is_empty()) =>
+            {
+                (false, TUNNEL_RIGHT_MISSING.to_string())
+            }
             Ok(p) => {
                 let tunnel = (p.tunnels.len() == 1).then(|| p.tunnels[0].0.clone());
                 let saved = crate::public::Saved {
@@ -717,6 +736,7 @@ mod cloudflare_page_tests {
             zones: vec!["example.org".into(), "example.net".into()],
             tunnel_name: tunnel.map(String::from),
             choose: vec![],
+            dns_only: false,
             message: None,
         }
         .render()
@@ -734,6 +754,25 @@ mod cloudflare_page_tests {
             "replace + disconnect sit behind Manage token"
         );
         assert!(!html.contains("How do I get a token") && !html.contains("Connect your domain"));
+    }
+
+    #[test]
+    fn a_dns_only_token_is_connected_and_not_asked_to_create_a_tunnel() {
+        let mut panel = CloudflarePanel {
+            env_managed: false,
+            has_token: true,
+            problem: None,
+            zones: vec!["example.org".into()],
+            tunnel_name: None,
+            choose: vec![],
+            dns_only: true,
+            message: None,
+        };
+        let html = panel.render().unwrap();
+        assert!(html.contains("Connected") && html.contains("manages DNS only"));
+        assert!(!html.contains("No tunnel found"));
+        panel.dns_only = false;
+        assert!(panel.render().unwrap().contains("No tunnel found"));
     }
 
     #[test]
