@@ -146,6 +146,9 @@ fn plan_removal(existing: &[Value], host: &str) -> Option<Vec<Value>> {
     (out.len() != existing.len()).then_some(out)
 }
 
+/// Start of the error when no zone of the token holds the name.
+pub const NO_ZONE: &str = "no Cloudflare zone found";
+
 struct Api {
     token: String,
 }
@@ -213,9 +216,7 @@ impl Api {
                 return Ok((z.to_string(), cand));
             }
         }
-        Err(format!(
-            "no Cloudflare zone found for {host} (does the token cover it?)"
-        ))
+        Err(format!("{NO_ZONE} for {host} (does the token cover it?)"))
     }
 
     async fn records(&self, zone_id: &str, host: &str) -> Result<Vec<Value>, String> {
@@ -774,13 +775,27 @@ pub async fn expose(
     Ok(())
 }
 
-/// Undo `expose`: drop the tunnel rule and the CNAME. Only a CNAME that points at
-/// our tunnel is deleted; anything else under that name is left alone.
+/// Where a rule for `host` leads when that is not `service`: such a route was not made for
+/// this app (`service` is `None` for an app without a web port, which Dockwren never routed).
+fn foreign_route(existing: &[Value], host: &str, service: Option<&str>) -> Option<String> {
+    existing
+        .iter()
+        .filter(|r| r["hostname"] == host)
+        .find(|r| r["service"].as_str() != service || service.is_none())
+        .map(|r| r["service"].as_str().unwrap_or("?").to_string())
+}
+
+/// Undo `expose`: drop the CNAME, the tunnel rule and our Access application. A route that
+/// leads elsewhere stops everything, and only a CNAME that points at our tunnel is deleted.
+/// Without a route nothing is served for this app; `sweep` still removes a leftover CNAME
+/// and Access application (an explicit `unexpose`, not a rename).
 pub async fn unexpose(
     s: &Settings,
     host: &str,
+    service: Option<&str>,
+    sweep: bool,
     apply: bool,
-    log: &mut dyn FnMut(&str),
+    log: &mut (dyn FnMut(&str) + Send),
 ) -> Result<(), String> {
     if !valid_hostname(host) {
         return Err(format!("{host} is not a valid hostname"));
@@ -789,9 +804,6 @@ pub async fn unexpose(
         token: s.token.clone(),
     };
 
-    let (zone_id, zone_name) = api.zone_of(host).await?;
-    log(&format!("zone {zone_name}"));
-
     let cfg_path = format!(
         "/accounts/{}/cfd_tunnel/{}/configurations",
         s.account, s.tunnel
@@ -799,7 +811,46 @@ pub async fn unexpose(
     let cur = api.call("GET", &cfg_path, None).await?;
     let mut config = cur["result"]["config"].clone();
     let existing: Vec<Value> = config["ingress"].as_array().cloned().unwrap_or_default();
-    match plan_removal(&existing, host) {
+    if let Some(other) = foreign_route(&existing, host, service) {
+        log(&format!(
+            "tunnel route: {host} goes to {other}, not made for this app; the route, DNS record and Access are left as they are"
+        ));
+        return Ok(());
+    }
+    let new = plan_removal(&existing, host);
+    if new.is_none() && !sweep {
+        return Ok(());
+    }
+
+    // The DNS record goes before the route: as long as the route is there, a repeated run
+    // after a failure finds what is left.
+    let target = format!("{}.cfargotunnel.com", s.tunnel);
+    match api.zone_of(host).await {
+        Ok((zone_id, zone_name)) => {
+            log(&format!("zone {zone_name}"));
+            let records = api.records(&zone_id, host).await?;
+            if records.is_empty() {
+                log("DNS: no record");
+            }
+            for rec in &records {
+                if rec["type"] == "CNAME" && rec["content"] == target.as_str() {
+                    log(&format!("DNS: delete CNAME {host} -> {target}"));
+                    if apply {
+                        api.delete_record(&zone_id, rec).await?;
+                    }
+                } else {
+                    log(&format!(
+                        "DNS: leaving the {} record alone, it does not point at this tunnel",
+                        describe(rec)
+                    ));
+                }
+            }
+        }
+        Err(e) if e.starts_with(NO_ZONE) => log(&format!("DNS: not checked, {e}")),
+        Err(e) => return Err(e),
+    }
+
+    match new {
         None => log("tunnel route: not present"),
         Some(new) => {
             log(&format!("tunnel route: remove {host}"));
@@ -811,38 +862,31 @@ pub async fn unexpose(
         }
     }
 
-    let target = format!("{}.cfargotunnel.com", s.tunnel);
-    let dns = api
-        .call(
-            "GET",
-            &format!("/zones/{zone_id}/dns_records?name={host}"),
-            None,
-        )
-        .await?;
-    match dns["result"].as_array().and_then(|a| a.first()) {
-        None => log("DNS: no record"),
-        Some(rec) if rec["type"] == "CNAME" && rec["content"] == target.as_str() => {
-            log(&format!("DNS: delete CNAME {host} -> {target}"));
-            if apply {
-                let id = rec["id"].as_str().ok_or("DNS record has no id")?;
-                api.call(
-                    "DELETE",
-                    &format!("/zones/{zone_id}/dns_records/{id}"),
-                    None,
-                )
-                .await?;
-            }
-        }
-        Some(rec) => log(&format!(
-            "DNS: leaving the {} record ({}) alone, it does not point at this tunnel",
-            rec["type"].as_str().unwrap_or("?"),
-            rec["content"].as_str().unwrap_or("?")
-        )),
+    // Last, so the app is not exposed unprotected while this runs. A token made without the
+    // Access permission (needed only for `--access`) must not fail the whole removal.
+    if let Err(e) = remove_access(&api, &s.account, host, apply, log).await {
+        log(&format!(
+            "Access: not checked ({e}); only matters if you put Access in front of {host}"
+        ));
     }
+    log(if apply {
+        "done"
+    } else {
+        "dry run only; re-run with --yes to apply"
+    });
+    Ok(())
+}
 
-    // Last, so the app is not exposed unprotected while this runs.
+/// Delete the Access application `expose` made for `host`; any other one stays.
+async fn remove_access(
+    api: &Api,
+    account: &str,
+    host: &str,
+    apply: bool,
+    log: &mut (dyn FnMut(&str) + Send),
+) -> Result<(), String> {
     let apps = api
-        .call("GET", &format!("/accounts/{}/access/apps", s.account), None)
+        .call("GET", &format!("/accounts/{account}/access/apps"), None)
         .await?;
     let apps: Vec<Value> = apps["result"].as_array().cloned().unwrap_or_default();
     match apps.iter().find(|a| a["domain"] == host) {
@@ -853,7 +897,7 @@ pub async fn unexpose(
                 let id = a["id"].as_str().ok_or("Access application has no id")?;
                 api.call(
                     "DELETE",
-                    &format!("/accounts/{}/access/apps/{id}", s.account),
+                    &format!("/accounts/{account}/access/apps/{id}"),
                     None,
                 )
                 .await?;
@@ -864,11 +908,6 @@ pub async fn unexpose(
             a["name"].as_str().unwrap_or("?")
         )),
     }
-    log(if apply {
-        "done"
-    } else {
-        "dry run only; re-run with --yes to apply"
-    });
     Ok(())
 }
 
@@ -975,6 +1014,29 @@ mod tests {
         let new = plan_removal(&ex, "v.x.dev").unwrap();
         assert_eq!(new, vec![ex[0].clone(), ex[2].clone()]);
         assert!(plan_removal(&ex, "gone.x.dev").is_none());
+    }
+
+    #[test]
+    fn a_route_that_leads_elsewhere_is_not_ours() {
+        let ex = vec![
+            json!({"hostname": "v.x.dev", "service": "http://127.0.0.1:9000"}),
+            json!({"service": "http_status:404"}),
+        ];
+        let own = Some("http://127.0.0.1:9000");
+        assert_eq!(foreign_route(&ex, "v.x.dev", own), None);
+        assert_eq!(foreign_route(&ex, "gone.x.dev", own), None);
+        for other in [Some("http://127.0.0.1:9001"), None] {
+            assert_eq!(
+                foreign_route(&ex, "v.x.dev", other).as_deref(),
+                Some("http://127.0.0.1:9000")
+            );
+        }
+        // One path of the name leading elsewhere is enough to keep everything.
+        let two = vec![
+            ex[0].clone(),
+            json!({"hostname": "v.x.dev", "path": "/api", "service": "http://127.0.0.1:1"}),
+        ];
+        assert!(foreign_route(&two, "v.x.dev", own).is_some());
     }
 
     #[test]

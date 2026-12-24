@@ -32,7 +32,7 @@
     <button type="submit" class="primary">Save</button>
     <button type="button" data-clear="install">Close</button>
   </form>
-  <p><small>The address people type to open this app, on a domain you own. Saving only records it; publishing is the next step. Leave empty to clear.</small></p>
+  <p><small>The address people type to open this app, on a domain you own. Saving only records it; publishing is the next step. Changing or clearing a published name takes the old one offline.</small></p>
   {% if valid %}
   <div hx-get="/instances/{{ instance }}/public/plan" hx-trigger="load" hx-swap="innerHTML">
     <p role="status">Looking up the domain&#8230;</p>

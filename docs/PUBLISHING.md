@@ -19,6 +19,12 @@ checks again by itself every 15 seconds for about ten minutes. Every change is c
 something is in the way (another record on the name, a busy port) nothing is changed. A hostname uses one
 method at a time; publishing with the other one switches it over.
 
+Changing or clearing a published hostname takes the old one offline first: direct HTTPS is turned off, or
+the tunnel route is removed together with its DNS record and its Access login. A route that leads somewhere
+else than this app is left alone, with its records. If Cloudflare cannot be asked, the old name is kept and
+you can try again (disconnect Cloudflare to change it without cleaning up there). `dockwren expose
+<instance> <new-hostname> --yes` does the same; `dockwren unexpose <instance> --yes` only removes.
+
 With a server behind a provider that shares addresses (CGNAT) and DNS outside Cloudflare, the app cannot
 be opened from the internet: move the name servers to Cloudflare and use the tunnel.
 

@@ -2,11 +2,59 @@
 //! this server has, and whether a published name answers. The Public URL page is built from this.
 
 use std::net::{Ipv4Addr, UdpSocket};
+use std::path::Path;
 use std::process::Stdio;
 
 use tokio::process::Command;
 
 use crate::dnslook::View;
+
+/// Stop serving `host` for the app in `dir`, before the app forgets that name: direct HTTPS is
+/// turned off, or the tunnel route made for this app is removed with its DNS record. `Err`
+/// means the name may still be served, so the caller keeps it. With `apply` false only reports.
+pub async fn retire(
+    data_dir: &Path,
+    instances_root: &Path,
+    dir: &Path,
+    host: &str,
+    apply: bool,
+    log: &mut (dyn FnMut(&str) + Send),
+) -> Result<(), String> {
+    if crate::direct::is_direct(dir) {
+        if !apply {
+            log(&format!("would turn off direct HTTPS for {host}"));
+            return Ok(());
+        }
+        return take_down_direct(data_dir, instances_root, dir, host, log).await;
+    }
+    // Without Cloudflare settings there is nothing this server can ask or change.
+    let Some(settings) = crate::public::Settings::from_env() else {
+        return Ok(());
+    };
+    let service = crate::public::web_port(dir).map(crate::public::service_url);
+    crate::public::unexpose(&settings, host, service.as_deref(), false, apply, log).await
+}
+
+/// Take down direct HTTPS for `host`, with the DNS record Dockwren made for it.
+pub async fn take_down_direct(
+    data_dir: &Path,
+    instances_root: &Path,
+    dir: &Path,
+    host: &str,
+    log: &mut (dyn FnMut(&str) + Send),
+) -> Result<(), String> {
+    crate::direct::turn_off(data_dir, instances_root, dir).await?;
+    log(&format!("Direct HTTPS for {host} is off."));
+    if let Some(token) = crate::public::dns_token() {
+        // A domain elsewhere has no record of ours; that is not a failure.
+        if let Err(e) = crate::public::remove_address_record(&token, host, log).await
+            && !e.starts_with(crate::public::NO_ZONE)
+        {
+            log(&format!("The DNS record was not removed: {e}"));
+        }
+    }
+    Ok(())
+}
 
 /// How the DNS of a host name can be handled.
 #[derive(Debug, Clone, PartialEq, Eq)]

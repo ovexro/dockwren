@@ -231,27 +231,6 @@ pub async fn public_form(
     Ok(render(public_page(&apps, &name, host, None, false)))
 }
 
-/// Take down direct HTTPS for `host`, with the DNS record Dockwren made for it.
-async fn take_down(apps: &Apps, dir: &std::path::Path, host: &str) -> (bool, Vec<String>) {
-    let mut lines = Vec::new();
-    if let Err(e) = crate::direct::turn_off(&data_dir(apps), &apps.root, dir).await {
-        lines.push(e);
-        return (false, lines);
-    }
-    lines.push(format!("Direct HTTPS for {host} is off."));
-    if let Some(token) = crate::public::dns_token() {
-        // A domain elsewhere has no record of ours; that is not a failure.
-        if let Err(e) =
-            crate::public::remove_address_record(&token, host, &mut |s| lines.push(s.to_string()))
-                .await
-            && !e.starts_with("no Cloudflare zone")
-        {
-            lines.push(format!("The DNS record was not removed: {e}"));
-        }
-    }
-    (true, lines)
-}
-
 pub async fn public_submit(
     State(apps): State<Apps>,
     headers: HeaderMap,
@@ -267,14 +246,25 @@ pub async fn public_submit(
         .map(|h| h.trim().to_lowercase())
         .unwrap_or_default();
     let dir = apps.root.join(&name);
-    let old = crate::public::read(&dir);
-    let mut moved = None;
+    let leaving = crate::public::read(&dir)
+        .filter(|o| *o != host)
+        .filter(|_| host.is_empty() || crate::public::valid_hostname(&host));
+    let mut lines: Vec<String> = Vec::new();
     // A new name has not been checked: the old one stops being served first.
-    if let Some(old) = old.filter(|o| *o != host)
-        && crate::direct::is_direct(&dir)
-        && (host.is_empty() || crate::public::valid_hostname(&host))
-    {
-        moved = Some(take_down(&apps, &dir, &old).await);
+    if let Some(old) = leaving {
+        let done = publish::retire(&data_dir(&apps), &apps.root, &dir, &old, true, &mut |s| {
+            lines.push(s.to_string())
+        })
+        .await;
+        if let Err(e) = done {
+            lines.push(e);
+            lines.push(format!(
+                "The hostname is still {old}: try again. If Cloudflare cannot be reached any more, disconnect it first to change the name without cleaning up there."
+            ));
+            let mut page = public_page(&apps, &name, old, None, false);
+            page.result = Some((false, lines));
+            return Ok(render(page));
+        }
     }
     let error = crate::public::write(&dir, &host).err();
     let saved = error.is_none();
@@ -282,7 +272,7 @@ pub async fn public_submit(
         crate::audit::record("app.hostname", &format!("{name} -> {host}"));
     }
     let mut page = public_page(&apps, &name, host, error, saved);
-    page.result = moved;
+    page.result = (!lines.is_empty()).then_some((true, lines));
     Ok(render(page))
 }
 
@@ -687,7 +677,13 @@ pub async fn public_direct(
         refused("save a valid hostname first")
     } else if action == "off" {
         crate::audit::record("app.direct.off", &name);
-        let (ok, lines) = take_down(&apps, &dir, &host).await;
+        let mut lines = Vec::new();
+        let done = publish::take_down_direct(&data_dir(&apps), &apps.root, &dir, &host, &mut |s| {
+            lines.push(s.to_string())
+        })
+        .await;
+        let ok = done.is_ok();
+        lines.extend(done.err());
         DirectOutcome {
             ok,
             lines,

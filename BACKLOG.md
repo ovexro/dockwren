@@ -5,7 +5,6 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 
-- Renaming a tunnel-published hostname leaves the old route (`dockwren unexpose` before renaming). Verified open 2026-12-24
 - Direct HTTPS through the DNS challenge (port 80 blocked) not tried with a real certificate since v0.1.184; HTTP-01 and the record write/remove were (live UI test: `~/work/tools/dockwren_publish_ui.py`). Verified open 2026-12-24
 - More catalog templates (64 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-24
 - Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.184; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-24
