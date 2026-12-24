@@ -1,0 +1,57 @@
+[app]
+id = "silverbullet"
+name = "SilverBullet"
+description = "Markdown notes in the browser, with links between pages and offline use"
+category = "notes"
+changelog = "https://github.com/silverbulletmd/silverbullet/releases"
+version = 1
+note = "Your notes are plain Markdown files on this server. Sign in with the admin user and the generated password (shown once); a first space named Notes is ready. To add people or more spaces, use SilverBullet's own dashboard. Offline use and installing it as an app need the public HTTPS address."
+accepts_public_host = true
+needs_public_https = true
+
+[[fields]]
+key = "INSTANCE_NAME"
+label = "Internal name"
+type = "string"
+default = "silverbullet"
+pattern = "^[a-z][a-z0-9-]{1,30}$"
+help = "A short label for this installation, used only on your server: it names the folder and the Docker containers (for example dockwren-<name>-...). It is NOT part of your website address and visitors never see it. Lower-case letters, digits and hyphens, starting with a letter. To run a second copy of the same app, give it a different name."
+
+[[fields]]
+key = "WEB_PORT"
+label = "Web port"
+type = "port"
+default = "auto"
+help = "The door this app uses on this server; it can only be reached from the server itself. Leave it on auto and Dockwren picks a free one. Visitors never type it: they use your public hostname."
+
+[[fields]]
+key = "ADMIN_USER"
+label = "Admin user"
+type = "string"
+default = "admin"
+pattern = "^[a-z][a-z0-9_-]{2,30}$"
+help = "The username you will sign in with. Dockwren creates a strong password for you and shows it once after the install, so copy it then."
+
+[[secrets]]
+key = "ADMIN_PASSWORD"
+kind = "password"
+length = 20
+reveal = true
+
+[[services]]
+name = "silverbullet"
+main = true
+health = { source = "image" }
+
+# Without this, whoever opens a new install first could claim the administrator account.
+[[post_start]]
+name = "create the admin account"
+service = "silverbullet"
+run = ["curl", "-fsS", "-X", "POST", "-H", "Content-Type: application/json", "-d", '{"adminUsername":"${ADMIN_USER}","adminPassword":"${ADMIN_PASSWORD}","space":{"name":"Notes","prefix":"/"}}', "http://127.0.0.1:3000/.setup/api/complete"]
+
+[backup]
+paths = ["data"]
+
+[update]
+image_pins = ["ghcr.io/silverbulletmd/silverbullet"]
+pre_update = ["backup"]

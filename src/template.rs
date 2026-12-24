@@ -497,6 +497,16 @@ const BUNDLED: &[(&str, &str, &str)] = &[
         include_str!("../apps/linkding/icon.svg"),
     ),
     (
+        include_str!("../apps/listmonk/manifest.toml"),
+        include_str!("../apps/listmonk/compose.yaml"),
+        include_str!("../apps/listmonk/icon.svg"),
+    ),
+    (
+        include_str!("../apps/silverbullet/manifest.toml"),
+        include_str!("../apps/silverbullet/compose.yaml"),
+        include_str!("../apps/silverbullet/icon.svg"),
+    ),
+    (
         include_str!("../apps/mealie/manifest.toml"),
         include_str!("../apps/mealie/compose.yaml"),
         include_str!("../apps/mealie/icon.svg"),
@@ -1119,6 +1129,7 @@ mod tests {
                 "kimai",
                 "linkding",
                 "linkwarden",
+                "listmonk",
                 "lubelogger",
                 "mealie",
                 "memos",
@@ -1139,6 +1150,7 @@ mod tests {
                 "readeck",
                 "roundcube",
                 "seafile",
+                "silverbullet",
                 "snappymail",
                 "stirling-pdf",
                 "syncthing",
@@ -1156,7 +1168,7 @@ mod tests {
         );
         // An on-disk template with the same id replaces the bundled one.
         let c = catalog(Some(&apps())).unwrap();
-        assert_eq!(c.len(), 62);
+        assert_eq!(c.len(), 64);
     }
 
     #[test]
@@ -1284,6 +1296,7 @@ mod tests {
                 "kimai",
                 "linkding",
                 "linkwarden",
+                "listmonk",
                 "lubelogger",
                 "mealie",
                 "memos",
@@ -1304,6 +1317,7 @@ mod tests {
                 "readeck",
                 "roundcube",
                 "seafile",
+                "silverbullet",
                 "snappymail",
                 "stirling-pdf",
                 "syncthing",

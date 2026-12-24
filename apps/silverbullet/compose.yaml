@@ -1,0 +1,13 @@
+services:
+  silverbullet:
+    image: ghcr.io/silverbulletmd/silverbullet:3.0.1-slim
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    # Docker creates the data folder as root; the server itself runs as user 1000.
+    entrypoint: ["/bin/sh", "-c", "chown 1000:1000 /data && exec /sbin/tini -- /docker-entrypoint.sh"]
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:${WEB_PORT}:3000"
