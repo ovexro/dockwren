@@ -5,20 +5,20 @@ Open items only, one line each, with the date it was last verified open. Deliver
 
 ## Open
 
-UX audit (user, 2026-12-24: do all of it, over several sessions if needed; work in order, keep what belongs together grouped: shared classes, not per-page rules). Delete each line when delivered. All verified open 2026-12-24.
-- UX menu (variants first): Cloudflare under Settings (phone bar 7 → 6); Disk usage + cleanup to Resources.
-- UX audit round 2: not looked at yet: Public URL, Restore, install form, app Settings, dark theme, phone with real data.
+UX audit (user, 2026-12-24: do all of it, in order, over several sessions; shared classes, not per-page rules):
+- UX menu (variants first): Cloudflare under Settings (phone bar 7 → 6); Disk usage + cleanup to Resources. Verified open 2026-12-24
+- UX audit round 2: not looked at yet: Public URL, Restore, install form, app Settings, dark theme, phone with real data. Verified open 2026-12-24
 
 - Direct HTTPS through the DNS challenge (port 80 blocked) not tried with a real certificate since v0.1.184; HTTP-01 and the record write/remove were (live UI test: `~/work/tools/dockwren_publish_ui.py`). Verified open 2026-12-24
 - More catalog templates (64 in `apps/`). Ruled out: Calibre-Web, Hedgedoc, SearXNG, PhotoPrism (date-only tags). Verified open 2026-12-24
-- Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin + template `version`, `scripts/bump-test.sh <app> [KEY=VALUE]`. No bumps pending after v0.1.185; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-24
+- Security recheck per release: `scripts/image-updates.py -v` (immich 429s: `--majors immich`; same-tag rebuilds: `--digests`), `cargo audit`, `cargo deny`; by hand mariadb `gosu`, nextcloud PHP. Per bump: pin, `version`, `scripts/bump-test.sh`. No bumps pending after v0.1.185; n8n 3.8 is still a GitHub pre-release (the script skips those). Verified open 2026-12-24
 - xterm.js patched 5.5.0 (`scripts/vendor-xterm.py`, strict CSP): drop when xtermjs/xterm.js PR 6417 ships. Verified open 2026-12-22
 - `audit.yml` ignores RUSTSEC-2026-0374 (basic-toml via askama): drop when askama moves off it. Big files: `install.rs`, `template.rs`. Verified open 2026-12-22
 - UPS (NUT), user postponed, do not push: `upsmon -c fsd` shutdown test, `battery.charge.low` 25%, `dockwren setup-ups` on fresh/Ubuntu/older NUT.
 - awesome-selfhosted NOT before 2027-03-13; their rules ban agent-written entries: the USER writes `software/dockwren.yml`, I only review. Announce only after asking.
 
 ## Decisions (do not re-propose)
-- Docker socket proxy DROPPED (user, 2026-12-24). Measured: the panel needs container create + start with folders mounted, so a path filter stops nothing; a body-checking proxy is bypassed by swapping a link in a panel-owned folder between create and start (reproduced, Docker 26.1.5); the panel also opens a shell in any container. Testing rootless Docker was offered and not chosen.
+- Docker socket proxy DROPPED (user, 2026-12-24): the panel needs create + start with mounts, so a path filter stops nothing, and a body-checking proxy is bypassed by a link swap (reproduced, Docker 26.1.5). Rootless Docker offered, not chosen.
 - A passkey confirms an action in place of the code only; the password stays (user, 2026-12-23).
 - Backups pause the app (`docker pause`, not `compose stop`) and wait for its health check afterwards (user, 2026-12-23, v0.1.178). Adopted stacks keep stop/start. Live proof: `~/work/tools/dockwren_sqlite_backup_test.py` (test VPS).
 - Outside security review: DROPPED by the user (2026-12-22); audits stay internal. `docs/SECURITY-REVIEW.md` stays for anyone who wants to look.
