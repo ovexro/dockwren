@@ -1,6 +1,6 @@
 services:
   nocodb:
-    image: nocodb/nocodb:2026.12.0
+    image: nocodb/nocodb:2026.12.2
     restart: unless-stopped
     environment:
       NC_PUBLIC_URL: ${PUBLIC_URL}
