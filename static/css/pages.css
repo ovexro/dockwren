@@ -36,7 +36,7 @@ form[action="/logout"] { margin-top: .75rem; }
 .nmain { min-width: 0; overflow-wrap: anywhere; }
 .ntitle { font-weight: 600; }
 .nact { grid-column: 3; display: flex; align-items: center; gap: .9rem; font-size: var(--fs-md); }
-.nmain p { margin: .15rem 0 .25rem; }
+.nmain p { margin: .15rem 0 .25rem; white-space: pre-wrap; }
 .nmain small { display: block; }
 .nrow .nact { align-self: start; }
 .nrow button { padding-block: var(--btn-y-compact); }

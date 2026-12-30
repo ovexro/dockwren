@@ -107,6 +107,14 @@ run, one line, containing the word `FAIL` when it failed (`2026-11-14 03:30:20 b
 `FAIL` or the file has not been touched for 36 hours. The next good run resolves it. Without the
 variable, or while the file does not exist, nothing happens.
 
+A message after each good run is a second switch, `backup.succeeded`, **off until you turn it on**
+in Settings → Notifications. It is sent whatever the channel's minimum severity, does not count on
+the bell, and each run replaces the previous entry in the list. To say what the backup holds, let
+the job write `<status file>.report` (for example `/var/lib/myjob/last-backup.report`) just before
+the status file: the first line is the title, the rest is the text (up to 2000 characters; emoji
+are fine). A report more than 10 minutes older than the status file is ignored. The text goes to
+ntfy, Telegram or your webhook, so keep secrets out of it.
+
 ## UPS (NUT)
 
 `src/ups.rs`. Every 10 seconds the panel asks NUT's `upsd` (default `127.0.0.1:3493`, `DOCKWREN_NUT`

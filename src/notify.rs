@@ -27,7 +27,7 @@ const SILENCE_FILE: &str = "notify-silence.txt";
 /// Longest "silence" the admin can ask for (a forgotten one must not hide alerts for days).
 pub const MAX_SILENCE_MIN: u64 = 240;
 /// Every kind a producer raises: (kind, label, what it does). Settings lists exactly these.
-pub const KINDS: [(&str, &str, &str); 24] = [
+pub const KINDS: [(&str, &str, &str); 25] = [
     (
         "terminal.opened",
         "Web terminal opened",
@@ -87,6 +87,11 @@ pub const KINDS: [(&str, &str, &str); 24] = [
         "backup.failed",
         "Scheduled backup failed or overdue",
         "Reads the status file of your host backup job (set DOCKWREN_BACKUP_STATUS). Raised when the last run failed or no run was recorded for 36 hours.",
+    ),
+    (
+        "backup.succeeded",
+        "Scheduled backup finished",
+        "Off until you switch it on. One message after each good run of the same backup job, sent whatever the minimum severity. If the job also writes a report next to its status file (the same name ending in .report), its first line is the title and the rest is the message.",
     ),
     (
         "host.smart",
@@ -149,6 +154,9 @@ pub const KINDS: [(&str, &str, &str); 24] = [
         "A container keeps restarting, failed its health check, was killed for running out of memory, or an app container exited with an error. Seen on two checks in a row (one minute apart) before it is raised.",
     ),
 ];
+/// Kinds that are off until the admin switches them on. Asking for one is asking to be sent it,
+/// so the channels' minimum severity does not apply.
+const OPT_IN: [&str; 1] = ["backup.succeeded"];
 /// Resolved or dismissed events kept after compaction.
 const KEEP_CLOSED: usize = 200;
 /// Closed events older than this are dropped on compaction (90 days).
@@ -240,7 +248,8 @@ impl Event {
     /// Is an alert still owed to this channel (whether or not the event is open)?
     fn alert_owed(&self, channel: &str, min: Severity) -> bool {
         let d = self.delivery_of(channel);
-        self.severity >= min && Some(self.severity) > d.sent.max(d.skip)
+        (self.severity >= min || OPT_IN.contains(&self.kind.as_str()))
+            && Some(self.severity) > d.sent.max(d.skip)
     }
 
     /// The one message this channel is owed now, and since when it has been due.
@@ -281,6 +290,7 @@ pub struct NewEvent {
     body: Option<String>,
     link: Option<String>,
     key: Option<String>,
+    quiet: bool,
 }
 
 impl NewEvent {
@@ -293,7 +303,13 @@ impl NewEvent {
             body: None,
             link: None,
             key: None,
+            quiet: false,
         }
+    }
+    /// Good news: listed and sent, but not counted on the bell.
+    pub fn quiet(mut self) -> Self {
+        self.quiet = true;
+        self
     }
     pub fn body(mut self, body: impl Into<String>) -> Self {
         self.body = Some(body.into());
@@ -316,8 +332,9 @@ pub struct Store {
     events: Vec<Event>,
     next_id: u64,
     path: Option<PathBuf>,
-    /// Kinds the admin switched off in Settings: `raise` drops them.
-    muted: Vec<String>,
+    /// Kinds the admin moved away from their default in Settings: switched off, or for
+    /// `OPT_IN` kinds switched on. `raise` drops a kind that is off.
+    flipped: Vec<String>,
     prefs_path: Option<PathBuf>,
     /// Where events are sent besides the panel (ntfy, webhook).
     pub channels: crate::deliver::Config,
@@ -368,7 +385,7 @@ impl Store {
         let mut s = Store::from_log(&text, now);
         s.path = Some(path);
         let prefs = data_dir.join(PREFS_FILE);
-        s.muted = std::fs::read_to_string(&prefs)
+        s.flipped = std::fs::read_to_string(&prefs)
             .ok()
             .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
             .unwrap_or_default();
@@ -408,7 +425,7 @@ impl Store {
     }
 
     pub fn is_enabled(&self, kind: &str) -> bool {
-        !self.muted.iter().any(|k| k == kind)
+        OPT_IN.contains(&kind) == self.flipped.iter().any(|k| k == kind)
     }
 
     /// Switch one known kind on or off and remember it across restarts.
@@ -416,14 +433,19 @@ impl Store {
         if !KINDS.iter().any(|k| k.0 == kind) {
             return;
         }
-        let mut muted: Vec<String> = self.muted.iter().filter(|k| *k != kind).cloned().collect();
-        if !on {
-            muted.push(kind.to_string());
+        let mut flipped: Vec<String> = self
+            .flipped
+            .iter()
+            .filter(|k| *k != kind)
+            .cloned()
+            .collect();
+        if on == OPT_IN.contains(&kind) {
+            flipped.push(kind.to_string());
         }
-        self.set_muted(muted);
+        self.set_flipped(flipped);
         if let Some(p) = &self.prefs_path
             && let Ok(mut f) = Self::open_file(p, true)
-            && let Ok(t) = serde_json::to_string(&self.muted)
+            && let Ok(t) = serde_json::to_string(&self.flipped)
         {
             let _ = f.write_all(t.as_bytes());
         }
@@ -599,7 +621,7 @@ impl Store {
             events,
             next_id,
             path: None,
-            muted: Vec::new(),
+            flipped: Vec::new(),
             prefs_path: None,
             channels: Default::default(),
             channels_path: None,
@@ -679,22 +701,23 @@ impl Store {
         self.raise_at(n, now_unix())
     }
 
-    /// Switch kinds off: open events of those kinds are closed and new ones are ignored.
-    pub fn set_muted(&mut self, kinds: Vec<String>) {
+    /// Replace the switches: open events of a kind that is now off are closed and new ones
+    /// are ignored.
+    pub fn set_flipped(&mut self, kinds: Vec<String>) {
+        self.flipped = kinds;
         let open: Vec<String> = self
             .events
             .iter()
-            .filter(|e| e.state != State::Resolved && kinds.contains(&e.kind))
+            .filter(|e| e.state != State::Resolved && !self.is_enabled(&e.kind))
             .map(|e| e.key.clone())
             .collect();
-        self.muted = kinds;
         for k in open {
             self.supersede(&k);
         }
     }
 
     fn raise_at(&mut self, n: NewEvent, now: u64) -> (u64, bool) {
-        if self.muted.contains(&n.kind) {
+        if !self.is_enabled(&n.kind) {
             return (0, false);
         }
         let key = clean(n.key.as_deref().unwrap_or(&n.kind), MAX_LINK, false);
@@ -734,7 +757,7 @@ impl Store {
             body,
             link,
             key,
-            state: State::New,
+            state: if n.quiet { State::Seen } else { State::New },
             since: now,
             raised: now,
             ..Event::default()
@@ -745,6 +768,12 @@ impl Store {
         self.events.push(e);
         self.compact_if_large();
         (id, true)
+    }
+
+    /// Was anything ever raised with this key (and still kept), open or closed?
+    pub fn has_key(&self, key: &str) -> bool {
+        let key = clean(key, MAX_LINK, false);
+        self.events.iter().any(|e| e.key == key)
     }
 
     /// Close every open event with this key (the condition cleared). Returns how many.
@@ -1164,11 +1193,11 @@ mod tests {
         let mut s = Store::memory();
         s.raise_at(ev("k:a", Severity::Info), 100);
         assert_eq!(s.open_events().len(), 1);
-        s.set_muted(vec!["app.update_available".into()]);
+        s.set_flipped(vec!["app.update_available".into()]);
         assert!(s.open_events().is_empty());
         assert_eq!(s.raise_at(ev("k:b", Severity::Info), 200), (0, false));
         assert!(s.open_events().is_empty());
-        s.set_muted(Vec::new());
+        s.set_flipped(Vec::new());
         s.raise_at(ev("k:b", Severity::Info), 300);
         assert_eq!(s.open_events().len(), 1);
     }
@@ -1471,7 +1500,7 @@ mod tests {
             .iter()
             .map(|g| KINDS.iter().filter(|k| group_of(k.0) == *g).count())
             .collect();
-        assert_eq!(sizes, vec![6, 2, 7, 9]);
+        assert_eq!(sizes, vec![6, 2, 7, 10]);
     }
 
     #[test]

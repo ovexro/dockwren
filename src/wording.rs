@@ -150,6 +150,7 @@ pub fn compose(e: &Event, what: What, late: bool, clock: &dyn Fn(u64) -> Option<
         body: e.body.clone(),
         link: e.link.clone(),
         tag: match e.severity {
+            Severity::Info if e.kind == "backup.succeeded" => "white_check_mark",
             Severity::Info => "information_source",
             Severity::Warning if power => "electric_plug",
             Severity::Warning => "warning",
@@ -285,7 +286,8 @@ mod tests {
     #[test]
     fn every_kind_that_can_clear_has_its_own_words() {
         // Kinds that only announce something that happened: nothing ever clears them.
-        const ONE_SHOT: [&str; 5] = [
+        const ONE_SHOT: [&str; 6] = [
+            "backup.succeeded",
             "terminal.opened",
             "app.auto_updated",
             "login.new_source",
